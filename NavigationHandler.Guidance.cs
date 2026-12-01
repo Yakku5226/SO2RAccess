@@ -211,6 +211,9 @@ namespace SO2RAccess
                 return;
             }
 
+            // Warp maze: no directions to a target on another island.
+            if (RefuseOtherIsland(item, playerPos)) return;
+
             // Where the target IS now, not where it stood when the list was built.
             Vector3 target = item.Position;
             if (item.LiveTransform != null)
@@ -243,6 +246,9 @@ namespace SO2RAccess
                 ScreenReader.Say(Loc.Get(failKey, item.Label));
                 return;
             }
+
+            // Warp maze: directions must not lead over a switched-on panel.
+            if (!onWorldmap && RefuseRouteOverActivePanel(item, target)) return;
 
             // Close the list — the player is now following directions, not
             // browsing. The gamepad overlay rebuilds on the next L2 hold; the

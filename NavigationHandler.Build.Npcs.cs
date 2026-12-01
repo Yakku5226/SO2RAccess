@@ -32,8 +32,13 @@ namespace SO2RAccess
             var found = UnityEngine.Object.FindObjectsOfType<FieldNpcCharacter>();
             if (found == null) return;
 
-            var npcItems = new List<NavItem>();
+            // Objects (switches, signs, beds) are named and numbered up front;
+            // switches the game removed once pressed come back as "pressed"
+            // rows (NavigationHandler.Build.NpcObjects.cs).
             var interactItems = new List<NavItem>();
+            var objectLabels = LabelNpcObjects(found, npcParams, mapID, playerPos, interactItems);
+
+            var npcItems = new List<NavItem>();
             var paItems = new List<NavItem>();
             // Event-carrying NPCs (active "!") routed into the Events category when the
             // EventNpcDisplay setting is EventsList or Both (see BuildNpcs tail).
@@ -91,7 +96,11 @@ namespace SO2RAccess
                     continue;
                 }
 
-                string label = ResolveNpcName(npc, npcParams, out string codeName);
+                string label, codeName;
+                if (objectLabels.TryGetValue(npc.GetInstanceID(), out var objectLabel))
+                    (label, codeName) = objectLabel;
+                else
+                    label = ResolveNpcName(npc, npcParams, out codeName, out _);
 
                 // Tag NPCs that CURRENTLY have an active event the player can trigger
                 // (the game's red "!" map icon) so they stand out from identically-named
@@ -136,7 +145,12 @@ namespace SO2RAccess
                         $"[{label}] contactDistance=READ_ERROR codeName={codeName}");
                 }
 
-                if (!isCounter && contactDist >= 1.0f)
+                // Not for objects (switches, signs, beds): they are examined from
+                // a metre away but stand in the open, and the counter rules (no
+                // reachability check, "arrived" wherever the path ends) made
+                // every Field of Wisdom switch read reachable and say "Arrived"
+                // 8 m short across a gap (log 2026-12-01).
+                if (!isCounter && !isInteractable && contactDist >= 1.0f)
                     isCounter = true;
 
                 // Private action NPCs have code names starting with "pa_"
@@ -198,7 +212,10 @@ namespace SO2RAccess
             }
 
             SortAndFilterUnreachable(npcItems, playerPos);
-            SortAndFilterUnreachable(interactItems, playerPos);
+            // Objects stay listed without a path ("Switch 3, no path"), like the
+            // gimmick interactables: a switch across a warp is still a place the
+            // player needs to know about (Field of Wisdom, 2026-12-01).
+            SortAndFilterUnreachable(interactItems, playerPos, keepUnreachable: true);
             SortAndFilterUnreachable(paItems, playerPos);
             SortAndFilterUnreachable(eventNpcItems, playerPos);
 
@@ -260,13 +277,17 @@ namespace SO2RAccess
         ///   4. Parse the code name (e.g. NPC_..._GIRL1 → "Girl 1").
         ///   5. Fall back to the NPC type category label (e.g. "Item shop").
         ///   6. Final fallback: return "NPC" so the caller can number it.
+        /// <paramref name="paramIndex"/> is the index of the matched entry in
+        /// <paramref name="npcParams"/> (the game's placement table), -1 when none matched.
         /// </summary>
         private static string ResolveNpcName(
             FieldNpcCharacter npc,
             Il2CppSystem.Collections.Generic.List<ConstNpcParameter> npcParams,
-            out string resolvedCodeName)
+            out string resolvedCodeName,
+            out int paramIndex)
         {
             resolvedCodeName = null;
+            paramIndex       = -1;
 
             // Always try to resolve the code name via position matching,
             // even if we already know the display name from dialogue.
@@ -282,6 +303,7 @@ namespace SO2RAccess
                         if (Vector3.Distance(spawn, param.Position) < 2.0f)
                         {
                             resolvedCodeName = param.Name;
+                            paramIndex       = i;
                             break;
                         }
                     }

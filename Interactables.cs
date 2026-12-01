@@ -22,7 +22,7 @@ namespace SO2RAccess
         Ledge,
         /// <summary>FieldGimmick03: a ladder, ivy wall or cliff scramble with two end points.</summary>
         Climb,
-        /// <summary>FieldGimmick09: a warp panel.</summary>
+        /// <summary>FieldGimmick09: a warp panel whose colour could not be read (coloured ones are WarpPanelRed / WarpPanelYellow).</summary>
         WarpPanel,
         /// <summary>FieldGimmick17: a magic circle that warps.</summary>
         MagicCircle,
@@ -39,7 +39,11 @@ namespace SO2RAccess
         /// <summary>Any other gimmick that waits for a button press. The generic, fair label.</summary>
         Mechanism,
         /// <summary>The parked psynard on the world map (NavigationHandler.Psynard.cs). Not a gimmick class.</summary>
-        Psynard
+        Psynard,
+        /// <summary>FieldGimmick09 whose panel colour reads red (see <see cref="WarpPanels"/>).</summary>
+        WarpPanelRed,
+        /// <summary>FieldGimmick09 whose panel colour reads yellow (see <see cref="WarpPanels"/>).</summary>
+        WarpPanelYellow
     }
 
     /// <summary>
@@ -108,6 +112,8 @@ namespace SO2RAccess
                 { InteractableKind.Ledge,       new InteractableInfo(NavPlacement.Stairs,        null,                 "nav_name_n",           "contact") },
                 { InteractableKind.Climb,       new InteractableInfo(NavPlacement.Stairs,        "nav_climb",          "nav_climb_n",          "climb") },
                 { InteractableKind.WarpPanel,   new InteractableInfo(NavPlacement.Warp,          "nav_warp_panel",     "nav_warp_panel_n",     "warp_panel") },
+                { InteractableKind.WarpPanelRed,    new InteractableInfo(NavPlacement.Warp,      "nav_warp_panel_red",    "nav_warp_panel_red_n",    "warp_panel_red",    NavCueKind.WarpRed) },
+                { InteractableKind.WarpPanelYellow, new InteractableInfo(NavPlacement.Warp,      "nav_warp_panel_yellow", "nav_warp_panel_yellow_n", "warp_panel_yellow", NavCueKind.WarpYellow) },
                 { InteractableKind.MagicCircle, new InteractableInfo(NavPlacement.Warp,          "nav_warp_circle",    "nav_warp_circle_n",    "warp_circle") },
                 { InteractableKind.Switch,      new InteractableInfo(NavPlacement.Interactables, "nav_switch",         "nav_switch_n",         "switch") },
                 { InteractableKind.Statue,      new InteractableInfo(NavPlacement.Interactables, "nav_statue",         "nav_statue_n",         "statue") },
@@ -143,7 +149,7 @@ namespace SO2RAccess
                 case "FieldGimmick01":            return InteractableKind.Ledge;
                 case "FieldGimmick03":            return InteractableKind.Climb;
                 case "FieldGimmick05":            return InteractableKind.Gather;
-                case "FieldGimmick09":            return InteractableKind.WarpPanel;
+                case "FieldGimmick09":            return WarpPanels.KindOf(gimmick);
                 case "FieldGimmick17":            return InteractableKind.MagicCircle;
                 case "FieldGimmick11Switch":
                 case "FieldGimmick16Switch":      return InteractableKind.Switch;

@@ -40,7 +40,14 @@ namespace SO2RAccess
         /// NavGather.wav is a synthesised placeholder until the user picks a sound
         /// (2026-09-23). Append-only enum: the beacon identity hashes the value.
         /// </summary>
-        Gather = 15
+        Gather = 15,
+        /// <summary>
+        /// Red warp panels (FieldGimmick09, Field of Wisdom): a low, buzzy double
+        /// pulse, so the two panel colours differ in pitch AND rhythm (2026-12-01).
+        /// </summary>
+        WarpRed = 16,
+        /// <summary>Yellow warp panels: a high, rising two-note bell chirp.</summary>
+        WarpYellow = 17
     }
 
     /// <summary>How beacons behind the player are told apart from those in front.</summary>
@@ -80,7 +87,9 @@ namespace SO2RAccess
             { NavCueKind.City,       "NavCity.wav" },
             { NavCueKind.Dungeon,    "NavDungeon.wav" },
             { NavCueKind.Fishing,    "NavFishing.wav" },
-            { NavCueKind.Gather,     "NavGather.wav" }
+            { NavCueKind.Gather,     "NavGather.wav" },
+            { NavCueKind.WarpRed,    "NavWarpRed.wav" },
+            { NavCueKind.WarpYellow, "NavWarpYellow.wav" }
         };
 
         /// <summary>
@@ -94,6 +103,7 @@ namespace SO2RAccess
         {
             NavCueKind.WallFront, NavCueKind.WallRight, NavCueKind.WallBehind, NavCueKind.WallLeft,
             NavCueKind.Npc, NavCueKind.Chest, NavCueKind.Door, NavCueKind.Location,
+            NavCueKind.WarpRed, NavCueKind.WarpYellow,
             NavCueKind.City, NavCueKind.Dungeon, NavCueKind.Save,
             NavCueKind.Jump, NavCueKind.Stairs, NavCueKind.Fishing, NavCueKind.Gather
         };
@@ -145,6 +155,8 @@ namespace SO2RAccess
                 case NavCueKind.Fishing:    return "mod_menu_label_beacon_fishing";
                 case NavCueKind.Stairs:     return "mod_menu_label_beacon_stairs";
                 case NavCueKind.Gather:     return "mod_menu_label_beacon_gather";
+                case NavCueKind.WarpRed:    return "mod_menu_label_beacon_warp_red";
+                case NavCueKind.WarpYellow: return "mod_menu_label_beacon_warp_yellow";
                 default:
                     // A kind without a label is a programming error; make it audible in the log.
                     DebugLogger.LogState($"NavCues: no label key for {kind}");

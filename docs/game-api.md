@@ -674,7 +674,20 @@ The mod classifies each object ONCE per list build (`InteractableRegistry.Classi
 - **07Main / 07Sub** water-level bridge puzzle (contact) — Mechanism when startup = Conversation, else not listed;
   **07Door** — Doors "Door N"
 - **08** depth-damage hazard (controller only, no object) — n/a
-- **09** warp panel (`destination`, `panelColor`) — Warp Points "Warp panel N"
+- **09** warp panel (`Destination`, `PanelColor`, `PanelObject`) — Warp Points "Red panel N" / "Yellow panel N"
+  (`WarpPanels.cs`, 2026-12-01; uncoloured fallback "Warp panel N"), own beacons `NavCueKind.WarpRed/WarpYellow`.
+  `FieldGimmick09PanelColor {Invalid, Color_01, Color_02, Max}` — the enum does NOT name colours; ⏳ PROVISIONAL
+  Color_02 = red (first guess Color_01 = red dropped 2026-12-01, reasons in the `WarpPanels` summary; `NAV:WARPMAT`
+  material dump is the proof to read). The colour used last lives in `UserParameter.GetVariableIntValue(
+  VariableIntValueType.Gimmick09PrevPanelColor)` (= 213); controller `FieldGimmick09Controller.SetPrevPanelColor(int)`,
+  `ChangePanelAnimation()`, gimmick event `UpdateFieldGimmick09`. Rule (rpgsite walkthrough): stepping on one colour
+  warps you and switches the OTHER colour on; one colour live at a time. The panel shows it: startup type `Auto` =
+  on, `Invalid` = off (CONFIRMED 2026-12-01, matches the last-used colour) → "inactive" reads that. The mod speaks
+  "Yellow panels active." when the last-used value changes (= a warp; it also forces a list rebuild), and lists
+  walkable warp points before the "no path" ones. Static table: `ParameterManager.GetGimmick09ParameterList(map)` → `ConstGimmick09Parameter`
+  (`PanelColor` int, `Position`/`Direction`/`Size`/`PanelName` lists). Warp task `FieldGimmick09WarpTask :
+  FieldMapjumpBaseTask` (`IsMapjump` — a panel can also change map; `MapjumpType.WARP_PANEL` = 4). Warp points are
+  kept in the list without a path ("no path"): a maze panel on another island is still a panel.
 - **10** contact trap (spawns enemies) — not listed
 - **11** colour panel (`colorTypeList`) — Mechanism; **11Switch** — Interactables "Switch N"; **11Door** — Doors
 - **12StoneStatue** (`direction`, `answerDirection`) — Interactables "Statue N"
@@ -705,6 +718,62 @@ so labels are generic; IDs, event functions and asset names go to the debug log 
 facing ARE visible to sighted players and may be spoken later.
 Sanctuary of Linga (`MF_0020_01A`, flags `FLAG_LNGSAC_HERBA1…6`): 11 × 05 on two floors, 17 × 01 in chains
 stepping y 0 → −12 (the way between floors); confirmed 2026-09-23 in the log.
+
+**Field of Wisdom (Nede)** — `MF_0036_01A` entrance hall, `MF_0036_02A` the red/yellow warp panel maze,
+`MF_0036_31A` (not yet visited; boss?), battle scene `mb_0036_01a`. All facts below CONFIRMED by the debug log of
+2026-12-01 11:01–11:07 unless marked ⏳.
+- **Exits (static tables).** Hall: gate `MAPJUMP_326` (9.4, 0.1) → NEDE; doors `327` (−7.1, 0), `331` (−5, +5),
+  `333` (−5, −5) → maze, all gated by `FLAG_WISDOM_FIRSTTIME_MIRROR`. Maze: `328` (−4, 0), `332` (24, +18),
+  `334` (24, −18) → hall, plus `329` type WARP_PANEL control `ev_warp_01`. Seen from the gate, +z is RIGHT: the hall's
+  +z door 331 lands by the sign `Stone_wisdom_right`, 333 by `Stone_wisdom_left`, 327 by `Stone_wisdom` (user walk:
+  5 m / 10 m / 8 m doors from the recovery save point (−0.4, 4.2)). `ExitSides.cs` derives this from
+  `GetMapjumpLayoutParameter(map)` (`MapjumpLayoutData`: `Position`, `ToFieldmapID`, `ToPosition`) — viewpoint = the
+  map's ONLY other door; the maze (no other door) inherits the side of the hall door nearest each arrival point.
+  `ConstMapjumpNpcLinkParameter` (NPC → event mapjump) has 0 rows for both maps — the maze doors are ordinary exits.
+- **Signs.** CHECK objects `Stone_wisdom` (−1.5, 6), `Stone_wisdom_left` (26.5, −14), `Stone_wisdom_right` (26.5, 14.2),
+  event `Stone_wisdom_CON` ("Hit all 6 switches by using both the red and yellow transporters."). Mod: "Sign, by the
+  left/center/right entrance" (first code word STONE/SIGN/SIGNBOARD → sign; side of the door within 8 m).
+- **Switches.** CHECK objects `Switch_01`…`Switch_06` (event `SWITCH_0N_CON`, contactDistance 1.0); each placement
+  entry's `disableFlag` = `FLAG_WISDOM_CRYSTAL(N−1)`, and the object is GONE from the scene once pressed (Switch_02
+  absent, CRYSTAL1 = 1). Positions: 01 (0, −16), 02 ⏳, 03 (20, 0), 04 (12, 12), 05 (0, 16), 06 (−12, 0). Mod: the
+  game's number ("Switch 6"), pressed ones as "Switch 2, pressed" rows from the placement table.
+- **Panels.** 76 × FieldGimmick09 on a 4 m tile grid (floor tiles `Mesh_L0` 4×4 m with gaps = islands), paired
+  (`ev_warp_NN_01` ↔ `_02`, 8 m apart, `Destination` = partner). Live state: switched-on panels report startup
+  `Auto`, switched-off `Invalid` (all Color_01 Invalid while last-used = Color_01). Materials `m_ma_2861_012c` /
+  `_901c` (Color_01) and `_012b` / `_901b` (Color_02), `_Color` white on both. ⏳ Colour names: Color_02 = red since
+  2026-12-01 (see `WarpPanels` summary); `NAV:WARPMAT` dumps every material property once for proof.
+- **Walking.** NavMesh is island-local: from the left entrance (27, −18) only two panels are walkable (Color_02
+  (38, −50), Color_01 (46, −50)). Auto-walk can never cross a warp; "no path" is the truth for most targets.
+  The NavMesh also runs through the middle doorway (exit 328) into the area behind it (Switch_06 at (−12, 0)) —
+  only the exit barrier stops a route there.
+- **Islands (`IslandMap.cs`, `NavigationHandler.Islands.cs`, 2026-12-01, user request).** `NavMesh.CalculateTriangulation`
+  is STRIPPED from this IL2CPP build (only the obsolete `Triangulate` stub, untested), so islands are grouped from the
+  static points of interest (gimmicks, CHECK/BED objects + their placement entries, chests, exits, save points):
+  same island = complete `NavMesh.CalculatePath` that crosses no map-exit box (either end exempt). Only on maps with
+  FieldGimmick09 warp panels; computed once per map (carving suppressed), numbered in 8 m rows +z→−z, west→east.
+  Every list row with a known island reads "…, this island" / "…, island N" (replaces the "no path" test); auto-walk
+  and spoken directions refuse other-island targets; after a warp (last-used colour change + the player moved
+  ≥ 2.5 m, or 3 s) the mod says "Island N. Yellow panels active." First run: 24 islands from 109 points in 22–41 ms.
+  FIX (same day): exits are judged at their ARRIVAL spot (the far map's door back here, its `ToPosition`), never at
+  the trigger — the middle door's trigger joined the islands on both sides of the doorway; only the player's own
+  doorway is exempt from the exit barrier.
+- **Warp timing.** `Gimmick09PrevPanelColor` changes AFTER the player is moved (at the change the player already
+  stands at the destination; a 2.5 m-jump wait never fired → 3 s late) → the island + colour line is spoken at once.
+  A walk or directions still running at a warp are stopped ("Auto-walk stopped." / "Directions stopped.").
+- **Panels block corridors.** Panel trigger `Gimmick09` collider isTrigger 3.5 × 1 × 3.5 m; corridor walls
+  `Col_Obstacle` 0.3 m thick 4 m apart; player capsule 1.0 × 1.7 × 1.0 → no way past a panel in a corridor. A walk to
+  a far panel fired a switched-on one on the way (user, 2026-12-01). Auto-walk and directions now refuse a route that
+  crosses a switched-on panel other than the destination ("Cannot walk to X: Red panel 25 is active and in the way.");
+  switched-off panels are safe to cross.
+  The counter-NPC shortcut (contactDistance ≥ 1 → "arrived" where the partial path ends) made switches report
+  "Arrived" 8.5 m short — objects (CHECK/BED) are no longer counters, and a counter arrival needs ≤ 4 m.
+Walkthrough: rpgsite.net guide 15060. Fast travel to the entrance resets the puzzle (walkthrough).
+
+**NPC-type objects** (`NpcType.CHECK` "Switch", `BED`): since 2026-12-01 a code name ending in a number gives that
+number ("Switch_06" → "Switch 6"); other duplicates are numbered in placement-table order (`ConstNpcParameter`
+index, matched by spawn position < 2 m). Kept without a path ("Switch 3, no path"); never treated as counter NPCs.
+`ConstNpcParameter` also carries `enableFlag` / `disableFlag` (`List<ScenarioFlag>`, lowercase only),
+`IsNeedAllEnableFlag`, `IsNeedAllDisableFlag`, `EventFunction`.
 
 ### Map Name Issue (known limitation)
 - `FieldmapID` enum values are technical codes (`MF_0001_01A`, `MF_0002_01A`, etc.)

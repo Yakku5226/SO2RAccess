@@ -72,7 +72,9 @@ namespace SO2RAccess
             AddCategory(into, CAT_DOOR, NavCueKind.Door);
             AddCategory(into, CAT_MARKER, NavCueKind.Location);
             AddCategory(into, CAT_SAVE, NavCueKind.Save);
-            AddCategory(into, CAT_WARP, NavCueKind.Location);
+            // Red and yellow warp panels have a cue each (so the colour you walk
+            // toward is audible); other warps keep the location shimmer.
+            AddCategory(into, CAT_WARP, item => InteractableRegistry.BeaconFor(item.Kind) ?? NavCueKind.Location);
             AddCategory(into, CAT_STAIRS, NavCueKind.Stairs);
             // Interactables mix kinds: fishing spots sound from the shore point the
             // list would walk to, gathering points from the sparkle; the registry

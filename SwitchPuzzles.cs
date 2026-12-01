@@ -177,7 +177,7 @@ namespace SO2RAccess
         }
 
         /// <summary>The save flag's current value; false for INVALID or when the save data is away.</summary>
-        private static bool IsFlagSet(ScenarioFlag flag)
+        internal static bool IsFlagSet(ScenarioFlag flag)
         {
             if (flag == ScenarioFlag.INVALID) return false;
             try

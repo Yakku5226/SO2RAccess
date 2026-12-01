@@ -72,6 +72,11 @@ Manual navigation beacons (looping, panned toward nearby objects):
   Gathering point beacon (NavGather.wav): a synthesized three-note chime
   generated for this mod (placeholder, no third-party material).
 
+  Warp panel beacons (NavWarpRed.wav, NavWarpYellow.wav): a low buzzy
+  double pulse for red panels and a high rising two-note bell for yellow
+  ones, generated for this mod (no third-party material; generator:
+  tools/GenerateWarpPanelCues.py).
+
 Cooking contest rhythm cues (CookTick.wav, CookHit.wav, CookListen.wav): an
 880 Hz tick, a 1320 + 1760 Hz note tone and a falling chirp, all generated for
 this mod (no third-party material).
@@ -105,7 +110,9 @@ survives mod updates. The file names are:
     NavNpc.wav         NPC beacon (loop)
     NavChest.wav       unopened chest beacon (loop)
     NavDoor.wav        door / exit beacon (loop)
-    NavLocation.wav    location and warp beacon (loop)
+    NavLocation.wav    location, magic circle and plain warp beacon (loop)
+    NavWarpRed.wav     red warp panel beacon (loop)
+    NavWarpYellow.wav  yellow warp panel beacon (loop)
     NavSave.wav        save point beacon (loop)
     NavJump.wav        jump-down ledge beacon (loop)
     NavDungeon.wav     dungeon beacon on the world map (loop)
