@@ -59,22 +59,30 @@ These menu keys are fixed — rebinding never changes them.
 
 ### Key bindings submenu (last item of the settings menu)
 
-- Up and Down arrows — previous / next action (all mod actions except the
-  debug-only hotkeys (F5–F11, Semicolon, Insert and Delete), then "Reset all keys to defaults" and
-  "Save and go back")
+- Up and Down arrows — previous / next action (every mod action in `ModAction`
+  order; since 2026-12-01 the list ENDS with the debug mode toggle and — only
+  while debug mode is on — the debug-only hotkeys, F5–F11, Semicolon, Insert
+  and Delete by default), then
+  "Reset all keys to defaults" and "Save and go back")
 - Enter on an action — capture mode: the next key pressed becomes the
   pending binding; Escape cancels the capture
 - Enter on "Save and go back" — apply the pending bindings, write them to
   `settings.json`, return to the settings list
-- Escape — discard all pending changes and return to the settings list
+- Escape — return to the settings list; with unsaved changes it asks first
+  ("Discard your unsaved key changes? Enter discards, Escape keeps editing.",
+  `MenuScreen.ConfirmDiscard`; pad: Cross discards, Circle keeps editing)
 
 Clash warnings are passive: a captured key that the game also uses (checked
 against the live binding dump) or that another mod action holds in an
-overlapping context is announced as a warning but still accepted. Capturing
-a debug-only key warns that it is reserved for debugging and only works while
-debug mode is off — it is still accepted. Gamepad
-in the submenu: D-pad navigates, Cross/A activates, Circle/B discards and
-goes back; pad buttons cannot be captured — rebinding is keyboard-only.
+overlapping context is announced as a warning but still accepted; the dodge
+warning cue (`AudioCuePlayer.PlayDodgeWarningCue`, dodge volume) plays first, so a
+warning cut off by the next key press is still noticed. A key shared
+by a debug-only action and a normal one warns "While debug mode is on, [debug
+action] takes it": `Main.ProcessHotkeys` reads the debug hotkeys before every
+other mod key. The debug mode toggle is read BEFORE the debug hotkeys, so no
+rebinding can make debug mode impossible to switch off. Gamepad
+in the submenu: D-pad navigates, Cross/A activates, Circle/B goes back (asking
+first when there are unsaved changes); pad buttons cannot be captured — rebinding is keyboard-only.
 
 ### Debug only (F12 mode on)
 
@@ -84,7 +92,10 @@ F11 pathfinding diagnostics, Semicolon on-screen text dump (logs every visible
 text with its object path — use it to find text the mod is not reading),
 Insert world map fishing stand bake (writes UserData\SO2RAccess\stands\worldmap_*.json).
 Delete world map gate wall patch (re-probes the entrance trigger boxes of the ACTIVE grid, blocks wall cells, never opens; backs the grid up first).
-These keys are fixed — they do not appear in the key bindings submenu.
+These are defaults: all of them are rebindable at the bottom of the key bindings
+submenu, listed only while debug mode is on (user report 2026-12-01: semicolon
+clashed with the user's own binding). Hidden or not, they still raise clash
+warnings and are reset by "Reset all keys to defaults".
 
 ## Gamepad
 

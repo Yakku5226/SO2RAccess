@@ -42,7 +42,9 @@ namespace SO2RAccess
             /// <summary>The key-bindings submenu list.</summary>
             Rebind,
             /// <summary>Waiting for the user to press the new key for one action.</summary>
-            Capture
+            Capture,
+            /// <summary>Escape with unsaved key changes: Enter discards them, Escape keeps editing.</summary>
+            ConfirmDiscard
         }
 
         private MenuScreen _screen = MenuScreen.Root;
@@ -128,6 +130,11 @@ namespace SO2RAccess
                 ProcessRebindKeyboard(kb);
                 return true;
             }
+            if (_screen == MenuScreen.ConfirmDiscard)
+            {
+                ProcessConfirmDiscardKeyboard(kb);
+                return true;
+            }
 
             // The mod-menu key always closes the whole menu, at any depth.
             if (kb[ModKeys.ModMenu].wasPressedThisFrame)
@@ -195,6 +202,11 @@ namespace SO2RAccess
             if (_screen == MenuScreen.Rebind)
             {
                 ProcessRebindGamepad(gp);
+                return true;
+            }
+            if (_screen == MenuScreen.ConfirmDiscard)
+            {
+                ProcessConfirmDiscardGamepad(gp);
                 return true;
             }
 
