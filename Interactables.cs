@@ -67,10 +67,20 @@ namespace SO2RAccess
         public NavPlacement Placement { get; }
         /// <summary>Loc key of the plain label ("Switch"); null when the label comes from the game (ledges).</summary>
         public string LabelKey { get; }
-        /// <summary>Loc key of the numbered label ("Switch {0}"); for a game-labelled kind the generic "{0} {1}".</summary>
+        /// <summary>
+        /// Loc key of the numbered label ("Switch {0}"); for a game-labelled kind the generic "{0} {1}".
+        /// Null for a kind that is never numbered (see <see cref="Numbered"/>).
+        /// </summary>
         public string NumberedLabelKey { get; }
-        /// <summary>Stable-number group, one sequence per kind (see NavigationHandler.GetStableNumber).</summary>
+        /// <summary>Stable-number group, one sequence per kind (see NavigationHandler.GetStableNumber); null when never numbered.</summary>
         public string NumberGroup { get; }
+        /// <summary>
+        /// False for a kind told apart by other words: red and yellow warp panels
+        /// say their island and where they lead, and a number (handed out
+        /// nearest-first on entering, so different on every visit) only added
+        /// length (user decision 2026-12-01).
+        /// </summary>
+        public bool Numbered => NumberedLabelKey != null;
         /// <summary>Beacon cue for this kind, null for silence.</summary>
         public NavCueKind? Beacon { get; }
         /// <summary>True when even a single one is numbered ("Gathering point 1").</summary>
@@ -112,8 +122,9 @@ namespace SO2RAccess
                 { InteractableKind.Ledge,       new InteractableInfo(NavPlacement.Stairs,        null,                 "nav_name_n",           "contact") },
                 { InteractableKind.Climb,       new InteractableInfo(NavPlacement.Stairs,        "nav_climb",          "nav_climb_n",          "climb") },
                 { InteractableKind.WarpPanel,   new InteractableInfo(NavPlacement.Warp,          "nav_warp_panel",     "nav_warp_panel_n",     "warp_panel") },
-                { InteractableKind.WarpPanelRed,    new InteractableInfo(NavPlacement.Warp,      "nav_warp_panel_red",    "nav_warp_panel_red_n",    "warp_panel_red",    NavCueKind.WarpRed) },
-                { InteractableKind.WarpPanelYellow, new InteractableInfo(NavPlacement.Warp,      "nav_warp_panel_yellow", "nav_warp_panel_yellow_n", "warp_panel_yellow", NavCueKind.WarpYellow) },
+                // Never numbered: island + destination tell them apart (see InteractableInfo.Numbered).
+                { InteractableKind.WarpPanelRed,    new InteractableInfo(NavPlacement.Warp,      "nav_warp_panel_red",    null, null, NavCueKind.WarpRed) },
+                { InteractableKind.WarpPanelYellow, new InteractableInfo(NavPlacement.Warp,      "nav_warp_panel_yellow", null, null, NavCueKind.WarpYellow) },
                 { InteractableKind.MagicCircle, new InteractableInfo(NavPlacement.Warp,          "nav_warp_circle",    "nav_warp_circle_n",    "warp_circle") },
                 { InteractableKind.Switch,      new InteractableInfo(NavPlacement.Interactables, "nav_switch",         "nav_switch_n",         "switch") },
                 { InteractableKind.Statue,      new InteractableInfo(NavPlacement.Interactables, "nav_statue",         "nav_statue_n",         "statue") },

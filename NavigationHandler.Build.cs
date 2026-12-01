@@ -110,6 +110,13 @@ namespace SO2RAccess
             /// spoken as "Switch 3, boulder 2". Null for everything else.
             /// </summary>
             public string GroupIdentity;
+            /// <summary>
+            /// Warp panels only: where stepping on it puts the player (in the
+            /// Field of Wisdom its partner panel, 8 m straight across a gap). In a
+            /// warp maze it is spoken after the island ("leads East to island 5",
+            /// see <see cref="TryApplyIsland"/>). Null for everything else.
+            /// </summary>
+            public Vector3? WarpDestination;
         }
 
         #endregion

@@ -108,8 +108,8 @@ namespace SO2RAccess
         /// <summary>
         /// Auto-walk and spoken directions, after the route is computed: when
         /// it runs over a switched-on warp panel other than the destination,
-        /// refuses and names that panel ("Cannot walk to Red panel 27: Red
-        /// panel 25 is active and in the way."). The labyrinth corridors are
+        /// refuses and names that panel ("Cannot walk to Switch 6, this island.
+        /// Active panel in the way: Yellow panel, leads East to island 12."). The labyrinth corridors are
         /// 4 m wide and a panel trigger is 3.5 m, so there is no way past one —
         /// stepping on it is the only way on, and that is the player's choice,
         /// not a side effect of a walk (user report 2026-12-01: a walk to a
@@ -120,10 +120,11 @@ namespace SO2RAccess
         {
             if (!_mapHasColouredPanels || _isWorldmap || _pathCorners == null || _pathCorners.Length < 2)
                 return false;
-            if (!TryFindActivePanelOnRoute(_pathCorners, target, out Vector3 panelPos, out InteractableKind kind))
+            if (!TryFindActivePanelOnRoute(_pathCorners, target, out var found))
                 return false;
 
-            string panel = PanelName(kind, panelPos);
+            Vector3 panelPos = found.Position;
+            string panel = PanelName(found.Kind, panelPos, found.Destination);
             ScreenReader.Say(Loc.Get("nav_route_panel_in_way", item.Label, panel));
             DebugLogger.LogState(
                 $"NAV:WARP refused '{item.Label}': route crosses active {panel} at ({panelPos.x:F1},{panelPos.z:F1}).");
@@ -135,11 +136,9 @@ namespace SO2RAccess
         /// by the body margin), skipping the destination and a panel the route
         /// starts on. False when the route crosses none.
         /// </summary>
-        private static bool TryFindActivePanelOnRoute(Vector3[] corners, Vector3 target,
-            out Vector3 panelPos, out InteractableKind kind)
+        private static bool TryFindActivePanelOnRoute(Vector3[] corners, Vector3 target, out PanelZone found)
         {
-            panelPos = Vector3.zero;
-            kind = InteractableKind.None;
+            found = default;
             var zones = ActivePanelZones(corners[0], target);
             if (zones.Count == 0) return false;
 
@@ -153,8 +152,7 @@ namespace SO2RAccess
                     foreach (var zone in zones)
                     {
                         if (!zone.Bounds.Contains(new Vector3(p.x, zone.Bounds.center.y, p.z))) continue;
-                        panelPos = zone.Position;
-                        kind = zone.Kind;
+                        found = zone;
                         return true;
                     }
                 }
@@ -162,11 +160,19 @@ namespace SO2RAccess
             return false;
         }
 
-        /// <summary>Trigger boxes of the switched-on panels, minus the destination and any the route starts on.</summary>
-        private static List<(Bounds Bounds, Vector3 Position, InteractableKind Kind)> ActivePanelZones(
-            Vector3 start, Vector3 target)
+        /// <summary>A switched-on panel's trigger box (grown by the body margin), position, kind and landing spot.</summary>
+        private struct PanelZone
         {
-            var zones = new List<(Bounds, Vector3, InteractableKind)>();
+            public Bounds           Bounds;
+            public Vector3          Position;
+            public InteractableKind Kind;
+            public Vector3?         Destination;
+        }
+
+        /// <summary>Trigger boxes of the switched-on panels, minus the destination and any the route starts on.</summary>
+        private static List<PanelZone> ActivePanelZones(Vector3 start, Vector3 target)
+        {
+            var zones = new List<PanelZone>();
             try
             {
                 var list = FieldManager.Instance?.FieldGimmickManager?.FieldGimmickList;
@@ -185,7 +191,11 @@ namespace SO2RAccess
                     var bounds = col != null ? col.bounds : new Bounds(pos, PanelTriggerFallback);
                     bounds.Expand(new Vector3(PanelBodyMargin * 2f, 0f, PanelBodyMargin * 2f));
                     if (bounds.Contains(new Vector3(start.x, bounds.center.y, start.z))) continue;
-                    zones.Add((bounds, pos, kind));
+                    zones.Add(new PanelZone
+                    {
+                        Bounds = bounds, Position = pos, Kind = kind,
+                        Destination = WarpPanels.DestinationOf(gimmick),
+                    });
                 }
             }
             catch (Exception ex)
@@ -196,15 +206,23 @@ namespace SO2RAccess
         }
 
         /// <summary>
-        /// "Red panel 25": the panel's list name, from the same per-map stable
-        /// number the list gave it (panels are numbered by position).
+        /// The panel as the list names it, without its island (it is on the
+        /// route, so on the player's island): "Yellow panel, leads East to
+        /// island 12"; an uncoloured panel keeps its stable number ("Warp
+        /// panel 3"), from the same per-map sequence the list uses.
         /// </summary>
-        private string PanelName(InteractableKind kind, Vector3 position)
+        private string PanelName(InteractableKind kind, Vector3 position, Vector3? destination)
         {
             var info = InteractableRegistry.Info(kind);
-            if (info == null) return Loc.Get("nav_warp_panel");
-            int number = GetStableNumber(info.NumberGroup, new NavItem { Position = position });
-            return Loc.Get(info.NumberedLabelKey, number);
+            string name;
+            if (info == null)
+                name = Loc.Get("nav_warp_panel");
+            else if (info.Numbered)
+                name = Loc.Get(info.NumberedLabelKey,
+                    GetStableNumber(info.NumberGroup, new NavItem { Position = position }));
+            else
+                name = Loc.Get(info.LabelKey);
+            return destination.HasValue ? WarpLeadsLabel(name, position, destination.Value) : name;
         }
 
         #endregion

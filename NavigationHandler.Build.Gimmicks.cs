@@ -23,6 +23,8 @@ namespace SO2RAccess
             public string           NoteKey;
             /// <summary>Identity of the boulder a switch feeds (numbered in the boulders' group); null = none.</summary>
             public string           GroupIdentity;
+            /// <summary>Warp panels: where stepping on it puts the player; null for everything else.</summary>
+            public Vector3?         WarpDestination;
         }
 
         /// <summary>
@@ -66,6 +68,7 @@ namespace SO2RAccess
                     string identity   = null;
                     string noteKey    = null;
                     string group      = null;
+                    Vector3? warpTo   = null;
                     if (listable)
                         listable = ApplyPuzzleState(puzzles, kind, gimmick,
                             out identity, out noteKey, out group, out puzzleNote);
@@ -74,6 +77,8 @@ namespace SO2RAccess
                         _mapHasColouredPanels = true;
                         if (WarpPanels.IsSwitchedOff(gimmick)) noteKey = "nav_warp_panel_inactive";
                     }
+                    if (listable && (kind == InteractableKind.WarpPanel || WarpPanels.IsColoured(kind)))
+                        warpTo = WarpPanels.DestinationOf(gimmick);
 
                     DebugLogger.LogGameValue("NAV:GIMMICK",
                         $"[{i}] {typeName} kind={kind} startup={InteractableRegistry.StartupText(gimmick)} " +
@@ -84,6 +89,7 @@ namespace SO2RAccess
                     {
                         Kind = kind, Obj = gimmick, Pos = pos, TypeName = typeName,
                         Identity = identity, NoteKey = noteKey, GroupIdentity = group,
+                        WarpDestination = warpTo,
                     });
                 }
                 catch (Exception ex)
@@ -189,6 +195,7 @@ namespace SO2RAccess
                     Identity      = hit.Identity,
                     NoteKey       = hit.NoteKey,
                     GroupIdentity = hit.GroupIdentity,
+                    WarpDestination = hit.WarpDestination,
                 });
                 countByKind[hit.Kind] = countByKind.TryGetValue(hit.Kind, out int n) ? n + 1 : 1;
             }
@@ -204,7 +211,7 @@ namespace SO2RAccess
                 {
                     var item = items[i];
                     var info = InteractableRegistry.Info(item.Kind);
-                    if (info.AlwaysNumbered || countByKind[item.Kind] > 1)
+                    if (info.Numbered && (info.AlwaysNumbered || countByKind[item.Kind] > 1))
                         item.Label = NumberedLabel(item, info, GetStableNumber(info.NumberGroup, item));
                     // Group and state notes after the number, before any "no path"
                     // mark: "Switch 3, boulder 2, pressed, no path".

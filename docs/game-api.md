@@ -674,11 +674,12 @@ The mod classifies each object ONCE per list build (`InteractableRegistry.Classi
 - **07Main / 07Sub** water-level bridge puzzle (contact) — Mechanism when startup = Conversation, else not listed;
   **07Door** — Doors "Door N"
 - **08** depth-damage hazard (controller only, no object) — n/a
-- **09** warp panel (`Destination`, `PanelColor`, `PanelObject`) — Warp Points "Red panel N" / "Yellow panel N"
+- **09** warp panel (`Destination`, `PanelColor`, `PanelObject`) — Warp Points "Red panel" / "Yellow panel", NOT
+  numbered (in a warp maze: "Red panel, inactive, this island, leads East to island 5"; see Field of Wisdom below)
   (`WarpPanels.cs`, 2026-12-01; uncoloured fallback "Warp panel N"), own beacons `NavCueKind.WarpRed/WarpYellow`.
-  `FieldGimmick09PanelColor {Invalid, Color_01, Color_02, Max}` — the enum does NOT name colours; ⏳ PROVISIONAL
-  Color_02 = red (first guess Color_01 = red dropped 2026-12-01, reasons in the `WarpPanels` summary; `NAV:WARPMAT`
-  material dump is the proof to read). The colour used last lives in `UserParameter.GetVariableIntValue(
+  `FieldGimmick09PanelColor {Invalid, Color_01, Color_02, Max}` — the enum does NOT name colours;
+  Color_02 = red, Color_01 = yellow — CONFIRMED on screen 2026-12-01 (screenshot; details in the Field of Wisdom
+  section below). The colour used last lives in `UserParameter.GetVariableIntValue(
   VariableIntValueType.Gimmick09PrevPanelColor)` (= 213); controller `FieldGimmick09Controller.SetPrevPanelColor(int)`,
   `ChangePanelAnimation()`, gimmick event `UpdateFieldGimmick09`. Rule (rpgsite walkthrough): stepping on one colour
   warps you and switches the OTHER colour on; one colour live at a time. The panel shows it: startup type `Auto` =
@@ -737,11 +738,18 @@ stepping y 0 → −12 (the way between floors); confirmed 2026-09-23 in the log
   entry's `disableFlag` = `FLAG_WISDOM_CRYSTAL(N−1)`, and the object is GONE from the scene once pressed (Switch_02
   absent, CRYSTAL1 = 1). Positions: 01 (0, −16), 02 ⏳, 03 (20, 0), 04 (12, 12), 05 (0, 16), 06 (−12, 0). Mod: the
   game's number ("Switch 6"), pressed ones as "Switch 2, pressed" rows from the placement table.
-- **Panels.** 76 × FieldGimmick09 on a 4 m tile grid (floor tiles `Mesh_L0` 4×4 m with gaps = islands), paired
+- **Panels.** 76 × FieldGimmick09 (11:01 log; 82 listed in the 15:59 log) on a 4 m tile grid (floor tiles `Mesh_L0` 4×4 m with gaps = islands), paired
   (`ev_warp_NN_01` ↔ `_02`, 8 m apart, `Destination` = partner). Live state: switched-on panels report startup
   `Auto`, switched-off `Invalid` (all Color_01 Invalid while last-used = Color_01). Materials `m_ma_2861_012c` /
-  `_901c` (Color_01) and `_012b` / `_901b` (Color_02), `_Color` white on both. ⏳ Colour names: Color_02 = red since
-  2026-12-01 (see `WarpPanels` summary); `NAV:WARPMAT` dumps every material property once for proof.
+  `_901c` (Color_01) and `_012b` / `_901b` (Color_02), `_Color` white on both; `NAV:WARPMAT` shows the two colours'
+  materials are IDENTICAL (same textures and values) → the tint is set at runtime.
+  **Colours CONFIRMED by screenshot 2026-12-01** (game windowed, player ≈ (32, 67), island 8; panels were still numbered then): "Red panel 29,
+  inactive" = `ev_warp_18_02` (30, 66), Color_02, a DIM RED tile; "Yellow panel 31" = `ev_warp_39_01` (38, 66),
+  Color_01, switched on, a BRIGHT GLOWING YELLOW tile. Other floor tiles are dull purple. What a sighted player sees:
+  switched-on panels glow, switched-off ones are a dim tint; panels carry NO arrow or symbol (the floor's maze
+  pattern, tinted). Panel 29's partner `ev_warp_18_01` (22, 66) is plainly visible as the dim red tile straight
+  across the gap → a sighted player can see where a panel leads. All 82 panels (15:59 log): partner exactly 8 m away, straight
+  (never diagonal), same colour, two-way. Camera in that shot: screen down = +x, screen up = −x.
 - **Walking.** NavMesh is island-local: from the left entrance (27, −18) only two panels are walkable (Color_02
   (38, −50), Color_01 (46, −50)). Auto-walk can never cross a warp; "no path" is the truth for most targets.
   The NavMesh also runs through the middle doorway (exit 328) into the area behind it (Switch_06 at (−12, 0)) —
@@ -763,8 +771,16 @@ stepping y 0 → −12 (the way between floors); confirmed 2026-09-23 in the log
 - **Panels block corridors.** Panel trigger `Gimmick09` collider isTrigger 3.5 × 1 × 3.5 m; corridor walls
   `Col_Obstacle` 0.3 m thick 4 m apart; player capsule 1.0 × 1.7 × 1.0 → no way past a panel in a corridor. A walk to
   a far panel fired a switched-on one on the way (user, 2026-12-01). Auto-walk and directions now refuse a route that
-  crosses a switched-on panel other than the destination ("Cannot walk to X: Red panel 25 is active and in the way.");
-  switched-off panels are safe to cross.
+  crosses a switched-on panel other than the destination ("Cannot walk to X. Active panel in the way: Yellow panel,
+  leads East to island 12."); switched-off panels are safe to cross. CONFIRMED in play 2026-12-01.
+- **Where a panel leads (2026-12-01, user decision).** Every panel row in a warp maze ends with its landing:
+  "…, leads East to island 5" / "…, leads West to this island" / "…, leads East" (landing island unknown)
+  (`NavigationHandler.WarpLeadsLabel`, from `FieldGimmick09.Destination` + `IslandMap.IslandAt`; direction = the
+  field's camera-relative compass, panel → landing). Fair: the partner panel is visible across the gap. Red/yellow
+  panels LOST their numbers (`InteractableInfo.Numbered` = false): stable numbers are handed out nearest-first on
+  entering the map, so they changed with every entrance; colour + island + direction + landing island is unique for
+  all 82 panels of the 2026-12-01 log (10 panels land on their own island: 5 partner pairs on one island, told apart
+  by direction).
   The counter-NPC shortcut (contactDistance ≥ 1 → "arrived" where the partial path ends) made switches report
   "Arrived" 8.5 m short — objects (CHECK/BED) are no longer counters, and a counter arrival needs ≤ 4 m.
 Walkthrough: rpgsite.net guide 15060. Fast travel to the entrance resets the puzzle (walkthrough).

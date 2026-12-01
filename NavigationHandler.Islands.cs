@@ -252,13 +252,14 @@ namespace SO2RAccess
 
         /// <summary>
         /// For <see cref="SortAndFilterUnreachable"/>: in a warp maze, labels an
-        /// item whose island is known "…, this island" or "…, island N", marks it
-        /// unreachable when it is not on the player's island, and returns true
-        /// so it skips the path test and is always kept. False = not handled.
+        /// item whose island is known "…, this island" or "…, island N" (a warp
+        /// panel then adds where it leads), marks it unreachable when it is not
+        /// on the player's island, and returns true so it skips the path test
+        /// and is always kept. False = not handled.
         /// </summary>
         private bool TryApplyIsland(ref NavItem item)
         {
-            if (_islands == null || _islands.Count < 2 || _isWorldmap) return false;
+            if (!HasIslands) return false;
             int island = _islands.IslandAt(item.Position);
             if (island == 0) return false;
 
@@ -268,13 +269,38 @@ namespace SO2RAccess
             item.Label       = mine
                 ? Loc.Get("nav_island_this", item.Label)
                 : Loc.Get("nav_island_n", item.Label, island);
+            if (item.WarpDestination.HasValue)
+                item.Label = WarpLeadsLabel(item.Label, item.Position, item.WarpDestination.Value);
             return true;
+        }
+
+        /// <summary>True on a warp maze whose islands are known (field maps only).</summary>
+        private bool HasIslands => _islands != null && _islands.Count >= 2 && !_isWorldmap;
+
+        /// <summary>
+        /// Adds where a warp panel leads: "…, leads East to island 5", "…, leads
+        /// West to this island" when it lands on the player's island, or just
+        /// "…, leads East" when the landing island is unknown. The direction is
+        /// from the panel to its landing spot, in the field's camera-relative
+        /// compass (North = stick up), like every spoken direction. Fair to say:
+        /// a sighted player sees the partner panel across the gap (screenshot
+        /// 2026-12-01). The label is returned unchanged outside a warp maze.
+        /// </summary>
+        private string WarpLeadsLabel(string label, Vector3 panelPos, Vector3 destination)
+        {
+            if (!HasIslands) return label;
+            string direction = GetCompassDirection(panelPos, destination);
+            int landing = _islands.IslandAt(destination);
+            if (landing == 0) return Loc.Get("nav_warp_leads", label, direction);
+            return landing == _playerIsland
+                ? Loc.Get("nav_warp_leads_this", label, direction)
+                : Loc.Get("nav_warp_leads_island", label, direction, landing);
         }
 
         /// <summary>
         /// Auto-walk and spoken directions: refuses a target on another island
-        /// than the player's, saying so ("Cannot walk there: Red panel 3,
-        /// island 7. You are on island 2."). Returns true when refused.
+        /// than the player's, saying so ("Cannot walk there: Red panel, island 7,
+        /// leads East to island 6. You are on island 2."). Returns true when refused.
         /// </summary>
         private bool RefuseOtherIsland(NavItem item, Vector3 playerPos)
         {

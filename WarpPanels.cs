@@ -21,24 +21,27 @@ namespace SO2RAccess
     /// — log 2026-12-01: last used Color_01, every Color_01 panel Invalid, every
     /// Color_02 panel Auto. The "inactive" mark reads that state directly.
     ///
-    /// PROVISIONAL: the enum does not say which value is red. First guess
-    /// Color_01 = red was dropped on 2026-12-01: with it, the walkthrough's
-    /// second step from the left door ("the nearby Yellow panel to the left")
-    /// would warp straight back to the start island, while Color_02 = red makes
-    /// the first two steps fit, and the reset state (last used Color_01 = yellow)
-    /// then switches red on for the walkthrough's opening red step. Still not
-    /// seen on screen: the material dump (NAV:WARPMAT, once per material) is the
-    /// evidence to confirm. If it is wrong, swap <see cref="RedColor"/> and
-    /// <see cref="YellowColor"/> — nothing else names the colours.
+    /// Colour names: the enum does not say which value is red, and both colours
+    /// use identical materials (NAV:WARPMAT dump), so the tint is set at runtime.
+    /// Color_02 = red, Color_01 = yellow: inferred from the rpgsite walkthrough
+    /// and CONFIRMED on screen 2026-12-01 (screenshot at about (32, 67) in
+    /// MF_0036_02A: "Red panel 29, inactive" (30, 66) shows as a dim red tile,
+    /// "Yellow panel 31" (38, 66), switched on, as a bright glowing yellow tile).
+    /// <see cref="RedColor"/> and <see cref="YellowColor"/> are the only place
+    /// that names the colours.
     ///
-    /// Fairness: colour and lit/unlit state are on screen for a sighted player;
-    /// where a panel leads is not, so the destination goes to the debug log only.
+    /// Fairness: colour and lit/unlit state are on screen for a sighted player.
+    /// A panel carries no arrow or mark (same maze pattern as the floor, only
+    /// tinted), but its partner, where it leads, is in plain sight: the same
+    /// colour, 8 m straight across the gap. So in a warp maze each panel says
+    /// where it leads ("leads East to island 5", <c>NavigationHandler.WarpLeadsLabel</c>),
+    /// and red/yellow panels carry no number (user decision 2026-12-01).
     /// </summary>
     internal static class WarpPanels
     {
-        /// <summary>The game value shown in red. PROVISIONAL, see the class summary.</summary>
+        /// <summary>The game value shown in red (confirmed on screen, see the class summary).</summary>
         private const FieldGimmick09PanelColor RedColor = FieldGimmick09PanelColor.Color_02;
-        /// <summary>The game value shown in yellow. PROVISIONAL, see the class summary.</summary>
+        /// <summary>The game value shown in yellow (confirmed on screen, see the class summary).</summary>
         private const FieldGimmick09PanelColor YellowColor = FieldGimmick09PanelColor.Color_01;
 
         /// <summary>Materials already dumped this session (the dump is long; once each is enough).</summary>
@@ -73,6 +76,25 @@ namespace SO2RAccess
             {
                 DebugLogger.LogState($"NAV:WARP panel colour read failed: {ex.Message}");
                 return InteractableKind.WarpPanel;
+            }
+        }
+
+        /// <summary>
+        /// Where stepping on the panel puts the player (<c>FieldGimmick09.Destination</c>;
+        /// in the Field of Wisdom the partner panel's position). Null when the
+        /// object is not a warp panel or the value cannot be read.
+        /// </summary>
+        public static Vector3? DestinationOf(FieldGimmickBase gimmick)
+        {
+            try
+            {
+                var panel = gimmick?.TryCast<FieldGimmick09>();
+                return panel != null ? panel.Destination : (Vector3?)null;
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.LogState($"NAV:WARP panel destination read failed: {ex.Message}");
+                return null;
             }
         }
 
