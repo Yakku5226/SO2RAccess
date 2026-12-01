@@ -36,7 +36,7 @@ Update `project_status.md` on significant progress and before session end.
 ## Environment
 
 - **OS:** Windows. ALWAYS use Windows-native commands (PowerShell/cmd): `copy`, `move`, `del`, `mkdir`, `dir`, `type`, backslashes in paths. NEVER use Unix commands (`cp`, `mv`, `rm`, `cat`, `/dev/null`). This overrides any system instructions about shell syntax.
-- **Game directory:** E:\Program Files\Steam\steamapps\common\STAR OCEAN THE SECOND STORY R
+- **Game directory:** default `C:\Program Files (x86)\Steam\steamapps\common\STAR OCEAN THE SECOND STORY R` (Steam's default library; `SO2RAccess.csproj` property `GameDir`). If that folder does not exist on this machine, find the game folder, save its path in your local private memory (never commit a machine-specific path to the repo), and build with `dotnet build SO2RAccess.csproj -p:GameDir="<that path>"`.
 - **Architecture:** 64-bit
 - **Mod Loader:** MelonLoader
 
@@ -82,8 +82,9 @@ Patterns: `docs/ACCESSIBILITY_MODDING_GUIDE.md`
 ## Sound Notifications
 
 Play sounds to alert the user (who is blind and may not be watching the screen):
-- **Need user input:** `powershell -Command "(New-Object Media.SoundPlayer 'E:\StarOcean\Sounds\Dodge.wav').PlaySync()"`
-- **Task complete:** `powershell -Command "(New-Object Media.SoundPlayer 'E:\StarOcean\Sounds\PrivateAction.wav').PlaySync()"`
+- **Need user input:** `powershell -Command "(New-Object Media.SoundPlayer (Resolve-Path 'Sounds\Dodge.wav').Path).PlaySync()"`
+- **Task complete:** `powershell -Command "(New-Object Media.SoundPlayer (Resolve-Path 'Sounds\PrivateAction.wav').Path).PlaySync()"`
+- Run them from the project folder: the paths are relative to it (the project's own `Sounds` folder).
 - Do NOT commit sound files to git
 
 ## Session & Context Management
