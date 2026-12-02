@@ -8,9 +8,11 @@ namespace SO2RAccess
     /// Key-bindings submenu of the mod settings menu. Lists every mod action
     /// with its current key; Enter on an action captures the next key pressed
     /// as its new binding. All edits are pending until "Save and go back" is
-    /// activated; Escape discards them. Clash warnings (against live game keys
-    /// and other mod bindings in an overlapping context) are passive — the key
-    /// is accepted, the user just hears the warning.
+    /// activated; Escape with unsaved changes asks first (Enter discards,
+    /// Escape keeps editing). Clash warnings (against live game keys and other
+    /// mod bindings in an overlapping context) are passive — the key is
+    /// accepted — but they start with the dodge warning sound, so a warning
+    /// cut off by the next key press is still noticed (user request 2026-12-01).
     /// </summary>
     public partial class ModMenuHandler
     {
@@ -62,11 +64,45 @@ namespace SO2RAccess
             DebugLogger.LogState("ModMenu: key bindings saved.");
         }
 
-        /// <summary>Discards all pending binding changes (Escape).</summary>
+        /// <summary>Discards all pending binding changes (confirmed Escape).</summary>
         private void DiscardRebindChanges()
         {
             LeaveRebindScreen(Loc.Get("keybind_discarded"));
             DebugLogger.LogState("ModMenu: key binding changes discarded.");
+        }
+
+        /// <summary>
+        /// Escape / Circle on the rebind list: leaves at once when nothing was
+        /// changed, otherwise asks before throwing the changes away.
+        /// </summary>
+        private void RequestLeaveRebind()
+        {
+            if (!HasPendingChanges())
+            {
+                LeaveRebindScreen(Loc.Get("keybind_closed"));
+                DebugLogger.LogState("ModMenu: rebind screen left, nothing changed.");
+                return;
+            }
+            _screen = MenuScreen.ConfirmDiscard;
+            ScreenReader.Say(Loc.Get("keybind_discard_confirm"));
+            DebugLogger.LogState("ModMenu: unsaved key changes — asking before discarding.");
+        }
+
+        /// <summary>The discard question answered "no": back to the list, changes kept.</summary>
+        private void KeepEditingRebind()
+        {
+            _screen = MenuScreen.Rebind;
+            _dpadRepeater.Reset();
+            ScreenReader.Say($"{Loc.Get("keybind_discard_kept")} {FormatRebindRow(_rebindIndex)}");
+            DebugLogger.LogState("ModMenu: discard cancelled, still editing.");
+        }
+
+        /// <summary>True when any pending binding differs from the live one.</summary>
+        private bool HasPendingChanges()
+        {
+            foreach (var pair in _pendingKeys)
+                if (ModKeys.Get(pair.Key) != pair.Value) return true;
+            return false;
         }
 
         /// <summary>Returns to the root list and announces how the submenu ended.</summary>
@@ -88,7 +124,7 @@ namespace SO2RAccess
         {
             if (kb[Key.Escape].wasPressedThisFrame)
             {
-                DiscardRebindChanges();
+                RequestLeaveRebind();
                 return;
             }
             if (kb[Key.UpArrow].wasPressedThisFrame)
@@ -110,10 +146,10 @@ namespace SO2RAccess
         /// <summary>Gamepad handling for the rebind list screen.</summary>
         private void ProcessRebindGamepad(Gamepad gp)
         {
-            // Circle / B = back, discarding changes (mirrors Escape).
+            // Circle / B = back, asking first when there are changes (mirrors Escape).
             if (gp.buttonEast.wasPressedThisFrame)
             {
-                DiscardRebindChanges();
+                RequestLeaveRebind();
                 return;
             }
             // Cross / A = activate row.
@@ -127,6 +163,24 @@ namespace SO2RAccess
             bool dDown = gp.dpad.down.isPressed;
             int currentDir = dUp ? 1 : dDown ? 2 : 0;
             _dpadRepeater.Update(currentDir, UnityEngine.Time.deltaTime, FireRebindDpadAction);
+        }
+
+        /// <summary>Discard question: Enter discards and leaves, Escape keeps editing; other keys are ignored.</summary>
+        private void ProcessConfirmDiscardKeyboard(Keyboard kb)
+        {
+            if (kb[Key.Enter].wasPressedThisFrame || kb[Key.NumpadEnter].wasPressedThisFrame)
+                DiscardRebindChanges();
+            else if (kb[Key.Escape].wasPressedThisFrame)
+                KeepEditingRebind();
+        }
+
+        /// <summary>Discard question on the pad: Cross / A discards, Circle / B keeps editing.</summary>
+        private void ProcessConfirmDiscardGamepad(Gamepad gp)
+        {
+            if (gp.buttonSouth.wasPressedThisFrame)
+                DiscardRebindChanges();
+            else if (gp.buttonEast.wasPressedThisFrame)
+                KeepEditingRebind();
         }
 
         private void FireRebindDpadAction(int dir)
@@ -220,8 +274,13 @@ namespace SO2RAccess
             {
                 Loc.Get("keybind_set", ActionLabel(_captureAction), ModKeys.DisplayName(key))
             };
-            parts.AddRange(BuildClashWarnings(_captureAction, key));
+            var warnings = BuildClashWarnings(_captureAction, key);
+            parts.AddRange(warnings);
 
+            // A clash is heard, not just read: the spoken warning comes last and
+            // is easily cut off by the next key press. The dodge cue is the
+            // mod's existing "attention" sound (plays at the dodge volume).
+            if (warnings.Count > 0) AudioCuePlayer.PlayDodgeWarningCue();
             ScreenReader.Say(string.Join(" ", parts));
             DebugLogger.LogState($"ModMenu: pending {_captureAction} = {key}.");
         }
@@ -231,6 +290,9 @@ namespace SO2RAccess
         /// live keyboard bindings, and against other pending mod bindings whose
         /// context can be active at the same time (same context, or either is
         /// Global). Nav and battle-pause sharing keys is deliberate, not a clash.
+        /// A debug-only key shared with a normal one is its own case: while
+        /// debug mode is on the debug hotkeys are read first and keep the key
+        /// (Main.ProcessHotkeys), so the warning names the debug action that wins.
         /// </summary>
         private List<string> BuildClashWarnings(ModAction action, Key key)
         {
@@ -245,16 +307,21 @@ namespace SO2RAccess
             }
 
             var context = ModKeys.ContextOf(action);
+            bool isDebug = context == ModKeyContext.DebugOnly;
             foreach (var pair in _pendingKeys)
             {
                 if (pair.Key == action || pair.Value != key) continue;
                 var otherContext = ModKeys.ContextOf(pair.Key);
-                if (otherContext == ModKeyContext.DebugOnly)
+                bool otherIsDebug = otherContext == ModKeyContext.DebugOnly;
+                // The debug mode toggle is read before the debug hotkeys, so it
+                // is an ordinary Global clash, handled below.
+                bool toggleInvolved = action == ModAction.DebugToggle || pair.Key == ModAction.DebugToggle;
+                if (isDebug != otherIsDebug && !toggleInvolved)
                 {
-                    // F5 to F11 stay owned by the debug hotkeys while debug
-                    // mode is on; the new binding still works in normal play.
                     warnings.Add(Loc.Get("keybind_clash_debug",
-                        ModKeys.DisplayName(key)));
+                        ModKeys.DisplayName(key),
+                        ActionLabel(pair.Key),
+                        ActionLabel(isDebug ? action : pair.Key)));
                     continue;
                 }
                 bool overlaps = otherContext == context ||
@@ -276,10 +343,16 @@ namespace SO2RAccess
         #region Rows
 
         /// <summary>
-        /// Builds the rebind screen rows: every mod action in enum order,
-        /// then the reset and save commands. Debug-only investigation hotkeys
-        /// (F5 to F11) are not rebindable and are left off the list; capturing
-        /// one of their keys for another action gives a passive warning instead.
+        /// Builds the rebind screen rows: every mod action in enum order, then
+        /// the reset and save commands. The enum ends with the debug mode
+        /// toggle followed by the debug-only keys it uses, so those come last
+        /// (user request 2026-12-01: semicolon, the on-screen text dump, was
+        /// taking a key the user had bound elsewhere, unseen in this menu).
+        /// The debug-only keys are listed only while debug mode is on — most
+        /// players never use them (user request, same day); the toggle is
+        /// always listed. Rows are built when the screen opens, and debug mode
+        /// cannot change while the menu holds the keyboard. Hidden keys still
+        /// take part in clash warnings and in "Reset all keys to defaults".
         /// </summary>
         private void BuildRebindRows()
         {
@@ -287,7 +360,7 @@ namespace SO2RAccess
 
             foreach (ModAction action in Enum.GetValues(typeof(ModAction)))
             {
-                if (ModKeys.ContextOf(action) == ModKeyContext.DebugOnly) continue;
+                if (!Main.DebugMode && ModKeys.ContextOf(action) == ModKeyContext.DebugOnly) continue;
                 ModAction a = action; // capture per iteration
                 _rebindRows.Add(new RebindRow
                 {

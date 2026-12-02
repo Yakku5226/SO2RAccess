@@ -345,11 +345,9 @@ namespace SO2RAccess
             if (_modMenuHandler.IsOpen)
                 return _modMenuHandler.ProcessKeyboard(kb);
 
-            // Debug-only investigation hotkeys (F5–F11, Insert) — see DebugHotkeys.cs.
-            if (DebugMode && _debugHotkeys.Process(kb))
-                return true;
-
-            // F12 — toggle debug mode
+            // F12 — toggle debug mode. Read BEFORE the debug hotkeys: those are
+            // rebindable now, and a debug key on the toggle's key must never
+            // make debug mode impossible to switch off.
             if (kb[ModKeys.DebugToggle].wasPressedThisFrame)
             {
                 DebugMode = !DebugMode;
@@ -364,6 +362,13 @@ namespace SO2RAccess
                 }
                 return true;
             }
+
+            // Debug-only investigation hotkeys (defaults F5–F11, semicolon,
+            // Insert, Delete; rebindable) — see DebugHotkeys.cs. Read before
+            // every other mod key, so while debug mode is on a debug key wins
+            // a shared key (the key bindings menu warns about that).
+            if (DebugMode && _debugHotkeys.Process(kb))
+                return true;
 
             // F1 — help
             if (kb[ModKeys.Help].wasPressedThisFrame)

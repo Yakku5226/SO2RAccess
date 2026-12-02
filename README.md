@@ -132,12 +132,16 @@ off; turn on the ones you want.
 Key bindings opens a submenu where every mod key can be
 changed: arrows move through the actions, Enter on an action asks for the
 new key — the next key you press becomes the binding. If the new key is already
-used by the game or by another mod action, you hear a warning but the key is
-still accepted. F5 through F11, Insert and Delete are reserved for the mod's debugging
-hotkeys — they are not listed in the submenu, and binding one of them to an
-action gives a warning that the key will only work while debug mode is off.
+used by the game or by another mod action, you hear the dodge warning sound and a
+spoken warning, but the key is still accepted. The last row is the Debug mode toggle. While debug mode is on,
+it is followed by the keys debug mode uses (by default F5 through F11, semicolon,
+Insert and Delete), so those can be moved too; with debug mode off they are
+hidden. While debug mode is on, a debug key takes priority over any other mod
+action bound to the same key; the warning names the debug action that wins.
 Changes only take effect when you activate Save and go back
-at the bottom of the list; Escape leaves the submenu and discards them.
+at the bottom of the list. Escape leaves the submenu; if you have unsaved changes it
+asks first — Enter discards them, Escape takes you back to the list with your
+changes kept.
 There is also a Reset all keys to defaults item. The menu's own keys
 (arrows, Enter, Space, Escape) always stay the same and cannot be rebound.
 
