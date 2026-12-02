@@ -39,11 +39,14 @@ namespace SO2RAccess
         /// says": the same discovered / opened / reachable filters apply. Uses the
         /// list's own silent rebuild (map change, or 10 s old — but never while the
         /// user is cycling it). Learned jump-down ledges come from the breadcrumb
-        /// graph. Returns false when the field is not free.
+        /// graph. Returns false when the field is not free, or right after a
+        /// scene load until the map has settled (its exits exist only then,
+        /// see NavigationHandler.MapSettle.cs).
         /// </summary>
         internal bool TryGetBeaconTargets(List<BeaconTarget> into)
         {
             into.Clear();
+            if (!MapSettled) return false;
             if (Time.time < _beaconRetryAfter) return false;
 
             bool userIdle = Time.time - _lastNavKeyTime > ListRefreshSeconds;
