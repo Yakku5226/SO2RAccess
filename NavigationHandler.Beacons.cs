@@ -39,11 +39,14 @@ namespace SO2RAccess
         /// says": the same discovered / opened / reachable filters apply. Uses the
         /// list's own silent rebuild (map change, or 10 s old — but never while the
         /// user is cycling it). Learned jump-down ledges come from the breadcrumb
-        /// graph. Returns false when the field is not free.
+        /// graph. Returns false when the field is not free, or right after a
+        /// scene load until the map has settled (its exits exist only then,
+        /// see NavigationHandler.MapSettle.cs).
         /// </summary>
         internal bool TryGetBeaconTargets(List<BeaconTarget> into)
         {
             into.Clear();
+            if (!MapSettled) return false;
             if (Time.time < _beaconRetryAfter) return false;
 
             bool userIdle = Time.time - _lastNavKeyTime > ListRefreshSeconds;
@@ -72,7 +75,9 @@ namespace SO2RAccess
             AddCategory(into, CAT_DOOR, NavCueKind.Door);
             AddCategory(into, CAT_MARKER, NavCueKind.Location);
             AddCategory(into, CAT_SAVE, NavCueKind.Save);
-            AddCategory(into, CAT_WARP, NavCueKind.Location);
+            // Red and yellow warp panels have a cue each (so the colour you walk
+            // toward is audible); other warps keep the location shimmer.
+            AddCategory(into, CAT_WARP, item => InteractableRegistry.BeaconFor(item.Kind) ?? NavCueKind.Location);
             AddCategory(into, CAT_STAIRS, NavCueKind.Stairs);
             // Interactables mix kinds: fishing spots sound from the shore point the
             // list would walk to, gathering points from the sparkle; the registry

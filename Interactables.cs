@@ -22,7 +22,7 @@ namespace SO2RAccess
         Ledge,
         /// <summary>FieldGimmick03: a ladder, ivy wall or cliff scramble with two end points.</summary>
         Climb,
-        /// <summary>FieldGimmick09: a warp panel.</summary>
+        /// <summary>FieldGimmick09: a warp panel whose colour could not be read (coloured ones are WarpPanelRed / WarpPanelYellow).</summary>
         WarpPanel,
         /// <summary>FieldGimmick17: a magic circle that warps.</summary>
         MagicCircle,
@@ -39,7 +39,11 @@ namespace SO2RAccess
         /// <summary>Any other gimmick that waits for a button press. The generic, fair label.</summary>
         Mechanism,
         /// <summary>The parked psynard on the world map (NavigationHandler.Psynard.cs). Not a gimmick class.</summary>
-        Psynard
+        Psynard,
+        /// <summary>FieldGimmick09 whose panel colour reads red (see <see cref="WarpPanels"/>).</summary>
+        WarpPanelRed,
+        /// <summary>FieldGimmick09 whose panel colour reads yellow (see <see cref="WarpPanels"/>).</summary>
+        WarpPanelYellow
     }
 
     /// <summary>
@@ -63,10 +67,20 @@ namespace SO2RAccess
         public NavPlacement Placement { get; }
         /// <summary>Loc key of the plain label ("Switch"); null when the label comes from the game (ledges).</summary>
         public string LabelKey { get; }
-        /// <summary>Loc key of the numbered label ("Switch {0}"); for a game-labelled kind the generic "{0} {1}".</summary>
+        /// <summary>
+        /// Loc key of the numbered label ("Switch {0}"); for a game-labelled kind the generic "{0} {1}".
+        /// Null for a kind that is never numbered (see <see cref="Numbered"/>).
+        /// </summary>
         public string NumberedLabelKey { get; }
-        /// <summary>Stable-number group, one sequence per kind (see NavigationHandler.GetStableNumber).</summary>
+        /// <summary>Stable-number group, one sequence per kind (see NavigationHandler.GetStableNumber); null when never numbered.</summary>
         public string NumberGroup { get; }
+        /// <summary>
+        /// False for a kind told apart by other words: red and yellow warp panels
+        /// say their island and where they lead, and a number (handed out
+        /// nearest-first on entering, so different on every visit) only added
+        /// length (user decision 2026-12-01).
+        /// </summary>
+        public bool Numbered => NumberedLabelKey != null;
         /// <summary>Beacon cue for this kind, null for silence.</summary>
         public NavCueKind? Beacon { get; }
         /// <summary>True when even a single one is numbered ("Gathering point 1").</summary>
@@ -108,6 +122,9 @@ namespace SO2RAccess
                 { InteractableKind.Ledge,       new InteractableInfo(NavPlacement.Stairs,        null,                 "nav_name_n",           "contact") },
                 { InteractableKind.Climb,       new InteractableInfo(NavPlacement.Stairs,        "nav_climb",          "nav_climb_n",          "climb") },
                 { InteractableKind.WarpPanel,   new InteractableInfo(NavPlacement.Warp,          "nav_warp_panel",     "nav_warp_panel_n",     "warp_panel") },
+                // Never numbered: island + destination tell them apart (see InteractableInfo.Numbered).
+                { InteractableKind.WarpPanelRed,    new InteractableInfo(NavPlacement.Warp,      "nav_warp_panel_red",    null, null, NavCueKind.WarpRed) },
+                { InteractableKind.WarpPanelYellow, new InteractableInfo(NavPlacement.Warp,      "nav_warp_panel_yellow", null, null, NavCueKind.WarpYellow) },
                 { InteractableKind.MagicCircle, new InteractableInfo(NavPlacement.Warp,          "nav_warp_circle",    "nav_warp_circle_n",    "warp_circle") },
                 { InteractableKind.Switch,      new InteractableInfo(NavPlacement.Interactables, "nav_switch",         "nav_switch_n",         "switch") },
                 { InteractableKind.Statue,      new InteractableInfo(NavPlacement.Interactables, "nav_statue",         "nav_statue_n",         "statue") },
@@ -143,7 +160,7 @@ namespace SO2RAccess
                 case "FieldGimmick01":            return InteractableKind.Ledge;
                 case "FieldGimmick03":            return InteractableKind.Climb;
                 case "FieldGimmick05":            return InteractableKind.Gather;
-                case "FieldGimmick09":            return InteractableKind.WarpPanel;
+                case "FieldGimmick09":            return WarpPanels.KindOf(gimmick);
                 case "FieldGimmick17":            return InteractableKind.MagicCircle;
                 case "FieldGimmick11Switch":
                 case "FieldGimmick16Switch":      return InteractableKind.Switch;

@@ -1,6 +1,7 @@
 using Il2CppGame;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace SO2RAccess
@@ -22,6 +23,8 @@ namespace SO2RAccess
             public string           NoteKey;
             /// <summary>Identity of the boulder a switch feeds (numbered in the boulders' group); null = none.</summary>
             public string           GroupIdentity;
+            /// <summary>Warp panels: where stepping on it puts the player; null for everything else.</summary>
+            public Vector3?         WarpDestination;
         }
 
         /// <summary>
@@ -36,6 +39,7 @@ namespace SO2RAccess
         private List<GimmickHit> CollectGimmickHits(FieldManager fm)
         {
             var hits = new List<GimmickHit>();
+            _mapHasColouredPanels = false;
             Il2CppSystem.Collections.Generic.List<FieldGimmickBase> list = null;
             try { list = fm.FieldGimmickManager?.FieldGimmickList; }
             catch (Exception ex) { DebugLogger.LogState($"NAV:GIMMICK list read failed: {ex.Message}"); }
@@ -47,6 +51,9 @@ namespace SO2RAccess
 
             DebugLogger.LogState($"NAV:GIMMICK list has {list.Count} entries.");
             var puzzles = SwitchPuzzleModel.Read(list);
+            // For the log: the colour used last (WarpPanels.cs); the panels'
+            // own state below must agree with it.
+            var lastUsedPanel = WarpPanels.LastUsedKind();
             for (int i = 0; i < list.Count; i++)
             {
                 var gimmick = list[i];
@@ -61,9 +68,17 @@ namespace SO2RAccess
                     string identity   = null;
                     string noteKey    = null;
                     string group      = null;
+                    Vector3? warpTo   = null;
                     if (listable)
                         listable = ApplyPuzzleState(puzzles, kind, gimmick,
                             out identity, out noteKey, out group, out puzzleNote);
+                    if (listable && WarpPanels.IsColoured(kind))
+                    {
+                        _mapHasColouredPanels = true;
+                        if (WarpPanels.IsSwitchedOff(gimmick)) noteKey = "nav_warp_panel_inactive";
+                    }
+                    if (listable && (kind == InteractableKind.WarpPanel || WarpPanels.IsColoured(kind)))
+                        warpTo = WarpPanels.DestinationOf(gimmick);
 
                     DebugLogger.LogGameValue("NAV:GIMMICK",
                         $"[{i}] {typeName} kind={kind} startup={InteractableRegistry.StartupText(gimmick)} " +
@@ -74,6 +89,7 @@ namespace SO2RAccess
                     {
                         Kind = kind, Obj = gimmick, Pos = pos, TypeName = typeName,
                         Identity = identity, NoteKey = noteKey, GroupIdentity = group,
+                        WarpDestination = warpTo,
                     });
                 }
                 catch (Exception ex)
@@ -81,6 +97,9 @@ namespace SO2RAccess
                     DebugLogger.LogState($"NAV:GIMMICK [{i}] read failed: {ex.Message}");
                 }
             }
+            if (_mapHasColouredPanels)
+                DebugLogger.LogGameValue("NAV:WARP",
+                    $"last-used colour = {WarpPanels.DescribeLastUsed()} → inactive kind {lastUsedPanel}");
             return hits;
         }
 
@@ -134,9 +153,11 @@ namespace SO2RAccess
         /// "Jump", else "Ledge"); numbers are stable per map and per kind (see
         /// <see cref="GetStableNumber"/>), handed out only when a kind occurs more
         /// than once, except gathering points which are always numbered.
-        /// Interactables and ledges stay listed when no path exists ("…, no
-        /// path"): a dungeon floor the NavMesh does not connect is walked by hand
-        /// and the beacon needs the target to exist for that. Must run AFTER the
+        /// Interactables, ledges and warp points stay listed when no path exists
+        /// ("…, no path"): a dungeon floor the NavMesh does not connect is walked
+        /// by hand, a warp maze is crossed by warping, and the beacon needs the
+        /// target to exist for either. Coloured warp panels of the colour used
+        /// last carry "inactive" (<see cref="WarpPanels"/>). Must run AFTER the
         /// builders that clear Stairs and Doors.
         /// </summary>
         private void BuildGimmicks(List<GimmickHit> hits, Vector3 playerPos)
@@ -174,6 +195,7 @@ namespace SO2RAccess
                     Identity      = hit.Identity,
                     NoteKey       = hit.NoteKey,
                     GroupIdentity = hit.GroupIdentity,
+                    WarpDestination = hit.WarpDestination,
                 });
                 countByKind[hit.Kind] = countByKind.TryGetValue(hit.Kind, out int n) ? n + 1 : 1;
             }
@@ -189,7 +211,7 @@ namespace SO2RAccess
                 {
                     var item = items[i];
                     var info = InteractableRegistry.Info(item.Kind);
-                    if (info.AlwaysNumbered || countByKind[item.Kind] > 1)
+                    if (info.Numbered && (info.AlwaysNumbered || countByKind[item.Kind] > 1))
                         item.Label = NumberedLabel(item, info, GetStableNumber(info.NumberGroup, item));
                     // Group and state notes after the number, before any "no path"
                     // mark: "Switch 3, boulder 2, pressed, no path".
@@ -201,8 +223,18 @@ namespace SO2RAccess
                     items[i] = item;
                 }
 
-                bool keepUnreachable = pair.Key == NavPlacement.Interactables || pair.Key == NavPlacement.Stairs;
+                // Warp panels too: in a warp maze most panels stand on islands
+                // only a warp reaches, and a dropped panel has no beacon, so the
+                // one you are about to step on could be silent (user report
+                // 2026-12-01, Field of Wisdom).
+                bool keepUnreachable = pair.Key == NavPlacement.Interactables || pair.Key == NavPlacement.Stairs
+                    || pair.Key == NavPlacement.Warp;
                 SortAndFilterUnreachable(items, playerPos, keepUnreachable);
+                // Warp points you can walk to first: in a warp maze nearly every
+                // panel is on another island, and the two or three on yours were
+                // buried among 70 "no path" rows (log 2026-12-01).
+                if (pair.Key == NavPlacement.Warp)
+                    items = items.OrderBy(i => i.Unreachable).ThenBy(i => i.Distance).ToList();
                 _categories[CategoryOf(pair.Key)].AddRange(items);
 
                 foreach (var item in items)
@@ -272,6 +304,10 @@ namespace SO2RAccess
                         return $" msg='{contact.GetOperationMessageID()}' icon={contact.GetMapIconType()} " +
                                $"showIcon={contact.IsShowMapIcon}";
                     }
+                    case InteractableKind.WarpPanel:
+                    case InteractableKind.WarpPanelRed:
+                    case InteractableKind.WarpPanelYellow:
+                        return WarpPanels.Describe(gimmick);
                     default:
                         return "";
                 }

@@ -23,6 +23,13 @@ namespace SO2RAccess
         /// <summary>Time.time when the background list was last built.</summary>
         private float _listBuiltTime;
 
+        /// <summary>
+        /// Makes the next list read rebuild (beacon tick or the user's key), as
+        /// if the list had aged out. Use when the game changed under the list
+        /// without a map change.
+        /// </summary>
+        private void MarkListStale() => _listBuiltTime = float.NegativeInfinity;
+
         /// <summary>World map travel mode the list was built in (reuse is refused after a mount change).</summary>
         private WorldmapTravelMode _listBuiltTravelMode = WorldmapTravelMode.Foot;
 
@@ -508,13 +515,16 @@ namespace SO2RAccess
                 }
                 else
                 {
-                    // Field map: full scan as before.
+                    // Field map: full scan as before. Warp mazes get their
+                    // islands first, so every builder can label by island.
+                    UpdateIslands(fm, mapID, playerPos);
                     BuildNpcs(playerPos, mapID);
                     BuildChests(playerPos);
-                    BuildExits(playerPos);
+                    BuildExits(playerPos, mapID);
                     BuildMarkers(fm.FieldLocationPointList, playerPos);
                     BuildEvents(playerPos);
                     LogSubEventTable(mapID); // debug-only: all stages + unlock conditions
+                    LogMapjumpTable(mapID);  // debug-only: every exit, switched-off ones too
                     BuildSavePoints(fm.FieldSavePointList, playerPos);
                     BuildFishingSpots(playerPos);
                     BuildEnemies(playerPos);

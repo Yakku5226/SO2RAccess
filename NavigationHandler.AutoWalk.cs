@@ -112,6 +112,10 @@ namespace SO2RAccess
                 return;
             }
 
+            // Warp maze: a target on another island cannot be walked to at all —
+            // say so instead of walking to the island's edge.
+            if (RefuseOtherIsland(item, playerPos)) return;
+
             // Cross-area routing is handled inside CalculateAndStorePath
             // (complete NavMesh path, else recorded traversal).
             // Accept partial NavMesh paths when the target is behind a barrier
@@ -160,15 +164,24 @@ namespace SO2RAccess
                 return;
             }
 
+            // Warp maze: never step on a switched-on panel on the way — a warp
+            // would carry the player off; refuse and name the panel instead.
+            if (!_isWorldmap && RefuseRouteOverActivePanel(item, walkTarget)) return;
+
             // One navigation aid at a time: spoken directions would keep talking
             // over the walk's own announcements (and over the cannot-reach hint).
             StopGuidance("auto-walk started");
             ClearGuideResume();
 
+            // Messages during and after the walk ("Arrived at …", "Lost path to
+            // …") name the target without its island: in a warp maze the walk
+            // never leaves the player's island (user request 2026-12-02). The
+            // start message below still reads the list row as the player chose it.
+            string walkName        = item.RouteLabel ?? item.Label;
             _autoWalkTarget        = walkTarget;
-            _autoWalkLabel         = item.Label;
+            _autoWalkLabel         = walkName;
             LastAutoWalkTarget     = walkTarget;
-            LastAutoWalkLabel      = item.Label;
+            LastAutoWalkLabel      = walkName;
             _autoWalkTransform     = item.LiveTransform; // may be null for exits
             _autoWalkIsCounter      = item.IsCounterNpc;
             _autoWalkEventRef       = item.EventRef;

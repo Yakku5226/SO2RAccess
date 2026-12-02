@@ -8,6 +8,9 @@ namespace SO2RAccess
     {
         #region Sub-event table diagnostic (debug mode only)
 
+        /// <summary>Map whose exit table <see cref="LogMapjumpTable"/> last wrote (once per visit).</summary>
+        private static FieldmapID _mapjumpTableLoggedFor = FieldmapID.INVALID;
+
         /// <summary>
         /// Debug-only: dumps every sub-event the game defines for the current map,
         /// with the conditions that enable it, plus the player's current story and
@@ -64,6 +67,52 @@ namespace SO2RAccess
             catch (Exception ex)
             {
                 DebugLogger.LogState($"NAV:SUBEVT dump failed: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Debug-only: every map exit the game defines for this map (placement
+        /// table, with the story range and save flag that gate it) and every
+        /// exit collision in the scene INCLUDING switched-off ones, which the
+        /// Exits list cannot see (it finds active objects only). Written for the
+        /// Field of Wisdom entrance hall, whose middle entrance never appeared
+        /// in the list (user report 2026-12-01).
+        /// </summary>
+        private static void LogMapjumpTable(FieldmapID mapID)
+        {
+            // Once per map visit: the list rebuilds every 10 s.
+            if (!Main.DebugMode || mapID == _mapjumpTableLoggedFor) return;
+            _mapjumpTableLoggedFor = mapID;
+
+            try
+            {
+                var table = ParameterManager.Instance?.GetMapjumpParameter(mapID);
+                DebugLogger.LogState($"NAV:MAPJUMP table for {mapID}: {(table == null ? "null" : table.Count + " entries")}.");
+                for (int i = 0; table != null && i < table.Count; i++)
+                {
+                    var e = table[i];
+                    if (e == null) continue;
+                    DebugLogger.LogState(
+                        $"NAV:MAPJUMP [{i}] id={e.MapjumpID} type={e.MapjumpType} icon={e.MapIconType} " +
+                        $"control='{e.ControlObjectName}' progress={e.StartScenarioProgress}..{e.EndScenarioProgress} " +
+                        $"flag={e.ScenarioFlag}={(SwitchPuzzleModel.IsFlagSet(e.ScenarioFlag) ? 1 : 0)}");
+                }
+
+                var live = UnityEngine.Resources.FindObjectsOfTypeAll<FieldMapjumpCollision>();
+                for (int i = 0; live != null && i < live.Length; i++)
+                {
+                    var c = live[i];
+                    if (c == null || !c.gameObject.scene.IsValid()) continue;   // prefabs and assets
+                    var p = c.transform.position;
+                    DebugLogger.LogState(
+                        $"NAV:MAPJUMP live '{c.name}' active={c.gameObject.activeInHierarchy} id={c.MapjumpID} " +
+                        $"dest={c.FieldmapID} type={c.mapjumpType} icon={c.IconType}/{c.SubIconType} " +
+                        $"control='{c.ControlObjectName}' pos=({p.x:F1},{p.y:F1},{p.z:F1})");
+                }
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.LogState($"NAV:MAPJUMP dump failed: {ex.Message}");
             }
         }
 

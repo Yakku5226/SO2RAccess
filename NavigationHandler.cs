@@ -100,6 +100,14 @@ namespace SO2RAccess
         /// </summary>
         private const float ArrivalVerticalTolerance = 2.0f;
 
+        /// <summary>
+        /// Furthest (m, horizontal) a counter NPC may be from where the partial
+        /// path ends for the walk to count as arrived. A shop counter is a metre
+        /// or two deep; the Field of Wisdom switches said "Arrived" 8.5 m away
+        /// across a gap (log 2026-12-01).
+        /// </summary>
+        private const float CounterArrivalMaxDistance = 4f;
+
         /// <summary>Rotation speed in degrees per second while auto-walking.</summary>
         private const float AutoWalkTurnSpeed = 720f;
 
@@ -587,6 +595,9 @@ namespace SO2RAccess
         {
             CheckFieldmapChange();
             CheckTraversalRecording();
+            UpdateMapSettle();        // NavigationHandler.MapSettle.cs
+            UpdateMazeEntry();        // NavigationHandler.WarpPanels.cs
+            UpdateWarpPanelWatch();   // NavigationHandler.WarpPanels.cs
 
             // Resume auto-walk after a battle on the world map — only for battle
             // interruptions; menus and fast travel are discarded
@@ -1212,8 +1223,11 @@ namespace SO2RAccess
                     if (_pathCornerIndex >= _pathCorners.Length)
                     {
                         // Counter NPCs: the partial path ends at the counter, not
-                        // the NPC. Stop and announce arrival.
-                        if (_autoWalkIsCounter)
+                        // the NPC. Stop and announce arrival — but only within
+                        // talking range: a path that ran out far away (another
+                        // island, a wall) is the honest "could not reach" below.
+                        if (_autoWalkIsCounter
+                            && FlatDistance(playerPos, _autoWalkTarget) <= CounterArrivalMaxDistance)
                         {
                             StopAutoWalk();
                             // Face the NPC behind the counter.

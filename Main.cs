@@ -239,6 +239,7 @@ namespace SO2RAccess
             _gameReady = false;
             _navigationHandler?.CancelAutoWalk();
             _navigationHandler?.OnSceneChangeGuidance();
+            _navigationHandler?.OnSceneChangeSettle();
             _campMenuHandler?.OnSceneChanged();
             _shopHandler?.OnSceneChanged();
             _guildHandler?.OnSceneChanged();

@@ -71,6 +71,12 @@ namespace SO2RAccess
             /// </summary>
             public bool      Unreachable;
             /// <summary>
+            /// Warp mazes only (<see cref="IslandMap"/>): the island the target
+            /// stands on, 0 = not a warp maze or unknown. Auto-walk and spoken
+            /// directions refuse a target on another island than the player's.
+            /// </summary>
+            public int       Island;
+            /// <summary>
             /// World map fishing only: the lake's nearest bake-PROVEN stand, set when
             /// it differs from the listed nearest-shore stand. The route planner
             /// retargets to it once, silently, when the nearest stand's route is
@@ -104,6 +110,21 @@ namespace SO2RAccess
             /// spoken as "Switch 3, boulder 2". Null for everything else.
             /// </summary>
             public string GroupIdentity;
+            /// <summary>
+            /// Warp panels only: where stepping on it puts the player (in the
+            /// Field of Wisdom its partner panel, 8 m straight across a gap). In a
+            /// warp maze it is spoken after the island ("leads East to island 5",
+            /// see <see cref="TryApplyIsland"/>). Null for everything else.
+            /// </summary>
+            public Vector3? WarpDestination;
+            /// <summary>
+            /// Warp mazes only: the label without its island ("Yellow panel,
+            /// leads North to island 7"), for messages about a route. A route
+            /// only ever runs on the player's own island, so "this island" there
+            /// is noise (user request 2026-12-02). Set by <see cref="TryApplyIsland"/>;
+            /// null = use <see cref="Label"/>.
+            /// </summary>
+            public string RouteLabel;
         }
 
         #endregion
@@ -186,10 +207,12 @@ namespace SO2RAccess
 
         /// <summary>
         /// Scans for map exits and labels each by icon type and destination.
-        /// DOOR = "Building entrance to [dest]", GATE = "Town gate to [dest]".
+        /// DOOR = "Building entrance to [dest]", GATE = "Town gate to [dest]",
+        /// "Left / Center / Right entrance to [dest]" when two or three doors lead
+        /// to the same place (<see cref="ExitSides"/>).
         /// Destinations resolved via game data (ConstFieldParameter + TextManager).
         /// </summary>
-        private void BuildExits(Vector3 playerPos)
+        private void BuildExits(Vector3 playerPos, FieldmapID mapID)
         {
             _categories[CAT_EXIT].Clear();
 
@@ -197,9 +220,13 @@ namespace SO2RAccess
             if (found == null)
             {
                 DebugLogger.LogState("NAV:EXITDIAG: FindObjectsOfType<FieldMapjumpCollision> returned null.");
+                _listExitCount = 0;
                 return;
             }
 
+            // Compared with the scene for a while after a map load: exits are
+            // created late (NavigationHandler.MapSettle.cs).
+            _listExitCount = found.Length;
             DebugLogger.LogState($"NAV:EXITDIAG: {found.Length} FieldMapjumpCollision in scene.");
 
             var items = new List<NavItem>();
@@ -216,7 +243,12 @@ namespace SO2RAccess
                     string     typeLabel = icon == "GATE"
                         ? Loc.Get("nav_exit_gate")
                         : Loc.Get("nav_exit_door");
-                    string     label    = Loc.Get("nav_exit_with_dest", typeLabel, destName);
+                    // "Left entrance to …" when side-by-side doors lead to the
+                    // same place, else the plain form.
+                    string     sideKey  = SideEntranceKey(ExitSides.SideOf(mapID, exit.MapjumpID));
+                    string     label    = sideKey != null
+                        ? Loc.Get(sideKey, destName)
+                        : Loc.Get("nav_exit_with_dest", typeLabel, destName);
 
                     items.Add(new NavItem { Label = label, Distance = dist, Position = pos });
 
@@ -1005,6 +1037,8 @@ namespace SO2RAccess
         /// "…, no path" (chests, pickup points, contact points: a first visit to a
         /// dungeon floor the NavMesh does not connect is walked by hand, and the
         /// beacon and spoken directions need the target to exist for that).
+        /// In a warp maze every item with a known island is kept and labelled
+        /// "this island" / "island N" instead (<see cref="TryApplyIsland"/>).
         /// </summary>
         private void SortAndFilterUnreachable(List<NavItem> items, Vector3 playerPos,
             bool keepUnreachable = false)
@@ -1016,7 +1050,13 @@ namespace SO2RAccess
             var unreachableIndices = new List<int>();
             for (int i = items.Count - 1; i >= 0; i--)
             {
-                if (items[i].IsCounterNpc) continue;
+                var item = items[i];
+                if (TryApplyIsland(ref item))
+                {
+                    items[i] = item;
+                    continue;
+                }
+                if (item.IsCounterNpc) continue;
 
                 if (!IsReachable(playerPos, items[i].Position))
                     unreachableIndices.Add(i);
