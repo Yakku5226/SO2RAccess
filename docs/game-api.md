@@ -778,9 +778,25 @@ stepping y 0 → −12 (the way between floors); confirmed 2026-09-23 in the log
   FIX (same day): exits are judged at their ARRIVAL spot (the far map's door back here, its `ToPosition`), never at
   the trigger — the middle door's trigger joined the islands on both sides of the doorway; only the player's own
   doorway is exempt from the exit barrier.
+- **Exits are created late in the labyrinth too** (every map: see "Exits are created late" under Map Exits; the
+  maze entry line also waits for `MapSettled`). Maze exit arrival spots from the table snap as they are (y 0.0).
+  Before it, islands were computed once, in the first free moment → no exit had an island (no label, no
+  other-island refusal: "Could not reach Left entrance…") and there were no exit-barrier zones. It worked on 12-01
+  11:45 only because that first build came later. FIX: `UpdateIslands` recomputes when more live exits exist than at
+  the last computation; island numbers ignore exit points (`IslandMap.Compute`, `IsExit`) so they do not change.
+  (A first guess, arrival spot off the NavMesh, was wrong; its per-exit log line and door-height retry stayed.)
+  Arrival seen in play: Right door → player at (27.0, 0.0, 18.0); trigger 332 at (24.0, 1.21, 18.0), box 0.5 × 3 × 2.1 m.
 - **Warp timing.** `Gimmick09PrevPanelColor` changes AFTER the player is moved (at the change the player already
   stands at the destination; a 2.5 m-jump wait never fired → 3 s late) → the island + colour line is spoken at once.
   A walk or directions still running at a warp are stopped ("Auto-walk stopped." / "Directions stopped.").
+- **Entry line (2026-12-02, user request).** Entering the maze (door or save load) says the same line once the
+  field is free: "Island 16. Red panels active." (`NavigationHandler.UpdateMazeEntry`). Map changes: the map ID
+  changes BEFORE the old scene goes (MapChange 21.94 → scene loaded 22.41 → field free 22.91), so it waits for the
+  loading pause to end (2 s fallback). Battles do NOT trigger the map-change check (no MapChange / breadcrumb reload
+  around `mb_0036_01a` scenes) → nothing said after a fight. The list is built there if no beacon built it (all cues
+  off: beacons are the only automatic builder). Colour from the switched-on panels themselves, last-used colour as
+  fallback (a puzzle reset may leave last-used `Invalid`: never logged yet). A map change now also stops the warp
+  watch until the next list build (it used to keep polling on the following map with the maze's islands).
 - **Panels block corridors.** Panel trigger `Gimmick09` collider isTrigger 3.5 × 1 × 3.5 m; corridor walls
   `Col_Obstacle` 0.3 m thick 4 m apart; player capsule 1.0 × 1.7 × 1.0 → no way past a panel in a corridor. A walk to
   a far panel fired a switched-on one on the way (user, 2026-12-01). Auto-walk and directions now refuse a route that
@@ -793,7 +809,16 @@ stepping y 0 → −12 (the way between floors); confirmed 2026-09-23 in the log
   panels LOST their numbers (`InteractableInfo.Numbered` = false): stable numbers are handed out nearest-first on
   entering the map, so they changed with every entrance; colour + island + direction + landing island is unique for
   all 82 panels of the 2026-12-01 log (10 panels land on their own island: 5 partner pairs on one island, told apart
-  by direction).
+  by direction). These are REAL shortcuts, not an island error (checked 2026-12-02 against the walked trail in
+  `UserData/SO2RAccess/traversals/MF_0036_02A.json`, steps ≤ 1.7 m, all at floor height): the yellow pair (22, 50) ↔
+  (14, 50) is an 8 m hop that the player also walked on foot, 92 m around (north to z 68, west to x 7, south to z 31,
+  back east and north). The user heard it as "Yellow panel, inactive, island 6, leads North to island 6" (−x = screen up);
+  since 2026-12-02 such a panel reads "…, shortcut North" (`nav_warp_shortcut`, landing island = the panel's own).
+  The "Active panel in the way" refusal and every auto-walk message after the start ("Arrived at …", "Lost path to
+  …", cancelled, resumed) name the target without "this island" (`NavItem.RouteLabel` → `_autoWalkLabel`): a route
+  never leaves the player's island. The walk's start message and spoken directions keep the full list row.
+  The auto-walk arrival line "Arrived at X. Exit is to the South." is the step from where the walk stopped onto the
+  panel, unrelated to where the panel leads.
   The counter-NPC shortcut (contactDistance ≥ 1 → "arrived" where the partial path ends) made switches report
   "Arrived" 8.5 m short — objects (CHECK/BED) are no longer counters, and a counter arrival needs ≤ 4 m.
 Walkthrough: rpgsite.net guide 15060. Fast travel to the entrance resets the puzzle (walkthrough).

@@ -237,6 +237,10 @@ namespace SO2RAccess
                 InvalidateFloorGrid();
                 _wmTrail.Clear();
 
+                // Warp maze watch belongs to the old map; a maze says where the
+                // player starts once the field is free (NavigationHandler.WarpPanels.cs).
+                ResetWarpMazeForMap(current);
+
                 // Skip INVALID transitions.
                 if (current == FieldmapID.INVALID)
                 {

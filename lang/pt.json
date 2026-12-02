@@ -235,6 +235,7 @@
   "nav_warp_leads": "{0}, leva na direção {1}",
   "nav_warp_leads_this": "{0}, leva na direção {1} a esta ilha",
   "nav_warp_leads_island": "{0}, leva na direção {1} à ilha {2}",
+  "nav_warp_shortcut": "{0}, atalho na direção {1}",
   "nav_warp_active_red": "Painéis vermelhos ativos.",
   "nav_warp_active_yellow": "Painéis amarelos ativos.",
   "nav_island_this": "{0}, esta ilha",

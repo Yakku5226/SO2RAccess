@@ -235,6 +235,7 @@
   "nav_warp_leads": "{0}, führt Richtung {1}",
   "nav_warp_leads_this": "{0}, führt Richtung {1} zu dieser Insel",
   "nav_warp_leads_island": "{0}, führt Richtung {1} zu Insel {2}",
+  "nav_warp_shortcut": "{0}, Abkürzung Richtung {1}",
   "nav_warp_active_red": "Rote Warpfelder aktiv.",
   "nav_warp_active_yellow": "Gelbe Warpfelder aktiv.",
   "nav_island_this": "{0}, diese Insel",

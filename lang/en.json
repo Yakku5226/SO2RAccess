@@ -265,6 +265,7 @@
   "nav_warp_leads": "{0}, leads {1}",
   "nav_warp_leads_this": "{0}, leads {1} to this island",
   "nav_warp_leads_island": "{0}, leads {1} to island {2}",
+  "nav_warp_shortcut": "{0}, shortcut {1}",
   "nav_warp_active_red": "Red panels active.",
   "nav_warp_active_yellow": "Yellow panels active.",
   "nav_island_this": "{0}, this island",

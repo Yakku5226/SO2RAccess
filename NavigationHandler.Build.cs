@@ -117,6 +117,14 @@ namespace SO2RAccess
             /// see <see cref="TryApplyIsland"/>). Null for everything else.
             /// </summary>
             public Vector3? WarpDestination;
+            /// <summary>
+            /// Warp mazes only: the label without its island ("Yellow panel,
+            /// leads North to island 7"), for messages about a route. A route
+            /// only ever runs on the player's own island, so "this island" there
+            /// is noise (user request 2026-12-02). Set by <see cref="TryApplyIsland"/>;
+            /// null = use <see cref="Label"/>.
+            /// </summary>
+            public string RouteLabel;
         }
 
         #endregion

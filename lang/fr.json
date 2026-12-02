@@ -235,6 +235,7 @@
   "nav_warp_leads": "{0}, mène vers {1}",
   "nav_warp_leads_this": "{0}, mène vers {1} sur cette île",
   "nav_warp_leads_island": "{0}, mène vers {1} sur l'île {2}",
+  "nav_warp_shortcut": "{0}, raccourci vers {1}",
   "nav_warp_active_red": "Panneaux rouges actifs.",
   "nav_warp_active_yellow": "Panneaux jaunes actifs.",
   "nav_island_this": "{0}, cette île",

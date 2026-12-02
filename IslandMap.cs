@@ -37,6 +37,9 @@ namespace SO2RAccess
         /// <summary>Number of islands found.</summary>
         public int Count => _reps.Count;
 
+        /// <summary>Points left out because no NavMesh was near them (they get no island, so no label).</summary>
+        public int Skipped { get; private set; }
+
         /// <summary>
         /// Groups <paramref name="points"/> into islands. Each point has the
         /// position it is looked up by (<c>Lookup</c>, where the list row
@@ -48,20 +51,30 @@ namespace SO2RAccess
         /// two snapped places share an island. Each point is tested against the
         /// island of the previous point first (neighbours are usually on the
         /// same island), then against every island found so far.
+        /// Exits (<c>IsExit</c>) get an island but do not count towards its
+        /// number (unless the island has nothing else): the game spawns exit
+        /// triggers a moment after the map loads, so the islands may be computed
+        /// first without them and again with them, and "island 8" must stay
+        /// island 8.
         /// </summary>
-        public static IslandMap Compute(List<(Vector3 Lookup, Vector3 Place)> points,
+        public static IslandMap Compute(List<(Vector3 Lookup, Vector3 Place, bool IsExit)> points,
             Func<Vector3, Vector3?> snap, Func<Vector3, Vector3, bool> connected)
         {
             var reps = new List<Vector3>();
             var members = new List<List<Vector3>>();
+            var exitMembers = new List<List<Vector3>>();
             var assigned = new List<(Vector3 Pos, int Index)>();
-            int last = -1;
+            int last = -1, skipped = 0;
 
             foreach (var point in points.OrderBy(p => p.Place.x).ThenBy(p => p.Place.z))
             {
                 Vector3 p = point.Lookup;
                 Vector3? s = snap(point.Place);
-                if (s == null) continue;
+                if (s == null)
+                {
+                    skipped++;
+                    continue;
+                }
 
                 int found = -1;
                 if (last >= 0 && connected(reps[last], s.Value)) found = last;
@@ -71,22 +84,27 @@ namespace SO2RAccess
                 {
                     reps.Add(s.Value);
                     members.Add(new List<Vector3>());
+                    exitMembers.Add(new List<Vector3>());
                     found = reps.Count - 1;
                 }
-                members[found].Add(p);
+                (point.IsExit ? exitMembers : members)[found].Add(p);
                 assigned.Add((p, found));
                 last = found;
             }
 
-            // Stable reading order, independent of the order points were found in.
+            // Stable reading order, independent of the order points were found
+            // in and of whether the exits were there yet.
+            var centres = Enumerable.Range(0, reps.Count)
+                .Select(i => Centroid(members[i].Count > 0 ? members[i] : exitMembers[i]))
+                .ToList();
             var order = Enumerable.Range(0, reps.Count)
-                .OrderBy(i => -Mathf.Round(Centroid(members[i]).z / RowHeight))
-                .ThenBy(i => Centroid(members[i]).x)
+                .OrderBy(i => -Mathf.Round(centres[i].z / RowHeight))
+                .ThenBy(i => centres[i].x)
                 .ToList();
             var number = new int[reps.Count];
             for (int k = 0; k < order.Count; k++) number[order[k]] = k + 1;
 
-            var map = new IslandMap();
+            var map = new IslandMap { Skipped = skipped };
             foreach (int i in order) map._reps.Add(reps[i]);
             foreach (var a in assigned) map._points.Add((a.Pos, number[a.Index]));
             return map;

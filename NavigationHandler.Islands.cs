@@ -27,11 +27,21 @@ namespace SO2RAccess
         /// <summary>Map-exit trigger boxes (expanded): a path through one leaves the map, so it joins no islands.</summary>
         private List<Bounds> _islandExitZones = new List<Bounds>();
 
+        /// <summary>How many map-exit triggers existed when the islands were last computed.</summary>
+        private int _islandExitCount;
+
         /// <summary>
         /// Start of every field list build: on the first build of a map, finds
         /// out whether it is a warp maze (it has FieldGimmick09 warp panels) and
-        /// if so computes its islands once; then places the player. Islands are
-        /// static geometry, so they are kept until another map is entered.
+        /// if so computes its islands; then places the player. Islands are
+        /// static geometry, so they are kept until another map is entered, with
+        /// one exception: the game spawns the map-exit triggers a moment AFTER
+        /// the field is free (log 2026-12-02: 0 at the build right on entry, 3
+        /// at the next), so a first build that early knew no exits — no exit row
+        /// had an island and nothing refused a walk to an exit on another island.
+        /// When more exits exist than at the last computation, the islands are
+        /// computed again (numbers stay the same: exits do not count towards
+        /// them, see <see cref="IslandMap.Compute"/>).
         /// </summary>
         private void UpdateIslands(FieldManager fm, FieldmapID mapID, Vector3 playerPos)
         {
@@ -40,7 +50,17 @@ namespace SO2RAccess
                 _islandsCheckedFor = mapID;
                 _islands = null;
                 _playerIsland = 0;
-                if (IsWarpMaze(fm)) _islands = ComputeIslands(fm, mapID);
+                if (IsWarpMaze(fm)) _islands = ComputeIslands(fm, mapID, LiveExits());
+            }
+            else if (_islands != null)
+            {
+                var exits = LiveExits();
+                if (exits.Count > _islandExitCount)
+                {
+                    DebugLogger.LogState(
+                        $"NAV:ISLAND {mapID}: map exits appeared ({_islandExitCount} → {exits.Count}), recomputing.");
+                    _islands = ComputeIslands(fm, mapID, exits) ?? _islands;
+                }
             }
             if (_islands == null) return;
             _playerIsland = PlayerIslandAt(playerPos);
@@ -62,22 +82,24 @@ namespace SO2RAccess
         /// <summary>
         /// Computes the islands from every static point of interest: gimmicks
         /// (panels, switches…), object-type NPCs (signs, switches) and their
-        /// placement entries (pressed switches), chests, exits and save points.
-        /// The mod's own NPC carving is switched off meanwhile, so it cannot
-        /// split an island. One-off cost, logged.
+        /// placement entries (pressed switches), chests, the given exits and
+        /// save points. The mod's own NPC carving is switched off meanwhile, so
+        /// it cannot split an island. About 40 ms, logged.
         /// </summary>
-        private IslandMap ComputeIslands(FieldManager fm, FieldmapID mapID)
+        private IslandMap ComputeIslands(FieldManager fm, FieldmapID mapID, List<FieldMapjumpCollision> exits)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var points = GatherIslandPoints(fm, mapID);
-            _islandExitZones = ExitZones();
+            _islandExitCount = exits.Count;
+            var points = GatherIslandPoints(fm, mapID, exits);
+            _islandExitZones = ExitZones(exits);
             bool wasSuppressed = _carverPool.Suppressed;
             _carverPool.Suppress(true);
             try
             {
                 var map = IslandMap.Compute(points, SnapToNavMesh, IslandsConnected);
                 DebugLogger.LogState(
-                    $"NAV:ISLAND {mapID}: {map.Count} islands from {points.Count} points in {sw.ElapsedMilliseconds} ms.");
+                    $"NAV:ISLAND {mapID}: {map.Count} islands from {points.Count} points, {exits.Count} exits " +
+                    $"({map.Skipped} off the NavMesh, left out) in {sw.ElapsedMilliseconds} ms.");
                 return map;
             }
             catch (Exception ex)
@@ -93,14 +115,16 @@ namespace SO2RAccess
 
         /// <summary>
         /// Every static point of interest as (where its row stands, where its
-        /// island is judged). Exits are judged at their arrival spot (see
-        /// <see cref="ExitAnchor"/>); an exit without one is left out rather than
-        /// risk joining the islands on both sides of its doorway.
+        /// island is judged, whether it is an exit). Exits are judged at their
+        /// arrival spot (see <see cref="ExitAnchor"/>); an exit without one is
+        /// left out rather than risk joining the islands on both sides of its
+        /// doorway.
         /// </summary>
-        private List<(Vector3 Lookup, Vector3 Place)> GatherIslandPoints(FieldManager fm, FieldmapID mapID)
+        private List<(Vector3 Lookup, Vector3 Place, bool IsExit)> GatherIslandPoints(
+            FieldManager fm, FieldmapID mapID, List<FieldMapjumpCollision> exits)
         {
-            var points = new List<(Vector3, Vector3)>();
-            void Add(Vector3 p) => points.Add((p, p));
+            var points = new List<(Vector3, Vector3, bool)>();
+            void Add(Vector3 p) => points.Add((p, p, false));
             try
             {
                 var gimmicks = fm.FieldGimmickManager?.FieldGimmickList;
@@ -118,13 +142,11 @@ namespace SO2RAccess
                 foreach (var chest in UnityEngine.Object.FindObjectsOfType<FieldTreasureBox>())
                     if (chest != null) Add(chest.transform.position);
 
-                foreach (var exit in UnityEngine.Object.FindObjectsOfType<FieldMapjumpCollision>())
+                foreach (var exit in exits)
                 {
-                    if (exit == null) continue;
                     Vector3 pos = exit.transform.position;
-                    Vector3? anchor = ExitAnchor(mapID, exit.FieldmapID, pos);
-                    if (anchor.HasValue) points.Add((pos, anchor.Value));
-                    else DebugLogger.LogState($"NAV:ISLAND exit at ({pos.x:F1},{pos.z:F1}) has no arrival spot — left out.");
+                    Vector3? anchor = ExitAnchor(mapID, exit.fieldmapID, pos);
+                    if (anchor.HasValue) points.Add((pos, anchor.Value, true));
                 }
 
                 var saves = fm.FieldSavePointList;
@@ -139,15 +161,41 @@ namespace SO2RAccess
         }
 
         /// <summary>
-        /// The walkable spot on this map's side of an exit: where the far map's
-        /// door back to this map puts the player (its <c>ToPosition</c> nearest
-        /// the exit, within 10 m), from the static exit table. An exit trigger
-        /// itself stands IN the doorway, and judging it there joined the islands
-        /// on both sides of the labyrinth's middle door (log 2026-12-01: the
-        /// middle sign and Switch 6 behind the door shared an island while the
-        /// arrival spot had its own). Null when the table has no such door.
+        /// The walkable spot on this map's side of an exit, already on the
+        /// NavMesh: where the far map's door back to this map puts the player
+        /// (<see cref="ArrivalSpot"/>). An exit trigger itself stands IN the
+        /// doorway, and judging it there joined the islands on both sides of the
+        /// labyrinth's middle door (log 2026-12-01: the middle sign and Switch 6
+        /// behind the door shared an island while the arrival spot had its own).
+        /// The table's arrival spot is tried as it is, then at the door's own
+        /// height (the table's height has not been seen in a log yet). Null
+        /// (logged) when the table has no such door or neither spot is near the
+        /// NavMesh; the exit is then left out of the islands.
         /// </summary>
         private static Vector3? ExitAnchor(FieldmapID mapID, FieldmapID destination, Vector3 exitPos)
+        {
+            string where = $"NAV:ISLAND exit to {destination} at ({exitPos.x:F1},{exitPos.z:F1})";
+            Vector3? arrival = ArrivalSpot(mapID, destination, exitPos);
+            if (!arrival.HasValue)
+            {
+                DebugLogger.LogState($"{where}: no arrival spot in the exit table — left out.");
+                return null;
+            }
+
+            Vector3 a = arrival.Value;
+            Vector3? onMesh = SnapToNavMesh(a) ?? SnapToNavMesh(new Vector3(a.x, exitPos.y, a.z));
+            DebugLogger.LogState($"{where}: arrival ({a.x:F1},{a.y:F1},{a.z:F1}) → " + (onMesh.HasValue
+                ? $"NavMesh ({onMesh.Value.x:F1},{onMesh.Value.y:F1},{onMesh.Value.z:F1})."
+                : "off the NavMesh at both heights — left out."));
+            return onMesh;
+        }
+
+        /// <summary>
+        /// Where the far map's door back to this map puts the player: its
+        /// <c>ToPosition</c> nearest the exit, within 10 m, from the static exit
+        /// table. Null when the table has no such door.
+        /// </summary>
+        private static Vector3? ArrivalSpot(FieldmapID mapID, FieldmapID destination, Vector3 exitPos)
         {
             try
             {
@@ -167,20 +215,20 @@ namespace SO2RAccess
             }
             catch (Exception ex)
             {
-                DebugLogger.LogState($"NAV:ISLAND exit anchor failed: {ex.Message}");
+                DebugLogger.LogState($"NAV:ISLAND exit table read failed: {ex.Message}");
                 return null;
             }
         }
 
-        /// <summary>The map's exit trigger boxes, grown by the same margin the auto-walk exit barrier uses.</summary>
-        private static List<Bounds> ExitZones()
+        /// <summary>The given exits' trigger boxes, grown by the same margin the auto-walk exit barrier uses.</summary>
+        private static List<Bounds> ExitZones(List<FieldMapjumpCollision> exits)
         {
             var zones = new List<Bounds>();
             try
             {
-                foreach (var exit in UnityEngine.Object.FindObjectsOfType<FieldMapjumpCollision>())
+                foreach (var exit in exits)
                 {
-                    var col = exit != null ? exit.GetComponent<Collider>() : null;
+                    var col = exit.GetComponent<Collider>();
                     if (col == null) continue;
                     var b = col.bounds;
                     b.Expand(MapExitBarrierMargin * 2f);
@@ -253,9 +301,10 @@ namespace SO2RAccess
         /// <summary>
         /// For <see cref="SortAndFilterUnreachable"/>: in a warp maze, labels an
         /// item whose island is known "…, this island" or "…, island N" (a warp
-        /// panel then adds where it leads), marks it unreachable when it is not
-        /// on the player's island, and returns true so it skips the path test
-        /// and is always kept. False = not handled.
+        /// panel then adds where it leads), keeps the same label without the
+        /// island in <see cref="NavItem.RouteLabel"/>, marks the item
+        /// unreachable when it is not on the player's island, and returns true
+        /// so it skips the path test and is always kept. False = not handled.
         /// </summary>
         private bool TryApplyIsland(ref NavItem item)
         {
@@ -264,13 +313,19 @@ namespace SO2RAccess
             if (island == 0) return false;
 
             bool mine = island == _playerIsland;
+            string name = item.Label;
+            string onIsland = mine
+                ? Loc.Get("nav_island_this", name)
+                : Loc.Get("nav_island_n", name, island);
+            if (item.WarpDestination.HasValue)
+            {
+                name     = WarpLeadsLabel(name, item.Position, item.WarpDestination.Value);
+                onIsland = WarpLeadsLabel(onIsland, item.Position, item.WarpDestination.Value);
+            }
             item.Island      = island;
             item.Unreachable = !mine;
-            item.Label       = mine
-                ? Loc.Get("nav_island_this", item.Label)
-                : Loc.Get("nav_island_n", item.Label, island);
-            if (item.WarpDestination.HasValue)
-                item.Label = WarpLeadsLabel(item.Label, item.Position, item.WarpDestination.Value);
+            item.Label       = onIsland;
+            item.RouteLabel  = name;
             return true;
         }
 
@@ -279,12 +334,16 @@ namespace SO2RAccess
 
         /// <summary>
         /// Adds where a warp panel leads: "…, leads East to island 5", "…, leads
-        /// West to this island" when it lands on the player's island, or just
-        /// "…, leads East" when the landing island is unknown. The direction is
-        /// from the panel to its landing spot, in the field's camera-relative
-        /// compass (North = stick up), like every spoken direction. Fair to say:
-        /// a sighted player sees the partner panel across the gap (screenshot
-        /// 2026-12-01). The label is returned unchanged outside a warp maze.
+        /// West to this island" when it lands on the player's island, "…,
+        /// shortcut North" when it lands on its own island (a few maze pairs are
+        /// also joined on foot, the long way round: 92 m for an 8 m hop, walked
+        /// trail 2026-12-02; "island 6, leads North to island 6" sounded like a
+        /// bug, user request), or just "…, leads East" when the landing island
+        /// is unknown. The direction is from the panel to its landing spot, in
+        /// the field's camera-relative compass (North = stick up), like every
+        /// spoken direction. Fair to say: a sighted player sees the partner
+        /// panel across the gap (screenshot 2026-12-01). The label is returned
+        /// unchanged outside a warp maze.
         /// </summary>
         private string WarpLeadsLabel(string label, Vector3 panelPos, Vector3 destination)
         {
@@ -292,6 +351,7 @@ namespace SO2RAccess
             string direction = GetCompassDirection(panelPos, destination);
             int landing = _islands.IslandAt(destination);
             if (landing == 0) return Loc.Get("nav_warp_leads", label, direction);
+            if (landing == _islands.IslandAt(panelPos)) return Loc.Get("nav_warp_shortcut", label, direction);
             return landing == _playerIsland
                 ? Loc.Get("nav_warp_leads_this", label, direction)
                 : Loc.Get("nav_warp_leads_island", label, direction, landing);

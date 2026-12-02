@@ -235,6 +235,7 @@
   "nav_warp_leads": "{0}，通向{1}",
   "nav_warp_leads_this": "{0}，向{1}通往本岛",
   "nav_warp_leads_island": "{0}，向{1}通往{2}号岛",
+  "nav_warp_shortcut": "{0}，向{1}的捷径",
   "nav_warp_active_red": "红色面板已激活。",
   "nav_warp_active_yellow": "黄色面板已激活。",
   "nav_island_this": "{0}，本岛",

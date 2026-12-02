@@ -173,10 +173,15 @@ namespace SO2RAccess
             StopGuidance("auto-walk started");
             ClearGuideResume();
 
+            // Messages during and after the walk ("Arrived at …", "Lost path to
+            // …") name the target without its island: in a warp maze the walk
+            // never leaves the player's island (user request 2026-12-02). The
+            // start message below still reads the list row as the player chose it.
+            string walkName        = item.RouteLabel ?? item.Label;
             _autoWalkTarget        = walkTarget;
-            _autoWalkLabel         = item.Label;
+            _autoWalkLabel         = walkName;
             LastAutoWalkTarget     = walkTarget;
-            LastAutoWalkLabel      = item.Label;
+            LastAutoWalkLabel      = walkName;
             _autoWalkTransform     = item.LiveTransform; // may be null for exits
             _autoWalkIsCounter      = item.IsCounterNpc;
             _autoWalkEventRef       = item.EventRef;
