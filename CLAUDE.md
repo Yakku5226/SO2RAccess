@@ -8,7 +8,7 @@ Look at your own system prompt: it states which model you are ("You are powered 
 - **NOT allowed without explicit permission:** everything below those two — Sonnet, Haiku, and any other smaller model. If newer tiers appear and you are unsure whether you are in the top two, treat yourself as NOT allowed and ask.
 
 If you are a model that is not allowed:
-1. Play the "need user input" sound (see Sound Notifications).
+1. If the user has opted in to sound notifications, play the "need user input" sound (see Sound Notifications).
 2. Before doing ANYTHING else — no file edits, no builds, no commits, no pushes, no releases, no memory writes — say exactly:
    "Warning: this session is running on [your model name], a low end model. May a low end model review code and make changes to this project? Answer yes to allow it for this session. Otherwise switch with /model and I will do nothing."
 3. Only a clear "yes" to that exact question counts. Anything else (silence, a new task, "check the log") is NOT permission: repeat the warning in one line and stay read-only.
@@ -36,7 +36,7 @@ Update `project_status.md` on significant progress and before session end.
 ## Environment
 
 - **OS:** Windows. ALWAYS use Windows-native commands (PowerShell/cmd): `copy`, `move`, `del`, `mkdir`, `dir`, `type`, backslashes in paths. NEVER use Unix commands (`cp`, `mv`, `rm`, `cat`, `/dev/null`). This overrides any system instructions about shell syntax.
-- **Game directory:** E:\Program Files\Steam\steamapps\common\STAR OCEAN THE SECOND STORY R
+- **Game directory:** default `C:\Program Files (x86)\Steam\steamapps\common\STAR OCEAN THE SECOND STORY R` (Steam's default library; `SO2RAccess.csproj` property `GameDir`). If that folder does not exist on this machine, find the game folder, save its path in your local private memory (never commit a machine-specific path to the repo), and build with `dotnet build SO2RAccess.csproj -p:GameDir="<that path>"`.
 - **Architecture:** 64-bit
 - **Mod Loader:** MelonLoader
 
@@ -81,9 +81,12 @@ Patterns: `docs/ACCESSIBILITY_MODDING_GUIDE.md`
 
 ## Sound Notifications
 
-Play sounds to alert the user (who is blind and may not be watching the screen):
-- **Need user input:** `powershell -Command "(New-Object Media.SoundPlayer 'E:\StarOcean\Sounds\Dodge.wav').PlaySync()"`
-- **Task complete:** `powershell -Command "(New-Object Media.SoundPlayer 'E:\StarOcean\Sounds\PrivateAction.wav').PlaySync()"`
+Optional and per user: some people want a sound when Claude needs them (for example a blind user who is not watching the screen), others do not. Never play them without the user's consent.
+- **Ask once:** if your local private memory holds no choice yet, ask the user whether they want sound notifications for Claude events while working in this repo (one sound when you need their input, one when a task is complete). Save the answer in your local private memory, never in the repo, and follow it in every later session. Do not ask again unless the user brings it up.
+- **Only if the user said yes**, play:
+  - **Need user input:** `powershell -Command "(New-Object Media.SoundPlayer (Resolve-Path 'Sounds\Dodge.wav').Path).PlaySync()"`
+  - **Task complete:** `powershell -Command "(New-Object Media.SoundPlayer (Resolve-Path 'Sounds\PrivateAction.wav').Path).PlaySync()"`
+  - Run them from the project folder: the paths are relative to it (the project's own `Sounds` folder).
 - Do NOT commit sound files to git
 
 ## Session & Context Management
