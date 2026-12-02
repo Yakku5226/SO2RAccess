@@ -197,9 +197,13 @@ namespace SO2RAccess
             if (found == null)
             {
                 DebugLogger.LogState("NAV:EXITDIAG: FindObjectsOfType<FieldMapjumpCollision> returned null.");
+                _listExitCount = 0;
                 return;
             }
 
+            // Compared with the scene for a while after a map load: exits are
+            // created late (NavigationHandler.MapSettle.cs).
+            _listExitCount = found.Length;
             DebugLogger.LogState($"NAV:EXITDIAG: {found.Length} FieldMapjumpCollision in scene.");
 
             var items = new List<NavItem>();
