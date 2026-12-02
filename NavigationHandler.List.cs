@@ -23,6 +23,13 @@ namespace SO2RAccess
         /// <summary>Time.time when the background list was last built.</summary>
         private float _listBuiltTime;
 
+        /// <summary>
+        /// Makes the next list read rebuild (beacon tick or the user's key), as
+        /// if the list had aged out. Use when the game changed under the list
+        /// without a map change.
+        /// </summary>
+        private void MarkListStale() => _listBuiltTime = float.NegativeInfinity;
+
         /// <summary>World map travel mode the list was built in (reuse is refused after a mount change).</summary>
         private WorldmapTravelMode _listBuiltTravelMode = WorldmapTravelMode.Foot;
 

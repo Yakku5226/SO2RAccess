@@ -81,13 +81,6 @@ namespace SO2RAccess
             if (parts.Count > 0) ScreenReader.Say(string.Join(" ", parts), interrupt: false);
         }
 
-        /// <summary>
-        /// Makes the next list read rebuild (beacon tick or the user's key), as
-        /// if the list had aged out. Use when the game changed under the list
-        /// without a map change.
-        /// </summary>
-        private void MarkListStale() => _listBuiltTime = float.NegativeInfinity;
-
         #endregion
 
         #region Switched-on panels in the way

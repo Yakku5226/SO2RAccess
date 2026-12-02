@@ -495,7 +495,7 @@ FieldmapID mapID = FieldManager.Instance.currentFieldmapID;
 ```csharp
 List<FieldNpcCharacter>      FieldNpcCharacterList
 List<FieldTreasureBox>       FieldTreasureBoxList
-List<FieldMapjumpCollision>  FieldMapjumpCollisionList
+// FieldMapjumpCollisionList: NOT in this build (decompile 2026-12-01) — find exits with FindObjectsOfType
 List<FieldLocationPoint>     FieldLocationPointList
 List<FieldDoor>              FieldDoorList
 List<FieldStairs>            FieldStairsList
@@ -585,6 +585,19 @@ string      controlObjectName
 ```
 Position via `exit.transform.position` (wrap in try-catch — inherits from EventCollision,
 not FieldObject, so transform may behave differently).
+
+**Exits are created late (2026-12-02, every field map).** After "Scene loaded" the field turns free TWICE: a
+first free moment ~0.45–0.6 s after the load, then the map's start-up event ("FieldState: not free — event
+running", ~0.1 s), then free again. The `FieldMapjumpCollision` objects are created during that start-up event
+(likely `ObjectCreator.CreateMapJump(position, direction, size, isPsynard)` then `SetFieldmap(...)`; callers not
+visible in the interop dump, not hooked). In 20+ map entries every list built in the first free moment had 0 exits
+and every list built after the event had all of them; the list then waited for its 10 s refresh, so exits and door
+beacons appeared 10+ s after entering a map (user report, "especially in cities"). The world map shows the same
+(see `EnsureWmMapjumpCache`). FIX (`NavigationHandler.MapSettle.cs`): after a scene load the beacons' list build
+waits until the field has stayed free for 0.5 s (`MapSettled`); then, for 20 s, the live exit count is compared
+with the list's every 0.5 s and a difference marks the list stale (`MarkListStale`). Log: `NAV: map settled (N map
+exits in the scene)`, `NAV:EXITWATCH`. Confirmed in play 2026-12-02: settled ~1.2 s after the load, every first
+build had all exits (Princebridge 7, its Item Shop 1, Field of Wisdom hall 4, labyrinth 3); the watch never fired.
 
 ### Map jump layout data — MapjumpLayoutData (where a jump puts the player)
 **Files:** `MapjumpLayoutData.cs`, `MapjumpParameterCollection.cs`, `ParameterManager.cs`
