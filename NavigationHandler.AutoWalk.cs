@@ -138,8 +138,7 @@ namespace SO2RAccess
             {
                 pathFound = _isWorldmap
                     ? PlanWorldmapRoute(ref item, playerPos, _currentCategoryIndex, ref walkTarget)
-                    : CalculateAndStorePath(playerPos, walkTarget,
-                        allowPartial: true, isCounter: item.IsCounterNpc);
+                    : PlanFieldWalk(playerPos, walkTarget, item.IsCounterNpc);
             }
             catch (Exception ex)
             {
@@ -289,6 +288,7 @@ namespace SO2RAccess
             _carveRefreshTimer          = 0f;
             _carvePeriodicTimer         = 0f;
             _carveWedgeRecalcs          = 0;
+            _breadcrumbsAfterExitRefusal = false;
             // Clear livelock state + lift carve suppression so the next walk carves again.
             ResetLivelockState();
             DebugLogger.LogState("NAV auto-walk cancelled.");
@@ -435,8 +435,7 @@ namespace SO2RAccess
             bool pathFound;
             try
             {
-                pathFound = CalculateAndStorePath(playerPos, target,
-                    allowPartial: true, isCounter: _fieldResumeIsCounter);
+                pathFound = PlanFieldWalk(playerPos, target, _fieldResumeIsCounter);
             }
             catch (Exception ex)
             {
@@ -487,81 +486,6 @@ namespace SO2RAccess
         }
 
         #endregion
-
-        /// <summary>
-        /// True if the given NavMesh path would carry the player THROUGH a
-        /// map-exit trigger (FieldMapjumpCollision). Samples densely along each
-        /// path segment and tests against every exit collider's bounds (expanded
-        /// by <see cref="MapExitBarrierMargin"/>). Used as a hard barrier so a
-        /// route to a non-exit target can never walk the player out of the area.
-        /// </summary>
-        private bool PathCrossesMapExit(Vector3[] corners)
-        {
-            if (corners == null || corners.Length < 2) return false;
-            try
-            {
-                var exits = UnityEngine.Object.FindObjectsOfType<FieldMapjumpCollision>();
-                if (exits == null || exits.Length == 0) return false;
-
-                var zones = new List<Bounds>();
-                foreach (var exit in exits)
-                {
-                    if (exit == null) continue;
-                    var col = exit.GetComponent<Collider>();
-                    if (col == null) continue;
-                    var b = col.bounds;
-                    b.Expand(MapExitBarrierMargin * 2f); // Expand() takes full size
-                    zones.Add(b);
-                }
-                if (zones.Count == 0) return false;
-
-                // Exempt any exit zone the player is already standing in.
-                // corners[0] is the player's current position; walking OUT of a
-                // gate you are parked on (e.g. the town entrance you spawn on) is
-                // the goal, not a "crossing". Only routing THROUGH a different gate
-                // mid-journey should be blocked. Without this, opening nav while
-                // standing on a gate makes every NavMesh route fail with
-                // "Cannot reach ... without leaving the area" — see the Kurik
-                // lighthouse case where the marker was rejected at the player's own
-                // start position while an NPC 3 m away (routed via breadcrumbs,
-                // which skip this check) was reachable.
-                Vector3 start = corners[0];
-                int exempted = zones.RemoveAll(z => z.Contains(start));
-                if (exempted > 0)
-                    DebugLogger.LogState(
-                        $"NAV: exit-barrier exempted {exempted} zone(s) at player " +
-                        $"start ({start.x:F1},{start.y:F1},{start.z:F1}) — leaving a " +
-                        "gate you are standing on is allowed.");
-                if (zones.Count == 0) return false;
-
-                for (int i = 0; i < corners.Length - 1; i++)
-                {
-                    Vector3 a = corners[i];
-                    Vector3 b = corners[i + 1];
-                    float segLen = Vector3.Distance(a, b);
-                    int steps = Mathf.Max(1, Mathf.CeilToInt(segLen / 0.75f));
-                    for (int s = 0; s <= steps; s++)
-                    {
-                        Vector3 p = Vector3.Lerp(a, b, (float)s / steps);
-                        for (int z = 0; z < zones.Count; z++)
-                        {
-                            if (zones[z].Contains(p))
-                            {
-                                DebugLogger.LogState(
-                                    $"NAV: path crosses map-exit zone at " +
-                                    $"({p.x:F1},{p.y:F1},{p.z:F1}).");
-                                return true;
-                            }
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                DebugLogger.LogState($"NAV: PathCrossesMapExit error: {ex.Message}");
-            }
-            return false;
-        }
 
         /// <summary>The "Walking to X." line of the current walk, never replayed after its arrival.</summary>
         private string _walkStartMessage;
@@ -648,6 +572,7 @@ namespace SO2RAccess
             _wmFishCreepActive   = false;
             _isAvoidingObstacle  = false;
             _pathCorners         = null;
+            _breadcrumbsAfterExitRefusal = false;
             _spatialSensor.Reset();
         }
 
@@ -918,7 +843,7 @@ namespace SO2RAccess
 
             if (reason != null)
             {
-                DebugLogger.LogState($"NAV: breadcrumb route not proven — {reason}; keeping the NavMesh path.");
+                DebugLogger.LogState($"NAV: breadcrumb route not proven — {reason}.");
                 return false;
             }
             corners = route;
@@ -1075,7 +1000,12 @@ namespace SO2RAccess
                 }
                 finally { _carverPool.Suppress(false); }
             }
-            return ok;
+
+            // Last resort for a walk: every NavMesh route leaves the area
+            // (NavigationHandler.ExitBarrier.cs).
+            if (!_isWorldmap && _breadcrumbsAfterExitRefusal && _lastPathBlockedByExit)
+                return TryBreadcrumbsAfterExitRefusal(playerPos, targetPos, isCounter);
+            return false;
         }
 
         /// <summary>
@@ -1157,9 +1087,11 @@ namespace SO2RAccess
                 _lastPathWasPartial = _navPath.status == NavMeshPathStatus.PathPartial;
             }
 
-            // Hard map-exit barrier for NavMesh paths. Traversal paths are skipped
-            // — they are real walked routes, so they never leave the area.
-            if (!fromTraversal && !_autoWalkAllowExit && PathCrossesMapExit(corners))
+            // Hard map-exit barrier. NavMesh paths are tested whole; recorded
+            // routes only on their unwalked final leg to the target.
+            if (!_autoWalkAllowExit && (fromTraversal
+                    ? TraversalEndCrossesMapExit(corners, playerPos)
+                    : PathCrossesMapExit(corners)))
             {
                 _lastPathBlockedByExit = true;
                 DebugLogger.LogState(
@@ -1177,6 +1109,13 @@ namespace SO2RAccess
                 return false;
             }
 
+            StorePath(corners, targetPos, fromTraversal);
+            return true;
+        }
+
+        /// <summary>Makes an accepted field route the current path.</summary>
+        private void StorePath(Vector3[] corners, Vector3 targetPos, bool fromTraversal)
+        {
             _pathCorners = corners;
             _pathCornerIndex = corners.Length > 1 ? 1 : 0;
             _pathRecalcTimer = 0f;
@@ -1185,7 +1124,6 @@ namespace SO2RAccess
 
             TrackPathStability(corners);
             LogPath(corners);
-            return true;
         }
 
         /// <summary>

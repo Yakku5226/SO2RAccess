@@ -228,9 +228,15 @@ namespace SO2RAccess
                     string subIcon;
                     try { subIcon = exit.subIconType.ToString(); }
                     catch { subIcon = "?"; }
+                    // The trigger box the exit barrier tests (PathCrossesMapExit).
+                    var trigger = exit.GetComponent<Collider>();
+                    string box = trigger == null
+                        ? "no collider on the exit object"
+                        : $"min=({trigger.bounds.min.x:F1},{trigger.bounds.min.y:F1},{trigger.bounds.min.z:F1}) "
+                          + $"max=({trigger.bounds.max.x:F1},{trigger.bounds.max.y:F1},{trigger.bounds.max.z:F1})";
                     DebugLogger.LogGameValue("NAV:EXIT",
-                        $"[{label}] dest={destId} dist={dist:F1} "
-                        + $"iconType={icon} subIconType={subIcon}");
+                        $"[{label}] dest={destId} dist={dist:F1} pos=({pos.x:F1},{pos.y:F1},{pos.z:F1}) "
+                        + $"iconType={icon} subIconType={subIcon} trigger {box}");
                 }
                 catch (Exception ex)
                 {
