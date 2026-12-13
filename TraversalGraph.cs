@@ -506,11 +506,12 @@ namespace SO2RAccess
             return n / 2;
         }
 
-        private int FindNearest(Vector3 pos, float radius, float yLimit)
+        private int FindNearest(Vector3 pos, float radius, float yLimit, int maxIndex = int.MaxValue)
         {
             int best = -1; float bestD = radius;
             foreach (int i in NodesWithin(pos, radius))
             {
+                if (i >= maxIndex) continue;
                 Vector3 p = _nodes[i];
                 if (Mathf.Abs(p.y - pos.y) > yLimit) continue;
                 float dx = p.x - pos.x, dz = p.z - pos.z;
@@ -575,41 +576,102 @@ namespace SO2RAccess
             }
         }
 
+        /// <summary>
+        /// Loads the breadcrumbs bundled into the mod DLL, then merges the
+        /// player's own recording (UserData, also where new recording is saved)
+        /// on top. Both always count: a player file never hides a shipped route,
+        /// so players who visited a map before its breadcrumbs shipped, or
+        /// before a later release improved them, still get them (bug until
+        /// 2026-12-13: an existing player file replaced the shipped data).
+        /// </summary>
         private void Load(string mapId)
         {
+            int shipped = AddData(ReadEmbedded(mapId), mapId, "shipped");
+
+            string path = Path.Combine(Dir, mapId + ".json");
+            string own = null;
+            try { if (File.Exists(path)) own = File.ReadAllText(path); }
+            catch (Exception ex)
+            {
+                MelonLoader.MelonLogger.Msg($"[SO2RAccess] TRAVERSAL read error ({path}): {ex.Message}");
+            }
+            int before = _nodes.Count;
+            int personal = AddData(own, mapId, "personal");
+
+            MelonLoader.MelonLogger.Msg(
+                $"[SO2RAccess] TRAVERSAL: {mapId} — {shipped} shipped breadcrumbs, {personal} personal " +
+                $"({_nodes.Count - before} new, {personal - (_nodes.Count - before)} already shipped).");
+        }
+
+        /// <summary>
+        /// Adds one saved breadcrumb file to the graph and returns its node
+        /// count. A node within <see cref="MinSpacing"/> of a breadcrumb that was
+        /// already loaded is taken as that breadcrumb (the "still here" rule of
+        /// <see cref="RecordPosition"/>); any other node is added and linked to
+        /// the already loaded breadcrumbs around it by the same proximity rule as
+        /// recording, so a personal trail joins the shipped one where they meet.
+        /// On an empty graph this is a plain load.
+        /// </summary>
+        private int AddData(string json, string mapId, string source)
+        {
+            if (string.IsNullOrEmpty(json)) return 0;
             try
             {
-                // The user's own recording (also where new recording is saved)
-                // takes priority; otherwise fall back to the map data bundled
-                // into the mod DLL at release.
-                string path = Path.Combine(Dir, mapId + ".json");
-                string json = File.Exists(path)
-                    ? File.ReadAllText(path)
-                    : ReadEmbedded(mapId);
-                if (string.IsNullOrEmpty(json)) return;
-
                 var data = JsonSerializer.Deserialize<TraversalData>(json);
-                if (data?.Nodes == null) return;
-                foreach (var p in data.Nodes) AddNode(new Vector3(p[0], p[1], p[2]));
+                if (data?.Nodes == null) return 0;
+
+                int baseCount = _nodes.Count;
+                var map = new int[data.Nodes.Count];
+                for (int i = 0; i < data.Nodes.Count; i++)
+                {
+                    var p = data.Nodes[i];
+                    var pos = new Vector3(p[0], p[1], p[2]);
+                    int same = FindNearest(pos, MinSpacing, MinSpacing, baseCount);
+                    if (same >= 0) { map[i] = same; continue; }
+                    map[i] = AddNode(pos);
+                    foreach (int n in NodesWithin(pos, MergeRadius))
+                    {
+                        if (n >= baseCount) continue;
+                        if (Mathf.Abs(_nodes[n].y - pos.y) > MergeMaxDy) continue;
+                        if (HorizontalDistance(_nodes[n], pos) > MergeRadius) continue;
+                        Connect(map[i], n, observedFrom: -1);
+                    }
+                }
+
                 // Known climb points first, so Connect restores their uphill edge.
                 // Older files have no ClimbEdges → every steep edge is downhill-only.
-                if (data.ClimbEdges != null)
-                    foreach (var e in data.ClimbEdges)
-                        _climbEdges.Add(NormalizePair(e[0], e[1]));
-                if (data.Edges != null)
-                    LoadEdges(data.Edges, mapId);
-                if (data.Bridges != null)
-                    foreach (var e in data.Bridges)
-                    {
-                        if (e == null || e.Length < 2) continue;
-                        if (e[0] < 0 || e[0] >= _nodes.Count || e[1] < 0 || e[1] >= _nodes.Count) continue;
-                        Connect(e[0], e[1], observedFrom: -1);
-                        _bridges.Add(NormalizePair(e[0], e[1]));
-                    }
+                foreach (var (a, b) in MapPairs(data.ClimbEdges, map))
+                    _climbEdges.Add(NormalizePair(a, b));
+                var edges = new List<int[]>();
+                foreach (var (a, b) in MapPairs(data.Edges, map)) edges.Add(new[] { a, b });
+                LoadEdges(edges, mapId);
+                foreach (var (a, b) in MapPairs(data.Bridges, map))
+                {
+                    Connect(a, b, observedFrom: -1);
+                    _bridges.Add(NormalizePair(a, b));
+                }
+                return data.Nodes.Count;
             }
             catch (Exception ex)
             {
-                MelonLoader.MelonLogger.Msg($"[SO2RAccess] TRAVERSAL load error: {ex.Message}");
+                MelonLoader.MelonLogger.Msg($"[SO2RAccess] TRAVERSAL {source} load error ({mapId}): {ex.Message}");
+                return 0;
+            }
+        }
+
+        /// <summary>
+        /// Saved index pairs translated to graph node indices; malformed or
+        /// out-of-range pairs, and pairs whose ends merged into one node, are skipped.
+        /// </summary>
+        private static IEnumerable<(int a, int b)> MapPairs(List<int[]> pairs, int[] map)
+        {
+            if (pairs == null) yield break;
+            foreach (var e in pairs)
+            {
+                if (e == null || e.Length < 2) continue;
+                if (e[0] < 0 || e[0] >= map.Length || e[1] < 0 || e[1] >= map.Length) continue;
+                int a = map[e[0]], b = map[e[1]];
+                if (a != b) yield return (a, b);
             }
         }
 
@@ -630,7 +692,8 @@ namespace SO2RAccess
                 if (a < 0 || a >= _nodes.Count || b < 0 || b >= _nodes.Count) continue;
                 float len = HorizontalDistance(_nodes[a], _nodes[b]);
                 if (len <= MaxEdgeXz) Connect(a, b, observedFrom: -1);
-                else longOnes.Add((len, a, b));
+                else if (!_adj[a].Contains(b) && !_adj[b].Contains(a)) // not loaded already (merge)
+                    longOnes.Add((len, a, b));
             }
             if (longOnes.Count == 0) return;
 

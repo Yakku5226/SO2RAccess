@@ -20,13 +20,32 @@
     <Compile Remove="tools\**" />
   </ItemGroup>
 
-  <!-- Pre-recorded traversal maps, compiled into the DLL for release. The mod
-       loads these when the user has no recording of their own. To refresh,
-       copy UserData\SO2RAccess\traversals\*.json into the project's traversals\
-       folder and rebuild. -->
+  <!-- Pre-recorded traversal maps (breadcrumbs), compiled into the DLL for
+       release. The mod always loads these and merges the player's own
+       recording on top (TraversalGraph.Load). Every build first copies the
+       developer's current recordings from the game's
+       UserData\SO2RAccess\traversals\ into the project's traversals\ folder
+       (SyncTraversals below), so new breadcrumbs ship without a manual step;
+       commit the traversals\ folder with each release. -->
+  <PropertyGroup>
+    <UserTraversalDir>E:\Program Files\Steam\steamapps\common\STAR OCEAN THE SECOND STORY R\UserData\SO2RAccess\traversals\</UserTraversalDir>
+  </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="traversals\*.json" />
   </ItemGroup>
+
+  <Target Name="SyncTraversals" BeforeTargets="BeforeBuild" Condition="Exists('$(UserTraversalDir)')">
+    <ItemGroup>
+      <_UserTraversal Include="$(UserTraversalDir)*.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_UserTraversal)" DestinationFolder="$(MSBuildProjectDirectory)\traversals" SkipUnchangedFiles="true" />
+    <!-- Re-read the folder: the glob above was evaluated before the copy. -->
+    <ItemGroup>
+      <EmbeddedResource Remove="traversals\*.json" />
+      <EmbeddedResource Include="traversals\*.json" />
+    </ItemGroup>
+    <Message Text="Breadcrumbs: @(_UserTraversal->Count()) recordings synced into traversals\" Importance="High" />
+  </Target>
 
   <!-- Baked world map fishing stands (one designated, game-verified stand per
        body of water), compiled into the DLL for release. A file in
