@@ -238,7 +238,8 @@ namespace SO2RAccess
                 }
             }
 
-            SortAndFilterUnreachable(items, playerPos);
+            // In a warp maze the exits are landmarks: listed with their island.
+            SortAndFilterUnreachable(items, playerPos, keepUnreachable: WarpIslands != null);
 
             _categories[CAT_EXIT].AddRange(items);
         }
@@ -995,8 +996,10 @@ namespace SO2RAccess
 
         /// <summary>
         /// Sorts items by distance and removes those unreachable via NavMesh.
-        /// Items with IsCounterNpc=true skip the reachability check (they are
-        /// behind counters but the game still allows interaction).
+        /// Items with IsCounterNpc=true are never removed (they are behind
+        /// counters but the game still allows interaction); they are only marked
+        /// "no path" when <see cref="IsCounterInReach"/> says the partial path
+        /// ends far from them.
         /// If ALL items would be filtered out, the NavMesh is likely broken at the
         /// player's position (disconnected island / gap). In that case, keep
         /// everything — showing extra items is better than showing nothing.
@@ -1016,7 +1019,23 @@ namespace SO2RAccess
             var unreachableIndices = new List<int>();
             for (int i = items.Count - 1; i >= 0; i--)
             {
-                if (items[i].IsCounterNpc) continue;
+                if (items[i].IsCounterNpc)
+                {
+                    // Counters are never removed (the game allows talking over
+                    // the counter), but one whose partial path ends far from
+                    // it is on another island: say "no path" instead of
+                    // letting auto-walk promise an arrival.
+                    if (!IsCounterInReach(playerPos, items[i].Position, out float gap))
+                    {
+                        var counter = items[i];
+                        DebugLogger.LogState(
+                            $"NAV: counter '{counter.Label}' out of reach — partial path ends " +
+                            $"{gap:F1} m from it (limit {CounterReachRadius} m) — kept, marked.");
+                        MarkUnreachable(ref counter);
+                        items[i] = counter;
+                    }
+                    continue;
+                }
 
                 if (!IsReachable(playerPos, items[i].Position))
                     unreachableIndices.Add(i);
@@ -1036,9 +1055,25 @@ namespace SO2RAccess
                     DebugLogger.LogState(
                         $"NAV: no path to '{item.Label}' at dist={item.Distance:F1} " +
                         $"pos=({item.Position.x:F1},{item.Position.y:F1},{item.Position.z:F1}) — kept, marked.");
-                    item.Unreachable = true;
-                    item.Label       = Loc.Get("nav_label_nopath", item.Label);
+                    MarkUnreachable(ref item);
                     items[i] = item;
+                }
+            }
+            else if (WarpIslands != null)
+            {
+                // Warp maze: what is on this island behind an active panel stays
+                // listed; everything on another island goes, even when nothing
+                // else is left (being cut off is normal here, not a NavMesh fault).
+                foreach (int i in unreachableIndices)
+                {
+                    var item = items[i];
+                    if (OnPlayersIsland(playerPos, item.Position))
+                    {
+                        MarkUnreachable(ref item);
+                        items[i] = item;
+                    }
+                    else
+                        items.RemoveAt(i);
                 }
             }
             else if (unreachableIndices.Count > 0 && unreachableIndices.Count >= nonCounterCount)

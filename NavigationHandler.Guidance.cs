@@ -235,12 +235,7 @@ namespace SO2RAccess
                     item.IsCounterNpc, out unverified);
             if (!routed)
             {
-                string failKey = _lastPathBlockedByExit
-                    ? "nav_autowalk_route_exits"
-                    : (onWorldmap && WorldmapPathfinder.LastNoPathWasDisconnected)
-                        ? "nav_autowalk_no_land_route"
-                        : "nav_autowalk_unreachable";
-                ScreenReader.Say(Loc.Get(failKey, item.Label));
+                ScreenReader.Say(Loc.Get(PathFailKey(onWorldmap), item.Label));
                 return;
             }
 
@@ -282,7 +277,8 @@ namespace SO2RAccess
             }
 
             if ((!routed || GuideRouteFallsShort(target)) && !_lastPathBlockedByExit
-                && TryFloorGridRoute(playerPos, target, out var gridCorners, out _))
+                && TryFloorGridRoute(playerPos, target, out var gridCorners, out _)
+                && !PathCrossesActiveWarp(gridCorners, target, out _))
             {
                 _pathCorners     = gridCorners;
                 _pathCornerIndex = gridCorners.Length > 1 ? 1 : 0;
@@ -521,7 +517,8 @@ namespace SO2RAccess
             // Floor-grid fallback (see GuideTo). Announced once on the switch
             // from a verified route; silent while it simply continues.
             if (!_lastPathBlockedByExit
-                && TryFloorGridRoute(playerPos, _guideTarget, out var gridCorners, out _))
+                && TryFloorGridRoute(playerPos, _guideTarget, out var gridCorners, out _)
+                && !PathCrossesActiveWarp(gridCorners, _guideTarget, out _))
             {
                 _pathCorners     = gridCorners;
                 _pathCornerIndex = gridCorners.Length > 1 ? 1 : 0;

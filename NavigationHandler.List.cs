@@ -23,6 +23,13 @@ namespace SO2RAccess
         /// <summary>Time.time when the background list was last built.</summary>
         private float _listBuiltTime;
 
+        /// <summary>
+        /// Set when the list is known to be out of date on the same map (the
+        /// player was teleported by a warp panel): the next EnsureListReady
+        /// rebuilds at once, fully logged.
+        /// </summary>
+        private bool _listForceRebuild;
+
         /// <summary>World map travel mode the list was built in (reuse is refused after a mount change).</summary>
         private WorldmapTravelMode _listBuiltTravelMode = WorldmapTravelMode.Foot;
 
@@ -155,6 +162,7 @@ namespace SO2RAccess
             float age = Time.time - _listBuiltTime;
             bool stale = currentMap != _listBuiltMapID
                 || !AnyCategoryPopulated()
+                || _listForceRebuild
                 || (fromUser
                     ? (!_isOpen || (allowRefresh && age > ListRefreshSeconds))
                     : age > ListRefreshSeconds);
@@ -164,8 +172,23 @@ namespace SO2RAccess
                 $"NAV modeless rebuild: open={_isOpen} builtMap={_listBuiltMapID} " +
                 $"currentMap={currentMap} age={Time.time - _listBuiltTime:F1}s");
 
+            // A routine age refresh on the same map is not logged item by item:
+            // the full dump is ~300 lines on a big dungeon floor, and writing it
+            // stalled the game 0.6 s every 10 s. First builds, map changes, the
+            // user's own opening of a closed list and forced rebuilds (after a
+            // warp) still log everything.
+            bool routine = currentMap == _listBuiltMapID && AnyCategoryPopulated()
+                && !_listForceRebuild && !(fromUser && !_isOpen);
+            _listForceRebuild = false;
             int previousCategory = _currentCategoryIndex;
-            if (!BuildList())
+            var buildTimer = System.Diagnostics.Stopwatch.StartNew();
+            bool built;
+            using (DebugLogger.Mute(routine))
+                built = BuildList();
+            if (routine)
+                DebugLogger.LogState(
+                    $"NAV routine refresh: {buildTimer.ElapsedMilliseconds} ms, item log muted.");
+            if (!built)
             {
                 _isOpen = false;
                 return false;
@@ -319,7 +342,7 @@ namespace SO2RAccess
             var cat = _categories[_currentCategoryIndex];
             if (cat.Count == 0 || _currentItemIndex >= cat.Count) return;
             var item = cat[_currentItemIndex];
-            ScreenReader.Say(Loc.Get("nav_item", item.Label, LiveDistanceUnits(item)));
+            ScreenReader.Say(ItemLine("nav_item", null, item));
         }
 
         /// <summary>
@@ -336,8 +359,7 @@ namespace SO2RAccess
                 return;
             }
             var item = cat[_currentItemIndex];
-            ScreenReader.Say(Loc.Get("nav_category",
-                catName, item.Label, LiveDistanceUnits(item)));
+            ScreenReader.Say(ItemLine("nav_category", catName, item));
         }
 
         /// <summary>
@@ -378,10 +400,7 @@ namespace SO2RAccess
             _currentItemIndex     = 0;
 
             var firstItem = _categories[_currentCategoryIndex][0];
-            ScreenReader.Say(Loc.Get("nav_open",
-                _categoryNames[_currentCategoryIndex],
-                firstItem.Label,
-                LiveDistanceUnits(firstItem)));
+            ScreenReader.Say(ItemLine("nav_open", OpeningLead(_categoryNames[_currentCategoryIndex]), firstItem));
         }
 
         /// <summary>True when any category holds an item (the list has been built for some map).</summary>
@@ -470,6 +489,9 @@ namespace SO2RAccess
                 FieldmapID mapID     = fm.currentFieldmapID;
                 _isWorldmap = fm.IsWorldmap();
                 var sw = System.Diagnostics.Stopwatch.StartNew();
+
+                // Active warp panels are walls for every reachability test below.
+                RefreshWarpState(fm);
 
                 // Forget the stable numbers when entering a new map — numbers
                 // restart from 1 in distance order there. A battle keeps the

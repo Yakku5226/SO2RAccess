@@ -151,12 +151,7 @@ namespace SO2RAccess
 
             if (!pathFound)
             {
-                string failKey = _lastPathBlockedByExit
-                    ? "nav_autowalk_route_exits"
-                    : (_isWorldmap && WorldmapPathfinder.LastNoPathWasDisconnected)
-                        ? "nav_autowalk_no_land_route"
-                        : "nav_autowalk_unreachable";
-                ScreenReader.Say(Loc.Get(failKey, item.Label));
+                ScreenReader.Say(Loc.Get(PathFailKey(_isWorldmap), item.Label));
                 return;
             }
 
@@ -978,6 +973,10 @@ namespace SO2RAccess
             if (_isWorldmap)
                 return WorldmapModeRegionReachable(playerPos, targetPos);
 
+            // Two-colour warp maps: active panels are walls (WarpRouting.cs).
+            if (_warpTwoColour)
+                return IsReachableAroundWarps(playerPos, targetPos);
+
             // Reliable, in priority order: a complete NavMesh path (towns and
             // connected areas), then a recorded traversal route (dungeons the
             // player has actually walked).
@@ -986,6 +985,54 @@ namespace SO2RAccess
             if (UseTraversal() && _traversal.IsReachable(playerPos, targetPos))
                 return true;
             return false;
+        }
+
+        /// <summary>
+        /// The Loc key explaining why the last route calculation failed:
+        /// it would leave the area, step on an active warp panel, needs a
+        /// crossing over water (world map), or simply found no way.
+        /// </summary>
+        private string PathFailKey(bool onWorldmap)
+        {
+            if (_lastPathBlockedByExit) return "nav_autowalk_route_exits";
+            if (_lastPathBlockedByWarp) return "nav_autowalk_route_warp";
+            if (onWorldmap && WorldmapPathfinder.LastNoPathWasDisconnected) return "nav_autowalk_no_land_route";
+            return "nav_autowalk_unreachable";
+        }
+
+        /// <summary>
+        /// Counter NPCs stand behind a counter, so their own position is off the
+        /// NavMesh and a complete path is not expected. They count as reachable
+        /// when the partial NavMesh path ends within <see cref="CounterReachRadius"/>
+        /// of them (the auto-walk arrival uses the same radius). A partial path
+        /// that ends far away means the NPC is on another island — e.g. the
+        /// Field of Wisdom switches, only reachable through warp panels.
+        /// </summary>
+        private bool IsCounterInReach(Vector3 playerPos, Vector3 npcPos, out float endGap)
+        {
+            endGap = -1f;
+            if (_isWorldmap || IsReachable(playerPos, npcPos)) return true;
+            try
+            {
+                if (!SampleNavMeshFloorAware(playerPos, out NavMeshHit playerHit)
+                    || !SampleNavMeshFloorAware(npcPos, out NavMeshHit npcHit))
+                    return true; // cannot judge — keep the old behaviour
+                var path = new NavMeshPath();
+                NavMesh.CalculatePath(playerHit.position, npcHit.position,
+                    NavMesh.AllAreas, path);
+                if (path.status == NavMeshPathStatus.PathInvalid) return false;
+                var corners = path.corners;
+                if (corners.Length == 0) return false;
+                Vector3 end = corners[corners.Length - 1];
+                endGap = HorizontalDistance(end, npcPos);
+                return endGap <= CounterReachRadius
+                    && Mathf.Abs(end.y - npcPos.y) <= ArrivalVerticalTolerance;
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.LogState($"NAV: IsCounterInReach error: {ex.Message}");
+                return true;
+            }
         }
 
         /// <summary>
@@ -1044,9 +1091,15 @@ namespace SO2RAccess
                 return WorldmapCalculateAndStorePath(playerPos, targetPos,
                     skipComfortTier: skipComfortTier);
 
+            // A chosen active warp panel: route to its edge, then onto it
+            // (NavigationHandler.WarpRouting.cs).
+            if (_warpTwoColour && ActiveWarpPanelAt(targetPos, out Vector3 warpCentre))
+                return RouteOntoWarpPanel(playerPos, warpCentre, allowPartial);
+
             Vector3[] corners;
             bool fromTraversal = false;
             _lastPathBlockedByExit = false;
+            _lastPathBlockedByWarp = false;
             _lastPathWasPartial = false;
             _lastPathFromTraversal = false;
 
@@ -1111,6 +1164,16 @@ namespace SO2RAccess
                 _lastPathBlockedByExit = true;
                 DebugLogger.LogState(
                     "NAV: path rejected — it would cross a map exit.");
+                return false;
+            }
+
+            // Hard active-warp-panel barrier: stepping on one warps the player away.
+            if (PathCrossesActiveWarp(corners, targetPos, out Vector3 warpPanel))
+            {
+                _lastPathBlockedByWarp = true;
+                DebugLogger.LogState(
+                    $"NAV: path rejected — it would step on the active warp panel at " +
+                    $"({warpPanel.x:F1},{warpPanel.z:F1}).");
                 return false;
             }
 

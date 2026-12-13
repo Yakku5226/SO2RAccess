@@ -37,6 +37,13 @@ namespace SO2RAccess
         /// </summary>
         public bool CarveOnlyStationary { get; set; } = true;
 
+        /// <summary>
+        /// When set, each carver is a box of this size (m, full width/height/depth)
+        /// instead of a capsule — for square floor tiles such as warp panels.
+        /// Set before the first <see cref="SetPositions"/> call.
+        /// </summary>
+        public Vector3? BoxSize { get; set; }
+
         private readonly int _capacity;
         private readonly List<GameObject> _markers = new List<GameObject>();
         private bool _suppressed;
@@ -168,10 +175,18 @@ namespace SO2RAccess
                         return;
                     }
 
-                    obs.shape = NavMeshObstacleShape.Capsule;
                     obs.center = Vector3.zero;
-                    obs.radius = CarveRadius;
-                    obs.height = CarveHeight;
+                    if (BoxSize.HasValue)
+                    {
+                        obs.shape = NavMeshObstacleShape.Box;
+                        obs.size  = BoxSize.Value;
+                    }
+                    else
+                    {
+                        obs.shape  = NavMeshObstacleShape.Capsule;
+                        obs.radius = CarveRadius;
+                        obs.height = CarveHeight;
+                    }
                     obs.carveOnlyStationary = CarveOnlyStationary;
                     obs.carving = true;
 
@@ -186,7 +201,8 @@ namespace SO2RAccess
             }
 
             MelonLogger.Msg($"NavMeshCarverPool: created {_markers.Count} carver markers "
-                + $"(radius={CarveRadius:F2}m, carveOnlyStationary={CarveOnlyStationary}).");
+                + (BoxSize.HasValue ? $"(box={BoxSize.Value}" : $"(radius={CarveRadius:F2}m")
+                + $", carveOnlyStationary={CarveOnlyStationary}).");
         }
     }
 }

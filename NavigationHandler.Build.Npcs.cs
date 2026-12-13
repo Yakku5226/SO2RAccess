@@ -174,8 +174,14 @@ namespace SO2RAccess
                 }
                 else
                 {
+                    string eventNote = "";
+                    if (isInteractable)
+                    {
+                        try { eventNote = $" event='{npc.EventFunction}' code={codeName}"; }
+                        catch (Exception ex) { eventNote = $" event=READ_ERROR ({ex.Message})"; }
+                    }
                     DebugLogger.LogGameValue(isInteractable ? "NAV:INTERACT" : "NAV:NPC",
-                        $"[{label}] type={npc.npcType} dist={dist:F1} pos={pos}");
+                        $"[{label}] type={npc.npcType} dist={dist:F1} pos={pos}{eventNote}");
 
                     // Event-carrying NPCs (active "!") can be shown in the NPCs category,
                     // the Events category, or both, per the EventNpcDisplay setting — so
@@ -292,6 +298,21 @@ namespace SO2RAccess
                 }
             }
 
+            // Check objects (switches, stone tablets) are named from their code name
+            // before any dialogue-learned name: the text a tablet shows may carry a
+            // speaker that must not rename the object.
+            if (npc.npcType == NpcType.CHECK)
+            {
+                string objectLabel = ParseCheckObjectCodeName(resolvedCodeName);
+                if (objectLabel != null)
+                {
+                    objectLabel = WisdomSwitchNote(resolvedCodeName, objectLabel);
+                    DebugLogger.LogState(
+                        $"NAV: check object '{resolvedCodeName}' → '{objectLabel}'");
+                    return objectLabel;
+                }
+            }
+
             // Resolve the NPC's functional category up front — used to qualify dialogue names.
             // e.g. NpcType.SHOP_EQUIPMENT → "Equipment shop", NpcType.NPC → "NPC"
             string category = GetNpcCategory(npc.npcType);
@@ -380,6 +401,40 @@ namespace SO2RAccess
             string readable = char.ToUpper(text[0]) + text.Substring(1).ToLower();
 
             return string.IsNullOrEmpty(num) ? readable : $"{readable} {num}";
+        }
+
+        /// <summary>
+        /// Names check-type objects whose code name the generic parser mangles
+        /// (Field of Wisdom, MF_0036_02A):
+        ///   Switch_01 … Switch_06          → "Switch 1" … "Switch 6"
+        ///   Stone_wisdom_right / _left     → "Stone tablet, right" / "…, left"
+        ///   Stone_wisdom                   → "Stone tablet"
+        /// The numbers only tell identical switches apart; they come from the
+        /// code name so they never change as the player moves.
+        /// Returns null for any other code name (the caller falls back as usual).
+        /// </summary>
+        private static string ParseCheckObjectCodeName(string codeName)
+        {
+            if (string.IsNullOrEmpty(codeName)) return null;
+            string[] parts = codeName.Split('_');
+
+            if (parts[0].Equals("Switch", StringComparison.OrdinalIgnoreCase))
+            {
+                if (parts.Length == 2 && int.TryParse(parts[1], out int n))
+                    return Loc.Get("nav_switch_n", n);
+                return null;
+            }
+
+            if (parts[0].Equals("Stone", StringComparison.OrdinalIgnoreCase))
+            {
+                string last = parts[parts.Length - 1];
+                if (last.Equals("right", StringComparison.OrdinalIgnoreCase))
+                    return Loc.Get("nav_stone_tablet_side", Loc.Get("nav_side_right"));
+                if (last.Equals("left", StringComparison.OrdinalIgnoreCase))
+                    return Loc.Get("nav_stone_tablet_side", Loc.Get("nav_side_left"));
+                return Loc.Get("nav_stone_tablet");
+            }
+            return null;
         }
         #endregion
     }

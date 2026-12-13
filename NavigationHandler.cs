@@ -83,6 +83,14 @@ namespace SO2RAccess
         private const float InteractableArrivalRadius = 1.3f;
 
         /// <summary>
+        /// Max horizontal distance from a counter NPC at which the end of its
+        /// partial path still counts as "in reach" (the game lets the player talk
+        /// across the counter). Farther means the path ended somewhere else,
+        /// e.g. on a disconnected island, and must not be announced as arrival.
+        /// </summary>
+        private const float CounterReachRadius = 4.0f;
+
+        /// <summary>
         /// Approach radius for NPCs — how close the walk TRIES to get before
         /// stopping. 1.2m: the one logged successful talk fired at 1.0m while
         /// stops at 1.74–1.80m left the action button dead for 10s of following
@@ -310,6 +318,9 @@ namespace SO2RAccess
         /// player through a map exit. Lets callers announce a clear message.
         /// </summary>
         private bool _lastPathBlockedByExit;
+
+        /// <summary>The last path calculation failed because every route steps on an active warp panel.</summary>
+        private bool _lastPathBlockedByWarp;
         /// <summary>
         /// True when the stored path is a PARTIAL NavMesh path — it ends where the
         /// mesh runs out, not at the target. Guidance uses this to prefer a
@@ -414,7 +425,10 @@ namespace SO2RAccess
         /// the current target (field/dungeon map with breadcrumb data).
         /// </summary>
         private bool UseTraversal() =>
-            !_isWorldmap && _traversal != null && _traversal.HasData;
+            !_isWorldmap && _traversal != null && _traversal.HasData
+            // A trail walked over a then-inactive warp panel would later lead
+            // straight across it while it is active (WarpRouting.cs).
+            && !_warpTwoColour;
 
         /// <summary>Whether the navigation list is currently open.</summary>
         public bool IsListOpen => _isOpen;
@@ -1176,18 +1190,9 @@ namespace SO2RAccess
                     int meters = Mathf.RoundToInt(exhHoriz);
                     string compass = GetCompassDirection(playerPos, _autoWalkTarget);
                     if (reallyArrived)
-                    {
                         AnnounceArrival(Loc.Get("nav_autowalk_arrived", _autoWalkLabel));
-                    }
                     else
-                    {
-                        string key = Mathf.Abs(exhVert) <= ArrivalVerticalTolerance
-                            ? "nav_autowalk_cannot_reach"
-                            : (exhVert > 0f ? "nav_autowalk_cannot_reach_above"
-                                            : "nav_autowalk_cannot_reach_below");
-                        AnnounceArrival(Loc.Get(key, _autoWalkLabel,
-                            meters.ToString(), compass));
-                    }
+                        AnnounceArrival(CannotReachMessage(playerPos, exhHoriz, exhVert));
                     Vector3 fwd = player.transform.forward;
                     DebugLogger.LogState(
                         $"NAV auto-walk: path exhausted for '{_autoWalkLabel}'. " +
@@ -1212,7 +1217,10 @@ namespace SO2RAccess
                     if (_pathCornerIndex >= _pathCorners.Length)
                     {
                         // Counter NPCs: the partial path ends at the counter, not
-                        // the NPC. Stop and announce arrival.
+                        // the NPC. Stop and announce arrival — but only when the
+                        // path really ended within reach. A partial path can also
+                        // end on a different island (Field of Wisdom switches,
+                        // 2026-09-28: "Arrived at Switch" 30 m away from it).
                         if (_autoWalkIsCounter)
                         {
                             StopAutoWalk();
@@ -1223,10 +1231,17 @@ namespace SO2RAccess
                                 player.transform.rotation =
                                     Quaternion.LookRotation(toNpc.normalized, Vector3.up);
 
-                            AnnounceArrival(
-                                Loc.Get("nav_autowalk_arrived_npc", _autoWalkLabel));
+                            float counterVert = _autoWalkTarget.y - playerPos.y;
+                            float counterHoriz = toNpc.magnitude;
+                            bool inReach = counterHoriz <= CounterReachRadius
+                                && Mathf.Abs(counterVert) <= ArrivalVerticalTolerance;
+                            AnnounceArrival(inReach
+                                ? Loc.Get("nav_autowalk_arrived_npc", _autoWalkLabel)
+                                : CannotReachMessage(playerPos, counterHoriz, counterVert));
                             DebugLogger.LogState(
-                                $"NAV auto-walk arrived at counter NPC '{_autoWalkLabel}'.");
+                                $"NAV auto-walk counter path ended for '{_autoWalkLabel}': " +
+                                $"inReach={inReach} horiz={counterHoriz:F1}m vert={counterVert:F1}m " +
+                                $"(reach radius {CounterReachRadius}m).");
                             return;
                         }
 
@@ -1322,6 +1337,22 @@ namespace SO2RAccess
         /// Animation is handled by the game's own movement pipeline via GetLeftStick injection.
         /// </summary>
         public void LateUpdate() { }
+
+        /// <summary>
+        /// Builds the honest "cannot reach {label}, N meters {compass}" message for
+        /// the current auto-walk target, picking the above/below variant when the
+        /// vertical gap exceeds <see cref="ArrivalVerticalTolerance"/>.
+        /// </summary>
+        private string CannotReachMessage(Vector3 playerPos, float horizDist, float vertGap)
+        {
+            string key = Mathf.Abs(vertGap) <= ArrivalVerticalTolerance
+                ? "nav_autowalk_cannot_reach"
+                : (vertGap > 0f ? "nav_autowalk_cannot_reach_above"
+                                : "nav_autowalk_cannot_reach_below");
+            return Loc.Get(key, _autoWalkLabel,
+                Mathf.RoundToInt(horizDist).ToString(),
+                GetCompassDirection(playerPos, _autoWalkTarget));
+        }
 
         /// <summary>
         /// The SINGLE authority for "is the player actually AT the navigation

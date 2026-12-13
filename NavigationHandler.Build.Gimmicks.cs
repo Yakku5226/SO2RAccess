@@ -1,6 +1,7 @@
 using Il2CppGame;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace SO2RAccess
@@ -47,6 +48,7 @@ namespace SO2RAccess
 
             DebugLogger.LogState($"NAV:GIMMICK list has {list.Count} entries.");
             var puzzles = SwitchPuzzleModel.Read(list);
+            bool warpStateLogged = false;
             for (int i = 0; i < list.Count; i++)
             {
                 var gimmick = list[i];
@@ -55,6 +57,11 @@ namespace SO2RAccess
                 try
                 {
                     var kind = InteractableRegistry.Classify(gimmick, out string typeName);
+                    if (kind == InteractableKind.WarpPanel && !warpStateLogged)
+                    {
+                        LogWarpPuzzleState();
+                        warpStateLogged = true;
+                    }
                     Vector3 pos = gimmick.transform.position;
                     bool listable = InteractableRegistry.IsListable(kind, gimmick);
                     string puzzleNote = "";
@@ -178,6 +185,12 @@ namespace SO2RAccess
                 countByKind[hit.Kind] = countByKind.TryGetValue(hit.Kind, out int n) ? n + 1 : 1;
             }
 
+            // Warp panels are labelled with colour, active state and landing spot
+            // (NavigationHandler.WarpPanels.cs); inactive ones sort last.
+            var warpPanels = WarpPanelsByPosition(hits);
+            var activeWarpColour = _activeWarpColour;   // set by RefreshWarpState this build
+            var inactiveWarps = new HashSet<string>();
+
             foreach (var pair in byPlacement)
             {
                 var items = pair.Value;
@@ -189,7 +202,14 @@ namespace SO2RAccess
                 {
                     var item = items[i];
                     var info = InteractableRegistry.Info(item.Kind);
-                    if (info.AlwaysNumbered || countByKind[item.Kind] > 1)
+                    if (item.Kind == InteractableKind.WarpPanel
+                        && warpPanels.TryGetValue(PositionKey(item.Position), out var panel))
+                    {
+                        item.Label = WarpPanelLabel(panel, GetStableNumber(info.NumberGroup, item),
+                            activeWarpColour, out bool inactive);
+                        if (inactive) inactiveWarps.Add(PositionKey(item.Position));
+                    }
+                    else if (info.AlwaysNumbered || countByKind[item.Kind] > 1)
                         item.Label = NumberedLabel(item, info, GetStableNumber(info.NumberGroup, item));
                     // Group and state notes after the number, before any "no path"
                     // mark: "Switch 3, boulder 2, pressed, no path".
@@ -203,6 +223,8 @@ namespace SO2RAccess
 
                 bool keepUnreachable = pair.Key == NavPlacement.Interactables || pair.Key == NavPlacement.Stairs;
                 SortAndFilterUnreachable(items, playerPos, keepUnreachable);
+                if (inactiveWarps.Count > 0)
+                    items = items.OrderBy(it => inactiveWarps.Contains(PositionKey(it.Position))).ToList();
                 _categories[CategoryOf(pair.Key)].AddRange(items);
 
                 foreach (var item in items)
@@ -265,6 +287,8 @@ namespace SO2RAccess
                                $"progress={pickup.ScenarioProgressStart}..{pickup.ScenarioProgressEnd} " +
                                $"disableFlags={FormatFlags(pickup.DisableFlagList)}";
                     }
+                    case InteractableKind.WarpPanel:
+                        return DescribeWarpPanel(gimmick);
                     case InteractableKind.Ledge:
                     {
                         var contact = gimmick.TryCast<FieldGimmick01>();

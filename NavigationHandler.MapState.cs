@@ -103,7 +103,9 @@ namespace SO2RAccess
                 var player = fm.GetControlPlayer();
                 if (player == null) { _traversal.BreakTrail(); return; }
 
-                _traversal.RecordPosition(player.transform.position);
+                Vector3 playerPos = player.transform.position;
+                _traversal.RecordPosition(playerPos);
+                TrackTeleport(fm, playerPos);
 
                 _traversalSaveTimer += Time.deltaTime;
                 if (_traversalSaveTimer >= 10f)
