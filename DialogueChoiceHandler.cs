@@ -398,7 +398,9 @@ namespace SO2RAccess
         /// A choice made only of dots ("......", the game's "say nothing / leave"
         /// option in the North City library) is swallowed by screen readers, which
         /// skip punctuation. Spoken as the localized "Dot dot dot" instead, faithful
-        /// to what a sighted player sees. Any other text passes through unchanged.
+        /// to what a sighted player sees. Any other text loses a single closing
+        /// period: the announcement appends ", 2 of 3", and a period right before
+        /// that comma makes screen readers say "dot". Ellipses ("Well...") are kept.
         /// </summary>
         private static string SpeakableChoiceText(string text)
         {
@@ -406,9 +408,20 @@ namespace SO2RAccess
             foreach (char c in text)
             {
                 if (c != '.' && c != '…' && c != '・' && !char.IsWhiteSpace(c))
-                    return text;
+                    return TrimClosingPeriod(text);
             }
             return Loc.Get("dialogue_choice_ellipsis");
+        }
+
+        /// <summary>
+        /// Removes one trailing sentence period, but not the last dot of an ellipsis.
+        /// </summary>
+        private static string TrimClosingPeriod(string text)
+        {
+            string trimmed = text.TrimEnd();
+            if (trimmed.Length < 2 || trimmed[trimmed.Length - 1] != '.') return trimmed;
+            if (trimmed[trimmed.Length - 2] == '.') return trimmed;
+            return trimmed.Substring(0, trimmed.Length - 1);
         }
 
         /// <summary>
