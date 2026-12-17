@@ -461,122 +461,79 @@ namespace SO2RAccess
         #region Patch Application
 
         /// <summary>
-        /// Applies Harmony patches:
+        /// Applies the Harmony patches, each one once per game session (PatchOnce), so it is
+        /// safe to call at every scene load:
         /// - GetLeftStick postfix (injects synthetic stick input during auto-walk)
         /// - GetFieldCameraRightStick postfix (rotates camera to follow walk direction)
         /// - GameInputManager.IsDown prefix (suppresses D-pad/L2 actions when gamepad nav active)
         /// - GameInputManager.IsRepeat prefix (suppresses D-pad repeat)
+        /// - GameInputManager.IsAnyButtonDown / IsAnyButtonRepeat prefix (mod menu open)
         /// - GameInputManager.GetDPad prefix (suppresses D-pad analog)
+        /// - UIFieldFishingResultPresenter.Set postfix (announces the catch)
         /// </summary>
         public void ApplyPatches(HarmonyLib.Harmony harmony)
         {
-            try
-            {
-                harmony.Patch(
-                    AccessTools.Method(typeof(GameInputManager), "GetLeftStick"),
-                    postfix: new HarmonyMethod(typeof(NavigationHandler),
-                        nameof(GetLeftStick_Postfix)));
-                DebugLogger.LogState("NavigationHandler: GetLeftStick postfix applied.");
-            }
-            catch (Exception ex)
-            {
-                MelonLoader.MelonLogger.Error(
-                    $"NavigationHandler.ApplyPatches failed (GetLeftStick): {ex.Message}");
-            }
+            var actionParameter = new Type[] { typeof(GameInputManager.InputAction) };
 
-            try
-            {
-                harmony.Patch(
-                    AccessTools.Method(typeof(GameInputManager), "GetFieldCameraRightStick"),
-                    postfix: new HarmonyMethod(typeof(NavigationHandler),
-                        nameof(GetFieldCameraRightStick_Postfix)));
-                DebugLogger.LogState("NavigationHandler: GetFieldCameraRightStick postfix applied.");
-            }
-            catch (Exception ex)
-            {
-                MelonLoader.MelonLogger.Error(
-                    $"NavigationHandler.ApplyPatches failed (GetFieldCameraRightStick): {ex.Message}");
-            }
+            // Auto-walk and auto-fly stick injection. The world map reads
+            // GetPlayerControlStick instead of GetLeftStick; its CallerCount(0) does not
+            // matter, the hook still catches the native calls.
+            PatchOnce(harmony, typeof(GameInputManager), "GetLeftStick", null,
+                postfix: nameof(GetLeftStick_Postfix));
+            PatchOnce(harmony, typeof(GameInputManager), "GetPlayerControlStick", null,
+                postfix: nameof(GetPlayerControlStick_Postfix));
+            PatchOnce(harmony, typeof(GameInputManager), "GetFieldCameraRightStick", null,
+                postfix: nameof(GetFieldCameraRightStick_Postfix));
 
-            // GetPlayerControlStick — world map movement reads this instead of GetLeftStick.
-            // CallerCount(0) but Harmony patches still intercept native calls.
-            try
-            {
-                harmony.Patch(
-                    AccessTools.Method(typeof(GameInputManager), "GetPlayerControlStick"),
-                    postfix: new HarmonyMethod(typeof(NavigationHandler),
-                        nameof(GetPlayerControlStick_Postfix)));
-                DebugLogger.LogState("NavigationHandler: GetPlayerControlStick postfix applied.");
-            }
-            catch (Exception ex)
-            {
-                MelonLoader.MelonLogger.Error(
-                    $"NavigationHandler.ApplyPatches failed (GetPlayerControlStick): {ex.Message}");
-            }
-
-            // Gamepad input suppression patches
-            try
-            {
-                harmony.Patch(
-                    AccessTools.Method(typeof(GameInputManager), "IsDown",
-                        new Type[] { typeof(GameInputManager.InputAction) }),
-                    prefix: new HarmonyMethod(typeof(NavigationHandler),
-                        nameof(IsDown_Prefix)));
-                DebugLogger.LogState("NavigationHandler: IsDown prefix applied.");
-            }
-            catch (Exception ex)
-            {
-                MelonLoader.MelonLogger.Error(
-                    $"NavigationHandler.ApplyPatches failed (IsDown): {ex.Message}");
-            }
-
-            try
-            {
-                harmony.Patch(
-                    AccessTools.Method(typeof(GameInputManager), "IsRepeat",
-                        new Type[] { typeof(GameInputManager.InputAction) }),
-                    prefix: new HarmonyMethod(typeof(NavigationHandler),
-                        nameof(IsRepeat_Prefix)));
-                DebugLogger.LogState("NavigationHandler: IsRepeat prefix applied.");
-            }
-            catch (Exception ex)
-            {
-                MelonLoader.MelonLogger.Error(
-                    $"NavigationHandler.ApplyPatches failed (IsRepeat): {ex.Message}");
-            }
-
-            try
-            {
-                harmony.Patch(
-                    AccessTools.Method(typeof(GameInputManager), "GetDPad"),
-                    prefix: new HarmonyMethod(typeof(NavigationHandler),
-                        nameof(GetDPad_Prefix)));
-                DebugLogger.LogState("NavigationHandler: GameInputManager.GetDPad prefix applied.");
-            }
-            catch (Exception ex)
-            {
-                MelonLoader.MelonLogger.Error(
-                    $"NavigationHandler.ApplyPatches failed (GetDPad): {ex.Message}");
-            }
+            // Input suppression while the nav overlay or the mod menu is open.
+            PatchOnce(harmony, typeof(GameInputManager), "IsDown", actionParameter,
+                prefix: nameof(IsDown_Prefix));
+            PatchOnce(harmony, typeof(GameInputManager), "IsRepeat", actionParameter,
+                prefix: nameof(IsRepeat_Prefix));
+            PatchOnce(harmony, typeof(GameInputManager), "IsAnyButtonDown", null,
+                prefix: nameof(AnyButton_Prefix));
+            PatchOnce(harmony, typeof(GameInputManager), "IsAnyButtonRepeat", null,
+                prefix: nameof(AnyButton_Prefix));
+            PatchOnce(harmony, typeof(GameInputManager), "GetDPad", null,
+                prefix: nameof(GetDPad_Prefix));
 
             // NOTE: InputManager.IsDown(InputKey) hooks were removed — CallerCount(0)
             // means native IL2CPP code bypasses the managed wrapper, so Harmony prefixes
             // never fire. Field shortcuts are now blocked via GameInputManager ShortCut actions.
 
             // Fishing result announcement — CallerCount(1), fires when result screen populates.
+            PatchOnce(harmony, typeof(UIFieldFishingResultPresenter),
+                nameof(UIFieldFishingResultPresenter.Set), null,
+                postfix: nameof(FishingResultSet_Postfix),
+                initializeFirst: typeof(UIFieldFishingResultListItemData));
+        }
+
+        /// <summary>Game methods whose hook is in place, as "Type.Method".</summary>
+        private readonly HashSet<string> _appliedPatches = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Attaches one hook, once per game session. ApplyPatches runs at every scene load
+        /// and Harmony would add another copy each time, all of them running on every call.
+        /// A hook that failed is not marked as done, so the next scene load tries it again.
+        /// </summary>
+        private void PatchOnce(HarmonyLib.Harmony harmony, Type target, string methodName,
+            Type[] parameters, string prefix = null, string postfix = null, Type initializeFirst = null)
+        {
+            string name = $"{target.Name}.{methodName}";
+            if (_appliedPatches.Contains(name)) return;
+
             try
             {
-                System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(
-                    typeof(UIFieldFishingResultPresenter).TypeHandle);
-                System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(
-                    typeof(UIFieldFishingResultListItemData).TypeHandle);
+                System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(target.TypeHandle);
+                if (initializeFirst != null)
+                    System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(initializeFirst.TypeHandle);
 
-                harmony.Patch(
-                    AccessTools.Method(typeof(UIFieldFishingResultPresenter),
-                        nameof(UIFieldFishingResultPresenter.Set)),
-                    postfix: new HarmonyMethod(typeof(NavigationHandler),
-                        nameof(FishingResultSet_Postfix)));
-                DebugLogger.LogState("NavigationHandler: UIFieldFishingResultPresenter.Set postfix applied.");
+                harmony.Patch(AccessTools.Method(target, methodName, parameters),
+                    prefix: prefix == null ? null : new HarmonyMethod(typeof(NavigationHandler), prefix),
+                    postfix: postfix == null ? null : new HarmonyMethod(typeof(NavigationHandler), postfix));
+                _appliedPatches.Add(name);
+                // MelonLogger: hooks attach long before debug mode can be switched on.
+                MelonLoader.MelonLogger.Msg($"NavigationHandler: {name} hook attached.");
             }
             catch (Exception ex)
             {

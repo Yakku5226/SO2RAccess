@@ -182,6 +182,17 @@ namespace SO2RAccess
         }
 
         /// <summary>
+        /// Harmony prefix for GameInputManager.IsAnyButtonDown / IsAnyButtonRepeat.
+        /// Keeps "press any button" screens from reacting to keys meant for the mod menu.
+        /// </summary>
+        private static bool AnyButton_Prefix(ref bool __result)
+        {
+            if (!ModMenuHandler.SuppressAllGameInput) return true;
+            __result = false;
+            return false;
+        }
+
+        /// <summary>
         /// Harmony prefix for GameInputManager.IsRepeat(InputAction).
         /// Mirrors IsDown suppression so held D-pad doesn't auto-repeat in the game.
         /// </summary>
