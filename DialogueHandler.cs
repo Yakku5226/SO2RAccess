@@ -22,8 +22,8 @@ namespace SO2RAccess
     ///       all dialogue types.
     ///
     /// NPC NAME LEARNING
-    ///   Each time dialogue fires with a speaker name the nearest NPC is located
-    ///   and two maps are updated:
+    ///   Each time dialogue fires with a speaker name the speaking NPC is located
+    ///   (by the message ID, else the nearest one) and two maps are updated:
     ///     NpcDisplayNames      — runtime map: instance ID → display name.
     ///                            Used immediately within the same play session.
     ///     PersistentNpcNames   — persistent map: code name → display name.
@@ -139,10 +139,10 @@ namespace SO2RAccess
 
                 NoteMessage(__instance, cleanMessage);
 
-                // Associate the speaker's display name with the nearest NPC so the
+                // Associate the speaker's display name with the speaking NPC so the
                 // navigation list can show "Elderly person" instead of "Grandfather 2".
                 if (!string.IsNullOrEmpty(cleanName))
-                    TryRecordNpcName(cleanName);
+                    TryRecordNpcName(cleanName, voiceID);
 
                 // If voice mode is AlwaysReadFull, announce immediately — no need to
                 // wait for PlayVoice since we always read full text regardless.
@@ -233,12 +233,13 @@ namespace SO2RAccess
         private static string StripTags(string text) => TextUtil.StripTags(text);
 
         /// <summary>
-        /// Finds the nearest field NPC (beyond party range) and records the
-        /// dialogue speaker's display name in both the runtime and persistent maps.
-        /// Called each time dialogue fires with a non-empty talker name.
-        /// Silently does nothing if FieldManager is unavailable (e.g. cutscenes).
+        /// Records the dialogue speaker's display name in the runtime and the
+        /// persistent map. In an NPC's own conversation the message ID says who
+        /// speaks (<see cref="NpcCodeNames.FindSpeaker"/>); otherwise the nearest
+        /// field NPC is taken. Called each time dialogue fires with a non-empty
+        /// talker name. Does nothing if the field is unavailable (e.g. cutscenes).
         /// </summary>
-        private static void TryRecordNpcName(string displayName)
+        private static void TryRecordNpcName(string displayName, string messageId)
         {
             try
             {
@@ -252,76 +253,88 @@ namespace SO2RAccess
                 var npcs = UnityEngine.Object.FindObjectsOfType<FieldNpcCharacter>();
                 if (npcs == null) return;
 
-                // The player character is itself a FieldNpcCharacter — skip it explicitly
-                // or it will always "win" as the closest object at distance 0.
-                int playerInstanceID = player.GetInstanceID();
-
-                FieldNpcCharacter closest     = null;
-                float             closestDist = float.MaxValue;
-
-                foreach (var npc in npcs)
+                FieldNpcCharacter speaker = NpcCodeNames.FindSpeaker(npcs, messageId);
+                bool certain = speaker != null;
+                if (certain)
                 {
-                    if (npc == null) continue;
-                    if (npc.GetInstanceID() == playerInstanceID) continue; // skip player
-                    float dist = Vector3.Distance(playerPos, npc.transform.position);
-                    if (dist < closestDist)
-                    {
-                        closestDist = dist;
-                        closest     = npc;
-                    }
+                    // Party members answer inside an NPC's conversation; their name
+                    // must not stick to the NPC.
+                    if (IsPartyMemberName(npcs, displayName)) return;
+                    if (!NpcCodeNames.IsOpeningLine(messageId)
+                        && NpcDisplayNames.ContainsKey(speaker.GetInstanceID())) return;
                 }
-
-                // 15-unit ceiling: generous enough for any normal interaction range,
-                // tight enough to avoid associating cutscene narration with a random NPC.
-                if (closest == null || closestDist >= 15.0f) return;
+                else
+                {
+                    speaker = FindNearestNpc(npcs, player.GetInstanceID(), playerPos);
+                    if (speaker == null) return;
+                }
 
                 // Runtime map — instance ID (session-only).
-                int id = closest.GetInstanceID();
+                int id = speaker.GetInstanceID();
                 NpcDisplayNames[id] = displayName;
                 DebugLogger.LogState(
-                    $"DialogueHandler: NPC id={id} dist={closestDist:F1} → '{displayName}'");
+                    $"DialogueHandler: NPC id={id} object='{speaker.name}' → '{displayName}' " +
+                    (certain ? $"(speaker of '{messageId}')" : "(nearest NPC)"));
 
                 // Persistent map — code name (survives restarts).
-                // Look up the NPC's ConstNpcParameter by spawn position to get its code name.
-                try
-                {
-                    var npcParams = ParameterManager.Instance?.GetNpcParameter(fm.currentFieldmapID);
-                    if (npcParams == null) return;
+                string codeName = new NpcCodeNames(
+                    ParameterManager.Instance?.GetNpcParameter(fm.currentFieldmapID)).Resolve(speaker);
+                if (string.IsNullOrEmpty(codeName)) return;
 
-                    Vector3 spawn = closest.InitialPosition;
-                    for (int i = 0; i < npcParams.Count; i++)
-                    {
-                        var param = npcParams[i];
-                        if (param == null) continue;
-                        if (Vector3.Distance(spawn, param.Position) >= 2.0f) continue;
+                // Skip event objects (switches, triggers, cutscene actors) —
+                // they aren't real NPCs and shouldn't learn dialogue names.
+                if (codeName.StartsWith("ev_", StringComparison.OrdinalIgnoreCase)) return;
 
-                        string codeName = param.Name;
-                        if (string.IsNullOrEmpty(codeName)) break;
+                // A saved name is only replaced by the NPC's own opening line:
+                // names saved before 2026-12-17 may belong to a neighbour.
+                if (PersistentNpcNames.TryGetValue(codeName, out string saved)
+                    && (saved == displayName || !certain || !NpcCodeNames.IsOpeningLine(messageId)))
+                    return;
 
-                        // Skip event objects (switches, triggers, cutscene actors) —
-                        // they aren't real NPCs and shouldn't learn dialogue names.
-                        if (codeName.StartsWith("ev_", StringComparison.OrdinalIgnoreCase))
-                            break;
-
-                        if (!PersistentNpcNames.ContainsKey(codeName))
-                        {
-                            PersistentNpcNames[codeName] = displayName;
-                            AppendPersistentName(codeName, displayName);
-                            DebugLogger.LogState(
-                                $"DialogueHandler: saved '{codeName}' → '{displayName}'");
-                        }
-                        break;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    DebugLogger.LogState($"DialogueHandler.TryRecordNpcName (persist): {ex.Message}");
-                }
+                PersistentNpcNames[codeName] = displayName;
+                AppendPersistentName(codeName, displayName);
+                DebugLogger.LogState(
+                    $"DialogueHandler: saved '{codeName}' → '{displayName}'" +
+                    (saved != null ? $" (was '{saved}')" : ""));
             }
             catch (Exception ex)
             {
                 DebugLogger.LogState($"DialogueHandler.TryRecordNpcName: {ex.Message}");
             }
+        }
+
+        /// <summary>True when the name is that of a party member walking the field (objects are named "RENA").</summary>
+        private static bool IsPartyMemberName(IEnumerable<FieldNpcCharacter> npcs, string displayName)
+        {
+            foreach (var npc in npcs)
+            {
+                if (npc == null || npc.TryCast<FieldPlayer>() == null) continue;
+                if (string.Equals(npc.name, displayName, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The field NPC nearest to the player, the player excluded, or null when
+        /// none is within 15 m: generous enough for any normal interaction range,
+        /// tight enough not to tie cutscene narration to a random NPC.
+        /// </summary>
+        private static FieldNpcCharacter FindNearestNpc(
+            IEnumerable<FieldNpcCharacter> npcs, int playerInstanceID, Vector3 playerPos)
+        {
+            FieldNpcCharacter closest = null;
+            float closestDist = 15.0f;
+            foreach (var npc in npcs)
+            {
+                if (npc == null || npc.GetInstanceID() == playerInstanceID) continue;
+                float dist = Vector3.Distance(playerPos, npc.transform.position);
+                if (dist < closestDist)
+                {
+                    closestDist = dist;
+                    closest     = npc;
+                }
+            }
+            return closest;
         }
 
         #endregion
@@ -374,7 +387,7 @@ namespace SO2RAccess
 
         /// <summary>
         /// Appends a single new codeName|displayName entry to the persistent file.
-        /// Only called for genuinely new entries — duplicates are never written.
+        /// Only called for new or corrected names; on load the last line of a code name wins.
         /// </summary>
         private static void AppendPersistentName(string codeName, string displayName)
         {

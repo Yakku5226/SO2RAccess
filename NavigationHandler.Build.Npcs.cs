@@ -29,6 +29,8 @@ namespace SO2RAccess
                 $"NAV: npcParams for map {mapID}: " +
                 (npcParams == null ? "null" : $"{npcParams.Count} entries"));
 
+            var codeNames = new NpcCodeNames(npcParams);
+
             var found = UnityEngine.Object.FindObjectsOfType<FieldNpcCharacter>();
             if (found == null) return;
 
@@ -91,7 +93,7 @@ namespace SO2RAccess
                     continue;
                 }
 
-                string label = ResolveNpcName(npc, npcParams, out string codeName);
+                string label = ResolveNpcName(npc, codeNames, out string codeName);
 
                 // Tag NPCs that CURRENTLY have an active event the player can trigger
                 // (the game's red "!" map icon) so they stand out from identically-named
@@ -261,7 +263,7 @@ namespace SO2RAccess
         ///   1. Check DialogueHandler.NpcDisplayNames — if the player has already spoken
         ///      to this NPC the real display name is returned, qualified with the NPC's
         ///      functional role when relevant (e.g. "Equipment shop (Hahn)").
-        ///   2. Try matching the NPC's initial position against ConstNpcParameter entries.
+        ///   2. Read the NPC's own code name (see <see cref="NpcCodeNames"/>).
         ///   3. If a persistent dialogue name is found, return it qualified as above.
         ///   4. Parse the code name (e.g. NPC_..._GIRL1 → "Girl 1").
         ///   5. Fall back to the NPC type category label (e.g. "Item shop").
@@ -269,34 +271,12 @@ namespace SO2RAccess
         /// </summary>
         private static string ResolveNpcName(
             FieldNpcCharacter npc,
-            Il2CppSystem.Collections.Generic.List<ConstNpcParameter> npcParams,
+            NpcCodeNames codeNames,
             out string resolvedCodeName)
         {
-            resolvedCodeName = null;
-
-            // Always try to resolve the code name via position matching,
-            // even if we already know the display name from dialogue.
-            if (npcParams != null && npcParams.Count > 0)
-            {
-                try
-                {
-                    Vector3 spawn = npc.InitialPosition;
-                    for (int i = 0; i < npcParams.Count; i++)
-                    {
-                        var param = npcParams[i];
-                        if (param == null) continue;
-                        if (Vector3.Distance(spawn, param.Position) < 2.0f)
-                        {
-                            resolvedCodeName = param.Name;
-                            break;
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    DebugLogger.LogState($"NAV: ResolveNpcName codeName lookup error: {ex.Message}");
-                }
-            }
+            // Resolved even when the display name is already known from dialogue:
+            // callers need it (private actions, switches, the log).
+            resolvedCodeName = codeNames.Resolve(npc);
 
             // Check objects (switches, stone tablets) are named from their code name
             // before any dialogue-learned name: the text a tablet shows may carry a
