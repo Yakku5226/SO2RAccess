@@ -519,8 +519,14 @@ bool    isAngry
 Vector3 initialPosition   // spawn position (use for name matching)
 string  eventFunction
 ```
-**Getting the display name:** Match `npc.initialPosition` to `ConstNpcParameter.position`
-(tolerance ~0.5f). See NPC Parameter System below.
+**Getting the code name:** the GameObject name IS the `ConstNpcParameter.Name`
+(`NPC_0046_21a_587_NARLb`), seen in every logged town (2026-12-17). Never match by position
+first: people stand 1.5 m apart. In an NPC's own conversation the message ID names the speaker:
+`NPC_587_NARLb_10000_CON_01` = group, name, stage, line. See `NpcCodeNames.cs`.
+
+**Ways between maps that are no `FieldMapjumpCollision`:** L'Aqua dock (MF_0046_21A) → Phynal Pier
+(MF_0047_01A) = talk to `NPC_0046_21a_587_NARLb` (Nall); back = walk onto the `FieldEventCollision`
+`ev_sub_900000` (main scenario 4800000..5000000, `isDisableIcon`). See `NavigationHandler.Crossings.cs`.
 
 ### NPC Parameter System — ConstNpcParameter
 **File:** `ConstNpcParameter.cs`
