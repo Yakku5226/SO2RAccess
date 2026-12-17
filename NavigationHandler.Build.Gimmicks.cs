@@ -65,6 +65,13 @@ namespace SO2RAccess
                     Vector3 pos = gimmick.transform.position;
                     bool listable = InteractableRegistry.IsListable(kind, gimmick);
                     string puzzleNote = "";
+                    // Flower-bridge barriers are listed with their open/closed
+                    // state by BuildFlowerPuzzle (FlowerPuzzle.cs).
+                    if (typeName == "FieldGimmick07Door")
+                    {
+                        listable = false;
+                        puzzleNote = " flower barrier: listed by BuildFlowerPuzzle";
+                    }
                     string identity   = null;
                     string noteKey    = null;
                     string group      = null;

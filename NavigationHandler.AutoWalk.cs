@@ -902,6 +902,10 @@ namespace SO2RAccess
             if (_warpTwoColour)
                 return IsReachableAroundWarps(playerPos, targetPos);
 
+            // Flower-bridge map: closed barriers are walls (FlowerPuzzle.cs).
+            if (HasFlowerPuzzle)
+                return IsReachableAroundBarriers(playerPos, targetPos);
+
             // Reliable, in priority order: a complete NavMesh path (towns and
             // connected areas), then a recorded traversal route (dungeons the
             // player has actually walked).
@@ -921,6 +925,7 @@ namespace SO2RAccess
         {
             if (_lastPathBlockedByExit) return "nav_autowalk_route_exits";
             if (_lastPathBlockedByWarp) return "nav_autowalk_route_warp";
+            if (_lastPathBlockedByBarrier) return "nav_autowalk_route_barrier";
             if (onWorldmap && WorldmapPathfinder.LastNoPathWasDisconnected) return "nav_autowalk_no_land_route";
             return "nav_autowalk_unreachable";
         }
@@ -1026,16 +1031,33 @@ namespace SO2RAccess
             if (_warpTwoColour && ActiveWarpPanelAt(targetPos, out Vector3 warpCentre))
                 return RouteOntoWarpPanel(playerPos, warpCentre, allowPartial);
 
+            // A chosen flower bridge: to its near end, then straight across
+            // (NavigationHandler.FlowerPuzzle.cs).
+            if (IsBridgeCrossing(targetPos, out Vector3 bridgeNear))
+                return RouteAcrossBridge(playerPos, targetPos, bridgeNear, allowPartial);
+
+            // Standing on a bridge span mid-route: finish crossing, never turn back.
+            if (TryFinishCrossing(playerPos, targetPos, allowPartial))
+                return true;
+
             Vector3[] corners;
             bool fromTraversal = false;
             _lastPathBlockedByExit = false;
             _lastPathBlockedByWarp = false;
+            _lastPathBlockedByBarrier = false;
             _lastPathWasPartial = false;
             _lastPathFromTraversal = false;
 
+            // Flower-bridge map, target on another island: over the fewest
+            // bridges (FlowerRouting.cs). Same island: the NavMesh below, which
+            // has every bridge carved out.
+            if (HasFlowerPuzzle && TryIslandRoute(playerPos, targetPos, out var islandCorners))
+            {
+                corners = islandCorners;
+            }
             // 0. After a stuck on a NavMesh path: the recorded route first, when
             //    there is a proven one (see _preferTraversalRoute).
-            if (_preferTraversalRoute && !isCounter && UseTraversal() &&
+            else if (_preferTraversalRoute && !isCounter && UseTraversal() &&
                 TryProvenTraversalRoute(playerPos, targetPos, out var tcPreferred))
             {
                 corners = tcPreferred;
@@ -1108,6 +1130,17 @@ namespace SO2RAccess
                     $"({warpPanel.x:F1},{warpPanel.z:F1}).");
                 return false;
             }
+
+            // Hard closed-barrier check: the NavMesh does not know the barriers,
+            // and a recorded route may have been walked while one stood open.
+            if (PathCrossesClosedBarrier(corners, out string barrierName))
+            {
+                _lastPathBlockedByBarrier = true;
+                DebugLogger.LogState(
+                    $"NAV: path rejected — it would run through the closed barrier '{barrierName}'.");
+                return false;
+            }
+            if (HasFlowerPuzzle) AnnounceBridgeCrossings(corners, targetPos);
 
             StorePath(corners, targetPos, fromTraversal);
             return true;

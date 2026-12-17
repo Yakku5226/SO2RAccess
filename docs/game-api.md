@@ -1692,7 +1692,48 @@ Fortune Teller's Mansion (mf_0043_29a) is pure dialogue choices — already acce
 - Shared `UIColiseumReadyCheckSelector : UIListSelectorBase`: `GetSelectedData<UIColiseumReadyCheckListItemData>().text`,
   `Choice` Yes/No/Other01/Other02.
 
+## 26. Field of Love Flower Bridges: FieldGimmick07 (2026-09-28)
+
+Proven by the `[Probe:Flower]` log of 20:19 (MF_0039_01A). NOT FieldGimmick14: that controller exists on
+every map (even the title screen), so never gate on a controller being non-null — gate on the gimmick list
+containing the objects.
+
+- Everything sits in `FieldGimmickManager.FieldGimmickList` (48 entries on MF_0039_01A); controller =
+  `FieldGimmickManager.fieldGimmick07Controller`.
+- `FieldGimmick07Main` (3, one per puzzle group, position 0,0,0): `GimmickID` 1/2/3, `IsCleared`,
+  `ClearEventFunction` (`ev_sub_803100/803200/803300`), `ScenarioFlags` (the group's bridge flags, padded with
+  INVALID), `DoorObjectList` (the barriers it opens). Groups: 1 = bridges 1–7 → barriers A_001, A_002;
+  2 = bridges 8–16 → B_001, B_002; 3 = bridges 17–20 → C_001.
+- `FieldGimmick07Door` (5 barriers, `ev_gimmick_close_A_001` …): `IsCleared`. While closed each has a solid
+  `MapCollision` BoxCollider on **layer 22 (Obstacle)**, ~5.2 × 2 × 5.2 m (C_001: 0.7 × 2 × 6.7). The NavMesh
+  ignores it, which is why auto-walk ground into barriers. Four barriers ring the central save-point island
+  (≈ -140, 3): A_001 (-147.8, 10.2), A_002 (-133.2, 10.4), B_001 (-147.7, -4.2), C_001 (-150.8, 2.8); B_002 at
+  (-203.2, 52.3). Still unproven: that `IsCleared` flips and the collider switches off when a group clears.
+- `FieldGimmick07Sub` (40 = 2 per bridge): `RoadID` 1–20 = bridge number, `GimmickID` = group, `Type`
+  Type1/Type2 = the two ends, `StartPosition` = where that end starts, `Direction` + `Distance` = the span
+  (8.3–35.8 m), `ControlObject` = the bridge's visual (`ev_gimmick_A_001` …), trigger BoxCollider on layer 28.
+  **Bridge in flower = `UserParameter.GetScenarioFlag(Sub.ScenarioFlag)`** (`FLAG_FOL_GIMMICK_01` … `_20`);
+  `Sub.IsCleared` stayed False throughout.
+- The flag flips at the moment the player enters a bridge end's trigger (`PlayerContactGimmick` becomes the
+  Sub). `Controller.Update` then calls `Main.UpdateDoor` for all three groups. `Controller.UpdateCrossedBridge`
+  runs EVERY FRAME while standing in a bridge trigger (never hook it for speech). `Controller.isReverse` went
+  True at the first bridge contact; `waterSurfaceObject` (`ev_gimmick_water`) height drifts (visual only?).
+  The exact bloom/wither direction rule is not proven — read the flag, do not predict it.
+- **Barrier opening PROVEN (20:46 log, session 53):** when the last bridge of group 1 bloomed, `Main.IsCleared` →
+  True and both its barriers' `Door.IsCleared` → True with the wall box switched off (the mod's "closed" read
+  went False). `Main.IsCleared` stayed True through battle reloads of the map. Not yet seen: whether a cleared
+  group ever closes again (withering one of its bridges, or the reset switch — a `Switch` row whose event is
+  `ResetGimmick`, at (-61.7, -2.2)).
+- Boss entrance (`MF_0039_31A`, Spring Chamber) at (-187.8, 2.9) stands west of barrier C_001 (group 3). Group 3's
+  bridges (x -186 … -241) lie beyond the group-2 barriers, and group 2's bridges beyond the group-1 barriers, so
+  the three groups appear to form a chain. Inferred from positions, not walked.
+
+- **Whole puzzle solved in play (2026-12-17 log):** group 2 opened its two barriers (B_001, B_002) at 11:11:20 and group 3
+  opened C_001 at 11:15:29, each at the moment the group's last bridge bloomed. No barrier closed again during the session.
+
 ## Change History
+
+- **2026-09-28 (session 53):** §26 added — Field of Love flower bridges (FieldGimmick07 Main/Door/Sub), bridge flags, barrier colliders on layer 22.
 
 - **2026-09-28 (session 50):** §25 added — Fun City minigames: bunny race (medal shop digit entry, bet rows/paddock, race order API), cooking master (cook select, HUD presenters, food/recipe data, rhythm game frame timing + NotesResultType), coliseum (states, character picker, survival/duel/challenge presenters). Survey log analysed; hooks proven.
 - **2026-09-26 (session 45):** §24 added — Nede world map facts, world grid data rect, culling coverage, loop/silhouette copy creators, psynard settings/landing API, the bake survey and per-planet bounds rule.

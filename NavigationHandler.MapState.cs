@@ -106,6 +106,7 @@ namespace SO2RAccess
                 Vector3 playerPos = player.transform.position;
                 _traversal.RecordPosition(playerPos);
                 TrackTeleport(fm, playerPos);
+                TrackFlowerPuzzle(fm);
 
                 _traversalSaveTimer += Time.deltaTime;
                 if (_traversalSaveTimer >= 10f)

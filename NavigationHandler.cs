@@ -428,7 +428,10 @@ namespace SO2RAccess
             !_isWorldmap && _traversal != null && _traversal.HasData
             // A trail walked over a then-inactive warp panel would later lead
             // straight across it while it is active (WarpRouting.cs).
-            && !_warpTwoColour;
+            && !_warpTwoColour
+            // Recorded trails cross flower bridges and once-open barriers; the
+            // island routes replace them there (FlowerRouting.cs).
+            && !HasFlowerPuzzle;
 
         /// <summary>Whether the navigation list is currently open.</summary>
         public bool IsListOpen => _isOpen;
@@ -538,7 +541,7 @@ namespace SO2RAccess
             catch (Exception ex)
             {
                 MelonLoader.MelonLogger.Error(
-                    $"NavigationHandler.ApplyPatches failed (FishingResult): {ex.Message}");
+                    $"NavigationHandler: {name} hook failed, next scene load tries again: {ex.Message}");
             }
         }
 

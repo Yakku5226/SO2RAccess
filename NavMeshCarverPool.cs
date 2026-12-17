@@ -7,6 +7,17 @@ using UnityEngine.AI;
 
 namespace SO2RAccess
 {
+    /// <summary>One oriented box for <see cref="NavMeshCarverPool.SetBoxes"/>: world centre, rotation, full size.</summary>
+    public struct CarveBox
+    {
+        /// <summary>World-space centre of the box.</summary>
+        public Vector3 Centre;
+        /// <summary>World rotation of the box.</summary>
+        public Quaternion Rotation;
+        /// <summary>Full width, height and depth (m) in the box's own axes.</summary>
+        public Vector3 Size;
+    }
+
     /// <summary>
     /// A pool of mod-owned, invisible <see cref="NavMeshObstacle"/> "carver" markers.
     /// Parking a carver on a standing NPC's position cuts a small hole in the baked
@@ -94,6 +105,50 @@ namespace SO2RAccess
             catch (Exception ex)
             {
                 DebugLogger.LogState($"NavMeshCarverPool.SetPositions error: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Parks box carvers that each have their own centre, rotation and full
+        /// size — for walls of different shapes such as the Field of Love
+        /// barriers. Same activation rules as <see cref="SetPositions"/>.
+        /// </summary>
+        public void SetBoxes(IReadOnlyList<CarveBox> boxes)
+        {
+            if (_suppressed) return;
+
+            try
+            {
+                EnsureCreated();
+
+                int n = boxes == null ? 0 : Math.Min(boxes.Count, _capacity);
+                for (int i = 0; i < _markers.Count; i++)
+                {
+                    var go = _markers[i];
+                    if (go == null) continue;
+
+                    if (i < n)
+                    {
+                        go.transform.position = boxes[i].Centre;
+                        go.transform.rotation = boxes[i].Rotation;
+                        var obs = go.GetComponent<NavMeshObstacle>();
+                        if (obs != null)
+                        {
+                            obs.shape = NavMeshObstacleShape.Box;
+                            obs.size  = boxes[i].Size;
+                        }
+                        if (!go.activeSelf) go.SetActive(true);
+                    }
+                    else if (go.activeSelf)
+                    {
+                        go.SetActive(false);
+                    }
+                }
+                ActiveCount = n;
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.LogState($"NavMeshCarverPool.SetBoxes error: {ex.Message}");
             }
         }
 

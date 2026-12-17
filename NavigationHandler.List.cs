@@ -492,6 +492,8 @@ namespace SO2RAccess
 
                 // Active warp panels are walls for every reachability test below.
                 RefreshWarpState(fm);
+                // Closed flower-puzzle barriers likewise (FlowerPuzzle.cs).
+                RefreshFlowerPuzzle(fm, announce: false);
 
                 // Forget the stable numbers when entering a new map — numbers
                 // restart from 1 in distance order there. A battle keeps the
@@ -549,6 +551,7 @@ namespace SO2RAccess
                     var gimmickHits = CollectGimmickHits(fm);
                     BuildClimbPoints(gimmickHits, mapID, playerPos);
                     BuildGimmicks(gimmickHits, playerPos);
+                    BuildFlowerPuzzle(playerPos);
                 }
 
                 int totalItems = 0;
