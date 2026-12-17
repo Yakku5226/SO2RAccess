@@ -137,29 +137,17 @@ namespace SO2RAccess
         private const float WmReachMaxTriggerDistance = 100f;
 
         /// <summary>
-        /// All cached ground-level entrance rings belonging to the same
-        /// destination fieldmap as the mapjump nearest to
-        /// <paramref name="locationPos"/> (boundary towns have several
-        /// entrances). Empty list when nothing is cached or the nearest
-        /// mapjump is implausibly far (see
-        /// <see cref="WmReachMaxTriggerDistance"/>).
+        /// All cached ground-level entrance rings of a place (boundary towns have
+        /// several entrances), chosen by <see cref="WorldmapMapjumps.FindEntrances"/>
+        /// like the walk target. Empty list when nothing is cached or the place's
+        /// nearest gate is implausibly far (see <see cref="WmReachMaxTriggerDistance"/>).
         /// </summary>
-        private List<Collider> GetCachedRingsForLocation(Vector3 locationPos)
+        private List<Collider> GetCachedRingsForLocation(Vector3 locationPos, LocalityID locality)
         {
             var rings = new List<Collider>();
-            int nearestIdx = -1;
-            float nearestDist = float.MaxValue;
-            for (int i = 0; i < _wmMapjumpCache.Count; i++)
-            {
-                float d = Vector3.Distance(
-                    _wmMapjumpCache[i].position, locationPos);
-                if (d < nearestDist)
-                {
-                    nearestDist = d;
-                    nearestIdx = i;
-                }
-            }
-            if (nearestIdx < 0) return rings;
+            var gates = _wmMapjumpCache.ConvertAll(g => (g.fieldmapID, g.position));
+            var entrances = WorldmapMapjumps.FindEntrances(gates, locationPos, locality, out float nearestDist);
+            if (entrances.Count == 0) return rings;
             if (nearestDist > WmReachMaxTriggerDistance)
             {
                 DebugLogger.LogState(
@@ -168,13 +156,7 @@ namespace SO2RAccess
                     "— not its entrance, verdict stays Unknown.");
                 return rings;
             }
-
-            var fieldmapID = _wmMapjumpCache[nearestIdx].fieldmapID;
-            for (int i = 0; i < _wmMapjumpCache.Count; i++)
-            {
-                if (_wmMapjumpCache[i].fieldmapID.Equals(fieldmapID))
-                    rings.AddRange(_wmMapjumpCache[i].rings);
-            }
+            foreach (int i in entrances) rings.AddRange(_wmMapjumpCache[i].rings);
             return rings;
         }
 
@@ -197,7 +179,7 @@ namespace SO2RAccess
         /// [WMReach] log.
         /// </summary>
         private WmReachability ResolveLocationReachability(
-            Vector3 locationPos, Vector3 playerPos, List<int> playerRegions,
+            Vector3 locationPos, LocalityID locality, Vector3 playerPos, List<int> playerRegions,
             WorldmapTravelMode mode, out string reason)
         {
             try
@@ -218,7 +200,7 @@ namespace SO2RAccess
                     return WmReachability.Unknown;
                 }
 
-                var rings = GetCachedRingsForLocation(locationPos);
+                var rings = GetCachedRingsForLocation(locationPos, locality);
                 if (rings.Count == 0)
                 {
                     reason = "no ground-level entrance triggers cached — fail open";

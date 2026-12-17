@@ -64,6 +64,8 @@ namespace SO2RAccess
             public bool      IsFishing => Kind == InteractableKind.Fishing;
             /// <summary>True for world map dungeon symbols; cities are the other Location kind.</summary>
             public bool      IsDungeon;
+            /// <summary>World map places only: the place's identity, which decides which gates are its own.</summary>
+            public LocalityID Locality;
             /// <summary>
             /// True when a PROVEN region lookup says the target cannot be reached in
             /// the current travel mode (world map fishing stands). The builder

@@ -262,7 +262,7 @@ namespace SO2RAccess
                     // (treated as reachable). Every verdict is logged with
                     // its reason so false annotations are diagnosable.
                     var verdict = ResolveLocationReachability(
-                        pos, playerPos, playerRegions, travelMode,
+                        pos, localityID, playerPos, playerRegions, travelMode,
                         out string reachReason);
                     if (verdict == WmReachability.Unreachable)
                     {
@@ -283,6 +283,7 @@ namespace SO2RAccess
                         Position      = pos,
                         LiveTransform = liveTransform,
                         IsDungeon     = iconType == MapIconType.DUNGEON,
+                        Locality      = localityID,
                     });
 
                     DebugLogger.LogGameValue("NAV:LOCATION",

@@ -119,7 +119,7 @@ namespace SO2RAccess
         /// and still deliver the player to exactly where they can enter.
         /// Returns <paramref name="locationPos"/> unchanged if no trigger is found.
         /// </summary>
-        private Vector3 ComputeEnterTriggerTarget(Vector3 locationPos, Vector3 playerPos)
+        private Vector3 ComputeEnterTriggerTarget(Vector3 locationPos, LocalityID locality, Vector3 playerPos)
         {
             _wmGoalCandidates.Clear();
             try
@@ -133,42 +133,35 @@ namespace SO2RAccess
                     return locationPos;
                 }
 
-                // Nearest mapjump to the location, and its destination fieldmap.
-                FieldMapjumpCollision nearest = null;
-                float nearestDist = float.MaxValue;
-                FieldmapID nearestFieldmapID = default;
+                // The place's own entrances: boundary towns like Salva have SEVERAL
+                // facing different regions (Krosse side vs Arlia valley side) —
+                // sampling only one can target the wrong side of the town entirely.
+                var live = new List<FieldMapjumpCollision>();
+                var gates = new List<(FieldmapID, Vector3)>();
                 for (int i = 0; i < collisions.Length; i++)
                 {
-                    var c = collisions[i];
-                    if (c == null) continue;
-                    float d = Vector3.Distance(c.transform.position, locationPos);
-                    if (d < nearestDist)
-                    {
-                        nearestDist = d;
-                        nearest = c;
-                        nearestFieldmapID = c.fieldmapID;
-                    }
+                    if (collisions[i] == null) continue;
+                    live.Add(collisions[i]);
+                    gates.Add((collisions[i].fieldmapID, collisions[i].transform.position));
                 }
-                if (nearest == null) return locationPos;
+                var entrances = WorldmapMapjumps.FindEntrances(gates, locationPos, locality, out _);
+                if (entrances.Count == 0) return locationPos;
+                FieldMapjumpCollision nearest = live[entrances[0]];
+                FieldmapID nearestFieldmapID = nearest.fieldmapID;
 
-                // Collect ALL ground-level entrance trigger colliders for that
-                // destination (small Y extent = road entrances, not town-wide
-                // detection volumes). Boundary towns like Salva have SEVERAL
-                // entrances facing different regions (Krosse side vs Arlia
-                // valley side) — sampling only one can target the wrong side
-                // of the town entirely. Fall back to any trigger on the nearest.
+                // Ground-level trigger colliders only (small Y extent = road
+                // entrances, not town-wide detection volumes). Fall back to any
+                // trigger on the nearest gate.
                 var rings = new List<Collider>();
-                for (int i = 0; i < collisions.Length; i++)
+                foreach (int i in entrances)
                 {
-                    var c = collisions[i];
-                    if (c == null || c.fieldmapID != nearestFieldmapID) continue;
-                    var cols = c.GetComponents<Collider>();
+                    var cols = live[i].GetComponents<Collider>();
                     if (cols == null) continue;
                     for (int k = 0; k < cols.Length; k++)
                     {
                         var col = cols[k];
                         if (col == null || !col.isTrigger) continue;
-                        if (col.bounds.size.y > 20f) continue; // skip town-wide zones
+                        if (col.bounds.size.y > WorldmapMapjumps.GroundLevelMaxHeight) continue; // skip town-wide zones
                         rings.Add(col);
                     }
                 }

@@ -704,7 +704,7 @@ namespace SO2RAccess
                 ScreenReader.Say(Loc.Get("nav_wm_planning"));
 
             if (categoryIndex == CAT_LOCATION)
-                walkTarget = ComputeEnterTriggerTarget(item.Position, playerPos);
+                walkTarget = ComputeEnterTriggerTarget(item.Position, item.Locality, playerPos);
             else
                 _wmGoalCandidates.Clear(); // exact targets plan to one point
 

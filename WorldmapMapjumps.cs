@@ -31,6 +31,87 @@ namespace SO2RAccess
         /// </summary>
         public const float RingWedgeMeters = 5f;
 
+        /// <summary>Two gates closer than this (m) stand on the same spot.</summary>
+        private const float StackedGateMeters = 5f;
+
+        /// <summary>
+        /// How much farther (m) than the place's nearest own gate a gate stacked on
+        /// another place's door must be to count as that other door.
+        /// </summary>
+        private const float StackedGateMinExtra = 30f;
+
+        /// <summary>True when the gate leads into the place (locality MF_0048 owns the maps MF_0048_01A, _02A, …).</summary>
+        public static bool LeadsInto(FieldmapID gate, LocalityID place) =>
+            gate.ToString().StartsWith(place + "_", StringComparison.Ordinal);
+
+        /// <summary>
+        /// The gates that are the entrances of one place, as indices into
+        /// <paramref name="gates"/>, nearest first pick at index 0 of the result:
+        /// the nearest gate that LEADS INTO the place, plus every other gate to
+        /// the same map (towns have several). Without such a gate the nearest one
+        /// of any destination is used, as before 2026-12-17.
+        ///
+        /// The nearest gate alone is not enough: Phynal's door carries a gate to
+        /// Phynal and one to Phynal Pier on the same spot. The pier one won, so
+        /// "walk to Phynal" went back to the pier's own door 80 m away. For the
+        /// same reason a far gate stacked on another place's door is left out.
+        /// Returns an empty list when there are no gates at all.
+        /// </summary>
+        public static List<int> FindEntrances(
+            IReadOnlyList<(FieldmapID fieldmapID, Vector3 position)> gates,
+            Vector3 placePos, LocalityID place, out float nearestDistance)
+        {
+            var result = new List<int>();
+            nearestDistance = float.MaxValue;
+            int nearest = -1, own = -1;
+            float nearestAny = float.MaxValue, nearestOwn = float.MaxValue;
+            for (int i = 0; i < gates.Count; i++)
+            {
+                float d = Vector3.Distance(gates[i].position, placePos);
+                if (d < nearestAny) { nearestAny = d; nearest = i; }
+                if (d < nearestOwn && LeadsInto(gates[i].fieldmapID, place)) { nearestOwn = d; own = i; }
+            }
+            if (nearest < 0) return result;
+
+            int pick = own >= 0 ? own : nearest;
+            nearestDistance = own >= 0 ? nearestOwn : nearestAny;
+            if (own < 0)
+                DebugLogger.LogState(
+                    $"NAV WM gates: no gate leads into {place} — using the nearest one, {gates[nearest].fieldmapID}.");
+            else if (!gates[own].fieldmapID.Equals(gates[nearest].fieldmapID))
+                DebugLogger.LogState(
+                    $"NAV WM gates: {place} — nearest gate leads to {gates[nearest].fieldmapID} ({nearestAny:F1} m), " +
+                    $"using its own gate to {gates[own].fieldmapID} ({nearestOwn:F1} m).");
+
+            result.Add(pick);
+            for (int i = 0; i < gates.Count; i++)
+            {
+                if (i == pick || !gates[i].fieldmapID.Equals(gates[pick].fieldmapID)) continue;
+                if (own >= 0 && IsAnotherPlacesDoor(gates, i, placePos, place, nearestOwn))
+                {
+                    DebugLogger.LogState(
+                        $"NAV WM gates: {place} — gate at ({gates[i].position.x:F1},{gates[i].position.z:F1}) " +
+                        "stands on another place's door, left out.");
+                    continue;
+                }
+                result.Add(i);
+            }
+            return result;
+        }
+
+        /// <summary>See <see cref="FindEntrances"/>: a gate far from its place, on the spot of a gate into another place.</summary>
+        private static bool IsAnotherPlacesDoor(
+            IReadOnlyList<(FieldmapID fieldmapID, Vector3 position)> gates,
+            int index, Vector3 placePos, LocalityID place, float nearestOwn)
+        {
+            Vector3 pos = gates[index].position;
+            if (Vector3.Distance(pos, placePos) < nearestOwn + StackedGateMinExtra) return false;
+            for (int i = 0; i < gates.Count; i++)
+                if (!LeadsInto(gates[i].fieldmapID, place)
+                    && Vector3.Distance(gates[i].position, pos) <= StackedGateMeters) return true;
+            return false;
+        }
+
         /// <summary>
         /// Flat distance (m) from a point to the nearest entrance ring — 0 when
         /// the point lies inside one — with the ring's destination fieldmap in

@@ -83,7 +83,7 @@ namespace SO2RAccess
                 try
                 {
                     bool hasWedge = AuditOneLocation(
-                        item.Label, item.Position, playerPos, mode,
+                        item.Label, item.Position, item.Locality, playerPos, mode,
                         wallMask, sb, out bool routed);
                     if (!routed) noRoute++;
                     else if (hasWedge) { wedgy++; wedgyNames.Add(item.Label); }
@@ -155,12 +155,12 @@ namespace SO2RAccess
 
         /// <summary>Plans and physics-validates the route to one location
         /// (target = its enter-trigger ring point, as in a real walk).</summary>
-        private bool AuditOneLocation(string label, Vector3 locationPos,
+        private bool AuditOneLocation(string label, Vector3 locationPos, LocalityID locality,
             Vector3 playerPos, WorldmapTravelMode mode, int wallMask,
             StringBuilder sb, out bool routed)
         {
             // 1. Same target resolution as a real walk.
-            Vector3 target = ComputeEnterTriggerTarget(locationPos, playerPos);
+            Vector3 target = ComputeEnterTriggerTarget(locationPos, locality, playerPos);
             return AuditOneTarget(label, target, playerPos, mode, wallMask, sb, out routed);
         }
 
