@@ -66,6 +66,8 @@ namespace SO2RAccess
             public bool      IsDungeon;
             /// <summary>World map places only: the place's identity, which decides which gates are its own.</summary>
             public LocalityID Locality;
+            /// <summary>How the target takes the player to another map without being a door or gate.</summary>
+            public CrossingKind Crossing;
             /// <summary>
             /// True when a PROVEN region lookup says the target cannot be reached in
             /// the current travel mode (world map fishing stands). The builder

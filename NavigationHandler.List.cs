@@ -536,6 +536,7 @@ namespace SO2RAccess
                     BuildNpcs(playerPos, mapID);
                     BuildChests(playerPos);
                     BuildExits(playerPos);
+                    BuildCrossings(mapID, playerPos); // NavigationHandler.Crossings.cs
                     BuildMarkers(fm.FieldLocationPointList, playerPos);
                     BuildEvents(playerPos);
                     LogSubEventTable(mapID); // debug-only: all stages + unlock conditions

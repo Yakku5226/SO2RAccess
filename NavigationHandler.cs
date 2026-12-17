@@ -742,6 +742,8 @@ namespace SO2RAccess
                     ? InteractableArrivalRadius
                     : (_autoWalkCategoryIndex == CAT_NPC
                         ? NpcApproachRadius : AutoWalkArrivalRadius);
+                if (_autoWalkCrossing == CrossingKind.Talk) arrivalRadius = NpcApproachRadius;
+                else if (_autoWalkCrossing == CrossingKind.WalkIn) arrivalRadius = CrossingArrivalRadius;
                 // Announce arrival ONLY when genuinely at the real target — never
                 // while standing on a different floor than the target.
                 bool atTarget = targetDist <= arrivalRadius
@@ -779,7 +781,12 @@ namespace SO2RAccess
                         // Field exits now trigger naturally via Unity colliders
                         // (input injection uses the game's own movement pipeline).
                         string arrivalMsg;
-                        if (IsExitCategory(_autoWalkCategoryIndex))
+                        if (_autoWalkCrossing == CrossingKind.Talk)
+                        {
+                            arrivalMsg = Loc.Get("nav_autowalk_arrived_crossing_talk", _autoWalkLabel);
+                        }
+                        else if (_autoWalkCrossing == CrossingKind.None
+                            && IsExitCategory(_autoWalkCategoryIndex))
                         {
                             string compass = GetCompassDirection(playerPos, _autoWalkTarget);
                             arrivalMsg = Loc.Get("nav_autowalk_arrived_exit",

@@ -169,6 +169,7 @@ namespace SO2RAccess
             _autoWalkTriggerBounds  = item.TriggerBounds;
             _autoWalkFacePosition   = item.FacePosition;
             _autoWalkIsFishing      = item.IsFishing;
+            _autoWalkCrossing       = item.Crossing;
             _autoWalkDifferentFloor = Mathf.Abs(item.Position.y - playerPos.y) >= FloorChangeThreshold;
             _autoWalkCategoryIndex = _currentCategoryIndex;
             _isAutoWalking       = true;
@@ -266,6 +267,7 @@ namespace SO2RAccess
             _autoWalkEventRef       = null;
             _autoWalkTriggerBounds  = null;
             _autoWalkIsFishing      = false;
+            _autoWalkCrossing       = CrossingKind.None;
             _autoWalkDifferentFloor = false;
             _autoWalkCategoryIndex = 0;
             _autoWalkTransform     = null;
