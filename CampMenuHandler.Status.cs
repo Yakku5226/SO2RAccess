@@ -138,6 +138,21 @@ namespace SO2RAccess
         }
 
         /// <summary>
+        /// What the character's picture on the status screen shows ("appearance_claude" and
+        /// so on in the language table, written from the game's current artwork), or null
+        /// for an id without a text.
+        /// </summary>
+        private static string AppearanceText(PlayerID playerID)
+        {
+            string key = "appearance_" + playerID.ToString().ToLowerInvariant();
+            string text = Loc.Get(key);
+            if (text != key) return Loc.Get("camp_status_appearance", text);
+
+            DebugLogger.LogState($"CampStatus: no appearance text for {playerID}.");
+            return null;
+        }
+
+        /// <summary>
         /// Builds and announces character status from hook-captured data.
         /// Called from the UpdatePresenter hook (fires last in the hook chain).
         /// Also populates _statusVirtualLines for Up/Down line-by-line navigation.
@@ -251,6 +266,16 @@ namespace SO2RAccess
                 // Position in party.
                 lines.Add(Loc.Get("camp_status_position", index + 1, total));
 
+                // The picture: second line for the cursor, but last in the full readout,
+                // so it never delays the numbers.
+                string appearance = AppearanceText(_statusPlayerID);
+                var spoken = new List<string>(lines);
+                if (appearance != null)
+                {
+                    spoken.Add(appearance);
+                    lines.Insert(Math.Min(1, lines.Count), appearance);
+                }
+
                 // Store for virtual cursor navigation.
                 _statusVirtualLines = lines;
                 _statusVirtualIndex = -1;
@@ -262,7 +287,7 @@ namespace SO2RAccess
                     $"paramData={(_statusParamData != null ? "yes" : "null")}");
 
                 // Announce everything at once on entry.
-                ScreenReader.Say(string.Join(" ", lines));
+                ScreenReader.Say(string.Join(" ", spoken));
             }
             catch (Exception ex)
             {
