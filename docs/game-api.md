@@ -1745,6 +1745,13 @@ containing the objects.
 - Never sweep all visible text during a movie: one sweep takes 2-3 s and slows the game to a crawl.
 - `MovieCapture.cs` (Debug builds only): request file `UserData\SO2RAccess\movie_capture.txt`, one movie name per line → pictures named by frame number in `movie_capture\<movie>\`. `MovieDescriptionHandler.cs` speaks `movie_NN_line_NN` keys ("M:SS.t text") on the clock; `tools/check_descriptions.py` checks times and fit.
 
+## 28. Special Arts/Spells Slot List of Spellcasters (2026-12-17)
+
+- `UICampBattleSkillEquipListSelector.CurrentState` is `SpellCaster` for spellcasters. Reachable rows: L1, R1, Assault Action, then the commands `SpellSetting` ("Set Spells") and, for characters with healing spells, `UseSpell` ("Use Spell"). The list also holds two rows the cursor skips (rows 4 and 5); fighters have five rows with two combo links.
+- Command rows have an empty `categoryName`; `battleSkillName` holds the command's name.
+- `UIBattleSkillInformationPresenter.Set` fires on EVERY row, but on command rows and empty slots ("None") with the PREVIOUS row's skill. Compare names before speaking it.
+- "Set Spells" = `UICampBattleSkillListSelector` in state `SpellSetting`; each `UIBattleSkillListItemData` carries `isShowAutoUseIcon` and `useInBattle` (from field names, not yet seen in a log).
+
 ## Change History
 
 - **2026-09-28 (session 53):** §26 added — Field of Love flower bridges (FieldGimmick07 Main/Door/Sub), bridge flags, barrier colliders on layer 22.

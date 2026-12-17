@@ -66,6 +66,7 @@ namespace SO2RAccess
         private const float BattleSkillInfoFreshness = 0.25f;
         private static string _battleSkillRootInfo = null;
         private static float _battleSkillRootInfoTime = 0f;
+        private static bool _slotRereadRequested = false;
 
         /// <summary>
         /// True while the root Special Arts/Spells screen is showing its slot list — the
@@ -253,8 +254,20 @@ namespace SO2RAccess
 
             if (UnityEngine.Time.time - _battleSkillRootInfoTime < BattleSkillInfoFreshness) return;
 
+            // Back on the slot list from a skill or spell list: let the slot poll read the
+            // whole row, because the panel alone may still show the last skill of that list.
+            // Asked once only; if the poll does not answer, the readout is spoken below.
+            if (!_slotRereadRequested && IsRootSlotListShowing())
+            {
+                _slotRereadRequested = true;
+                _battleSkillRootInfoTime = UnityEngine.Time.time;
+                _battleSkillEquipLastIndex = -1;
+                return;
+            }
+
             string info = _battleSkillRootInfo;
             _battleSkillRootInfo = null;
+            _slotRereadRequested = false;
             DebugLogger.LogState("CampBattleSkill: slot poll did not claim the skill info — speaking it alone.");
             ScreenReader.Say(_battleSkillSettingCharTab.Decorate(info));
         }
@@ -344,6 +357,10 @@ namespace SO2RAccess
 
                     UpdateBattleSkillEquipSlotList();
                 }
+                else
+                {
+                    UpdateSpellUseToggle();
+                }
             }
             catch (Exception ex)
             {
@@ -371,6 +388,7 @@ namespace SO2RAccess
                 int idx = _battleSkillEquipListBase.currentIndex;
                 if (idx == _battleSkillEquipLastIndex) return;
                 _battleSkillEquipLastIndex = idx;
+                _slotRereadRequested = false;
 
                 var list = _battleSkillEquipListBase.currentDataList;
                 if (list == null) return;
@@ -387,20 +405,33 @@ namespace SO2RAccess
                 // The information panel's rich readout for this same row, cached by the
                 // hook moments ago. It already opens with the skill name, so when it is
                 // present the slot line contributes only the button and the position.
+                // On an empty slot and on a spellcaster's command rows the panel keeps the
+                // previous row's skill, so a readout for another skill is dropped.
                 string info = TakeFreshBattleSkillInfo();
+                bool isOtherSkill = !string.IsNullOrEmpty(info)
+                    && !info.StartsWith(skillName, StringComparison.Ordinal);
+                if (isOtherSkill) info = "";
+
+                // "Set Spells" and "Use Spell" are commands, not slots: they have no button.
+                bool isCommand = string.IsNullOrEmpty(button);
+
+                if (idx == 0) LogSlotRows(total);
+                CountReachableSlots(idx, total, out int position, out int reachable);
 
                 DebugLogger.LogGameValue("CampBattleSkillSetting.slot",
-                    $"button='{button}' skill='{skillName}' ({idx + 1}/{total}) " +
-                    $"info={(string.IsNullOrEmpty(info) ? "none" : "merged")}");
+                    $"button='{button}' skill='{skillName}' row {idx + 1}/{total}, spoken {position}/{reachable}, " +
+                    $"info={(isOtherSkill ? "other skill, dropped" : string.IsNullOrEmpty(info) ? "none" : "merged")}");
 
                 string line;
-                if (string.IsNullOrEmpty(skillName))
-                    line = Loc.Get("camp_battleskill_setting_slot_empty", button, idx + 1, total);
+                if (isCommand)
+                    line = Loc.Get("camp_battleskill_setting_command", skillName, position, reachable);
+                else if (string.IsNullOrEmpty(skillName))
+                    line = Loc.Get("camp_battleskill_setting_slot_empty", button, position, reachable);
                 else if (!string.IsNullOrEmpty(info))
                     line = Loc.Get("camp_battleskill_setting_slot_detail",
-                                   button, idx + 1, total, info);
+                                   button, position, reachable, info);
                 else
-                    line = Loc.Get("camp_battleskill_setting_slot", button, skillName, idx + 1, total);
+                    line = Loc.Get("camp_battleskill_setting_slot", button, skillName, position, reachable);
 
                 // Prefixes the character's name when this re-read follows an L1/R1 switch.
                 ScreenReader.Say(_battleSkillSettingCharTab.Decorate(line));
@@ -478,6 +509,8 @@ namespace SO2RAccess
                         }
                         else if (!string.IsNullOrEmpty(result))
                         {
+                            string use = DescribeSpellUse(data.battleSkillName);
+                            if (use.Length > 0) result = $"{result} {use}";
                             ScreenReader.Say(_battleSkillCharTab.Decorate(result));
                         }
                     }

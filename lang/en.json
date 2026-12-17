@@ -450,6 +450,8 @@
   "camp_battleskill_setting_slot_empty": "{0}: no skill assigned. {1} of {2}.",
   "camp_battleskill_setting_slot_detail": "{0}, {1} of {2}: {3}",
   "camp_battleskill_setting_assigning": "Assigning to {0}",
+  "camp_battleskill_setting_command": "{0}. {1} of {2}.",
+  "camp_spell_use_in_battle": "Use in battle: {0}.",
   "_section_camp_menu_formation_sub_screen": "Camp menu — formation sub-screen Hook-driven: UICampFormationInformationPresenter.Set fires on every navigation.",
   "camp_formation_screen": "Formation.",
   "camp_formation_position": "{0} of {1}.",
