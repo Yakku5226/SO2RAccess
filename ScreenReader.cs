@@ -40,6 +40,12 @@ namespace SO2RAccess
         private static bool _available = false;
         private static bool _initialized = false;
 
+        /// <summary>
+        /// True while an unattended developer run is going on: messages are still logged,
+        /// but nothing is sent to the screen reader.
+        /// </summary>
+        public static bool Muted { get; set; }
+
         /// <summary>The most recently spoken message text.</summary>
         private static string _lastMessage = null;
 
@@ -151,7 +157,7 @@ namespace SO2RAccess
             _lastMessage = text;
             _lastMessageTime = now;
 
-            if (!_available) return;
+            if (!_available || Muted) return;
 
             try
             {

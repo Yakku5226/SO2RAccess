@@ -1731,6 +1731,20 @@ containing the objects.
 - **Whole puzzle solved in play (2026-12-17 log):** group 2 opened its two barriers (B_001, B_002) at 11:11:20 and group 3
   opened C_001 at 11:15:29, each at the moment the group's last bridge bloomed. No barrier closed again during the session.
 
+## 27. Pre-rendered Movies: Clock, Names, Descriptions (2026-12-17)
+
+- `Il2CppCommon.MovieManager` plays the files in `StreamingAssets\Movie`; `GameMovieManager` sits above it (messages, voice, timeline).
+- Clock: `MovieManager.GetTime()` = **microseconds** of movie time (checked against `playingMovieController.player._frameInfo`: `frameNo` at 59.94 fps, `time / tunit` seconds). `GetPlayingMovieDuration()` = seconds (141.67 for Movie_01).
+- Playing test: `MovieManager.IsPlaying`; file: `movieParameter.name`.
+- `Movie_01` = the opening, played by `TitleOpeningScene` at every game start, about 15 s after launch; silent of dialogue; a button press skips it.
+- The generated wrapper for `PlayMovie(ref MovieParameter)` passes the boxed object instead of the struct inside it. Calling it needs `il2cpp_runtime_invoke` with `il2cpp_object_unbox(parameter.Pointer)`. Never Harmony-hook it.
+- Starting a movie on demand WORKS from the title screen, no save needed: `GameMovieManager.PlayMovie` with name `Movie/Movie_09.usm` (path below StreamingAssets). A bare `Movie_09` hangs in `WaitForPrepare`. The title screen stays drawn ON TOP of such a movie, so pictures must come from `playingMovieController.material` (Graphics.Blit, right way up), not from the screen. `GameMovieManager.Stop()` skips the opening cleanly. Plain PlayMovie shows no subtitles; voices, music and subtitles come with `PlayMovieWithTimeline(param, eventName)` and work from the title screen too. Events: movie 02 = `ev_0100000_c`, 07/08/09 = `ev_4900500`, 10 = `ev_6004400` (the game maps `ev_6004000` to it by itself, `ConvertEventNameToMessageParamName`); movies without dialogue take any event; 11 and 12 have no timeline, use PlayMovie. But every subtitle and voice time can be read without playing: `GameMovieManager.timelineReference.referenceInfoList` (names `movie_01`..`movie_10`) → `flattenedTracks` → `clips`; `MovieCaptionClip.behaviourSetting.messageID`. Track groups: two Japanese voices, then English. Saved in `tools/movie_dialogue_times.json`. Movies 02, 07, 08, 09 and 10 have dialogue.
+- `TitleScene.noOperationTimer`: after about 4 minutes idle the title screen replays the opening, which collides with any movie started by hand and jams the player until the game restarts. Hold it at 0.
+- `InputSystem.DisableDevice` is stripped from the game; `InputSystem.s_Manager.EnableOrDisableDevice(device, false, Everywhere)` works.
+- The staff names in Movie_01 are NOT in the picture: they are captions with ids `credit01`..`credit14` (`_2` = second block), shown through `UICaptionSelector.ShowCaption`, whose Harmony hook DOES fire here. `SubtitleHandler` skips them while `MovieDescriptionHandler.IsDescribing`.
+- Never sweep all visible text during a movie: one sweep takes 2-3 s and slows the game to a crawl.
+- `MovieCapture.cs` (Debug builds only): request file `UserData\SO2RAccess\movie_capture.txt`, one movie name per line → pictures named by frame number in `movie_capture\<movie>\`. `MovieDescriptionHandler.cs` speaks `movie_NN_line_NN` keys ("M:SS.t text") on the clock; `tools/check_descriptions.py` checks times and fit.
+
 ## Change History
 
 - **2026-09-28 (session 53):** §26 added — Field of Love flower bridges (FieldGimmick07 Main/Door/Sub), bridge flags, barrier colliders on layer 22.

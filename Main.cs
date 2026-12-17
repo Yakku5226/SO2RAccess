@@ -48,6 +48,7 @@ namespace SO2RAccess
         private LoadGameHandler _loadGameHandler;
         private DialogueHandler _dialogueHandler;
         private SubtitleHandler _subtitleHandler;
+        private MovieDescriptionHandler _movieDescriptionHandler;
         private NotificationHandler _notificationHandler;
         private NavigationHandler _navigationHandler;
         private CampMenuHandler _campMenuHandler;
@@ -141,6 +142,7 @@ namespace SO2RAccess
             _loadGameHandler = new LoadGameHandler();
             _dialogueHandler = new DialogueHandler();
             _subtitleHandler = new SubtitleHandler();
+            _movieDescriptionHandler = new MovieDescriptionHandler();
             _notificationHandler = new NotificationHandler();
             _navigationHandler = new NavigationHandler();
             _campMenuHandler = new CampMenuHandler();
@@ -192,7 +194,14 @@ namespace SO2RAccess
         /// </summary>
         public override void OnUpdate()
         {
+#if DEBUG
+            MovieCapture.EarlyUpdate();
+#endif
             if (!CheckGameReady()) return;
+#if DEBUG
+            MovieCapture.Update();
+            if (MovieCapture.IsUnattended) { UpdateHandlers(); return; }
+#endif
             // Runs open or closed: ends a timed mod-menu sound preview.
             _modMenuHandler.Tick();
             LoopMixer.Update(UnityEngine.Time.deltaTime);
@@ -756,6 +765,7 @@ namespace SO2RAccess
             _cookingMasterHandler.Update();
             _listSelectionHandler.Update();
             _subtitleHandler.Update();
+            _movieDescriptionHandler.Update();
             ReviewProbes.Update();
         }
 

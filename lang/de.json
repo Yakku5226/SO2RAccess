@@ -522,6 +522,7 @@
   "mod_menu_label_jump_volume": "Lautstärke des Sprunghinweistons",
   "mod_menu_label_prompt_speech": "Sprache für Interaktionshinweise",
   "mod_menu_label_subtitles": "Untertitel in Zwischensequenzen",
+  "mod_menu_label_movie_descriptions": "Filmbeschreibungen",
   "mod_menu_label_guide_reminder": "Wegbeschreibung wiederholen",
   "mod_menu_seconds": "{0} Sekunden",
   "mod_menu_label_fish_sound": "Ton für Angelhinweis",

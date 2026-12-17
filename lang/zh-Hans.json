@@ -522,6 +522,7 @@
   "mod_menu_label_jump_volume": "跳跃提示音音量",
   "mod_menu_label_prompt_speech": "互动提示语音",
   "mod_menu_label_subtitles": "过场动画字幕",
+  "mod_menu_label_movie_descriptions": "过场影片画面描述",
   "mod_menu_label_guide_reminder": "路线指引提醒",
   "mod_menu_seconds": "{0} 秒",
   "mod_menu_label_fish_sound": "钓鱼提示音",

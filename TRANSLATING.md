@@ -46,6 +46,8 @@ Many strings contain placeholders like `{0}` and `{1}`. The mod fills these with
 
 One string deserves special care: `help`, the F1 help text. It uses sixteen placeholders, `{0}` through `{15}`, each filled with a specific key name. The entry `_section_key_names_are_filled_in_live` directly above it documents which placeholder is which key. Keep all sixteen.
 
+Movie descriptions (keys like `movie_01_line_05`) begin with the movie time at which the line is spoken, for example `0:25 An explosion blooms…`. Keep a time at the start, then one space, then your text. You may move a time a little if your language needs more or less room.
+
 Two characters need escaping inside JSON text: a double quote must be written as `\"` and a backslash as `\\`. If the file has a syntax error anywhere — a missing comma, a stray quote — the whole file is rejected: the mod stays in English and the reason is written to the log.
 
 ## What happens with missing or extra keys

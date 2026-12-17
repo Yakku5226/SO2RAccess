@@ -133,6 +133,13 @@ namespace SO2RAccess
         private static bool SuppressNavInput(
             GameInputManager.InputAction inputAction, ref bool __result)
         {
+#if DEBUG
+            if (MovieCapture.IsUnattended)
+            {
+                __result = false;
+                return false;
+            }
+#endif
             // Mod menu open — block everything so no game action leaks through.
             if (ModMenuHandler.SuppressAllGameInput)
             {
@@ -172,16 +179,6 @@ namespace SO2RAccess
         }
 
         /// <summary>
-        /// Harmony prefix for GameInputManager.IsDown(InputAction).
-        /// Blocks suppressed inputs while gamepad nav overlay is active.
-        /// </summary>
-        private static bool IsDown_Prefix(
-            GameInputManager.InputAction inputAction, ref bool __result)
-        {
-            return SuppressNavInput(inputAction, ref __result);
-        }
-
-        /// <summary>
         /// Harmony prefix for GameInputManager.IsAnyButtonDown / IsAnyButtonRepeat.
         /// Keeps "press any button" screens from reacting to keys meant for the mod menu.
         /// </summary>
@@ -190,6 +187,16 @@ namespace SO2RAccess
             if (!ModMenuHandler.SuppressAllGameInput) return true;
             __result = false;
             return false;
+        }
+
+        /// <summary>
+        /// Harmony prefix for GameInputManager.IsDown(InputAction).
+        /// Blocks suppressed inputs while gamepad nav overlay is active.
+        /// </summary>
+        private static bool IsDown_Prefix(
+            GameInputManager.InputAction inputAction, ref bool __result)
+        {
+            return SuppressNavInput(inputAction, ref __result);
         }
 
         /// <summary>

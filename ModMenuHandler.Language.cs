@@ -5,7 +5,7 @@ namespace SO2RAccess
     /// <summary>
     /// "Language and speech" submenu of the mod settings menu: which language
     /// the mod speaks in, how much of a voiced dialogue line is read out, and
-    /// whether on-screen captions and cutscene subtitles are read.
+    /// whether on-screen captions, cutscene subtitles and movie descriptions are read.
     /// </summary>
     public partial class ModMenuHandler
     {
@@ -47,6 +47,9 @@ namespace SO2RAccess
                 Toggle("mod_menu_label_subtitles",
                     () => ModSettings.SubtitlesEnabled,
                     v => ModSettings.SubtitlesEnabled = v),
+                Toggle("mod_menu_label_movie_descriptions",
+                    () => ModSettings.MovieDescriptionsEnabled,
+                    v => ModSettings.MovieDescriptionsEnabled = v),
                 // How often spoken directions repeat the current leg while walking.
                 new ModMenuItem
                 {

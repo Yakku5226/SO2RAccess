@@ -66,6 +66,12 @@ namespace SO2RAccess
         private static string _lastSpoken = "";
         private static float _lastSpokenTime = -999f;
 
+        /// <summary>Message ids of the staff names in the opening movie: "credit01" and up.</summary>
+        private const string CreditIdPrefix = "credit";
+
+        /// <summary>Spoken form of every staff credit shown since the last scene change.</summary>
+        private static readonly HashSet<string> _creditTexts = new HashSet<string>(StringComparer.Ordinal);
+
         // --- Caption polling state ---
 
         /// <summary>Seconds between attempts to (re)find the caption selectors.</summary>
@@ -216,6 +222,12 @@ namespace SO2RAccess
                 return;
             }
 
+            if (MovieDescriptionHandler.IsDescribing && _creditTexts.Contains(text))
+            {
+                DebugLogger.LogState("Caption: staff credit not spoken (movie descriptions are running).");
+                return;
+            }
+
             if (text == _lastSpoken && Time.unscaledTime - _lastSpokenTime < DedupeWindow)
             {
                 DebugLogger.LogState($"Caption: dropped (duplicate within {DedupeWindow}s, source={source}).");
@@ -237,9 +249,16 @@ namespace SO2RAccess
             LogTrace("Caption.controller", $"id='{messageID}' text='{TextUtil.StripTags(caption)}'");
         }
 
-        /// <summary>Trace of the selector-level caption call (event captions).</summary>
+        /// <summary>
+        /// Selector-level caption call (event captions and movie credits). This hook does
+        /// fire (seen 2026-12-17) and is the only place the message id is available, so it
+        /// also remembers which texts are staff credits.
+        /// </summary>
         private static void SelectorShowCaption_Postfix(string message, string messageID, bool isSubTitles)
         {
+            if (messageID != null && messageID.StartsWith(CreditIdPrefix, StringComparison.OrdinalIgnoreCase))
+                _creditTexts.Add(TextUtil.StripTags(message));
+
             LogTrace("Caption.selector",
                 $"id='{messageID}' isSubTitles={isSubTitles} text='{TextUtil.StripTags(message)}'");
         }
@@ -565,6 +584,7 @@ namespace SO2RAccess
             _lastSpoken = "";
             _lastSpokenTime = -999f;
             _tracedTexts.Clear();
+            _creditTexts.Clear();
             _movieWasPlaying = false;
 
             // Caption objects belong to their scene — drop them and re-find.

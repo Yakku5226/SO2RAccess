@@ -522,6 +522,7 @@
   "mod_menu_label_jump_volume": "Volume du son de l'invite de saut",
   "mod_menu_label_prompt_speech": "Annonce vocale des invites d'interaction",
   "mod_menu_label_subtitles": "Sous-titres des cinématiques",
+  "mod_menu_label_movie_descriptions": "Descriptions des cinématiques",
   "mod_menu_label_guide_reminder": "Rappel des directions",
   "mod_menu_seconds": "{0} secondes",
   "mod_menu_label_fish_sound": "Son de l'invite de pêche",
