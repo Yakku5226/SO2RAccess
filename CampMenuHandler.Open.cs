@@ -114,17 +114,7 @@ namespace SO2RAccess
             }
 
             _statusSelector = __instance.statusSelector;
-            _statusScreenOpen = false;
-            _statusLastIndex = -1;
-            _statusLastPageIndex = -1;
-            _statusParamData = null;
-            _statusLevelData = null;
-            _statusPlayerName = "";
-            _cachedTalentAnnouncement = "";
-            _cachedStatusElementalAnnouncement = "";
-            _cachedFriendshipAnnouncement = "";
-            _statusVirtualLines.Clear();
-            _statusVirtualIndex = -1;
+            ResetStatusScreen();
             _lastRootMenuItemName = "";
 
             if (_statusSelector != null)

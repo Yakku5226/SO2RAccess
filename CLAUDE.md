@@ -82,8 +82,8 @@ Patterns: `docs/ACCESSIBILITY_MODDING_GUIDE.md`
 ## Sound Notifications
 
 Play sounds to alert the user (who is blind and may not be watching the screen):
-- **Need user input:** `powershell -Command "(New-Object Media.SoundPlayer 'E:\StarOcean\Sounds\Dodge.wav').PlaySync()"`
-- **Task complete:** `powershell -Command "(New-Object Media.SoundPlayer 'E:\StarOcean\Sounds\PrivateAction.wav').PlaySync()"`
+- **Need user input:** `powershell -Command "(New-Object Media.SoundPlayer 'E:\Mod projects\StarOcean\Sounds\Dodge.wav').PlaySync()"`
+- **Task complete:** `powershell -Command "(New-Object Media.SoundPlayer 'E:\Mod projects\StarOcean\Sounds\PrivateAction.wav').PlaySync()"`
 - Do NOT commit sound files to git
 
 ## Session & Context Management

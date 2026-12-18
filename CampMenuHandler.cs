@@ -124,19 +124,13 @@ namespace SO2RAccess
                     // so ignore it for the first second after the Open postfix fires.
                     if (!_campWindow.IsOpened && (UnityEngine.Time.time - _campOpenTime) > 1.0f)
                     {
-                        IsCampOpen = false;
-                        _isFieldShortcutIC = false;
-                        _campWindow = null;
-                        _menuSelector = null;
+                        MarkCampClosed();
                         DebugLogger.LogState("CampMenu: window closed (IsCampOpen=false via IsOpened).");
                     }
                 }
                 catch (Exception ex)
                 {
-                    IsCampOpen = false;
-                    _isFieldShortcutIC = false;
-                    _campWindow = null;
-                    _menuSelector = null;
+                    MarkCampClosed();
                     DebugLogger.LogState($"CampMenu: closure check error: {ex.Message}");
                 }
             }
@@ -211,20 +205,7 @@ namespace SO2RAccess
                 // Reset status screen state so next open announces the heading again.
                 if (_statusScreenOpen)
                 {
-                    _statusScreenOpen = false;
-                    _statusLastIndex = -1;
-                    _statusLastPageIndex = -1;
-                    _statusParamData = null;
-                    _statusLevelData = null;
-                    _statusPlayerName = "";
-                    _statusPlayerID = PlayerID.INVALID;
-                    _cachedTalentAnnouncement = "";
-                    _cachedStatusElementalAnnouncement = "";
-                    _cachedStatusElementalLines.Clear();
-                    _cachedFriendshipAnnouncement = "";
-                    _cachedFriendshipLines.Clear();
-                    _statusVirtualLines.Clear();
-                    _statusVirtualIndex = -1;
+                    ResetStatusScreen();
                     DebugLogger.LogState("CampStatus: closed (root menu index changed).");
                 }
 
@@ -257,16 +238,33 @@ namespace SO2RAccess
             catch (Exception ex)
             {
                 MelonLogger.Warning($"CampMenuHandler.UpdateRootMenu: {ex.Message}");
-                _menuSelector = null;
-                _wasActive = false;
-                _lastIndex = -1;
-                IsCampOpen = false;
+                MarkCampClosed();
             }
         }
 
         #endregion
 
         #region Helpers
+
+        /// <summary>
+        /// Single exit point for "the camp menu is gone". Besides the window itself it
+        /// drops the sub-screen gate and the status screen: the menu can be closed
+        /// straight from a sub-screen without the root cursor moving, and the game keeps
+        /// the selectors active in the hierarchy, so without this a sub-screen would go
+        /// on reacting to Up/Down and Confirm in the field and during events.
+        /// </summary>
+        private static void MarkCampClosed()
+        {
+            IsCampOpen = false;
+            _isFieldShortcutIC = false;
+            _campWindow = null;
+            _menuSelector = null;
+            _wasActive = false;
+            _lastIndex = -1;
+            _lastRootMenuItemName = "";
+            _lastStackTopPointer = IntPtr.Zero;
+            ResetStatusScreen();
+        }
 
         private static string StripTags(string text) => TextUtil.StripTags(text);
 
@@ -374,8 +372,7 @@ namespace SO2RAccess
         {
             if (IsCampOpen)
             {
-                IsCampOpen = false;
-                _campWindow = null;
+                MarkCampClosed();
                 DebugLogger.LogState("CampMenu: scene changed — IsCampOpen reset.");
             }
         }

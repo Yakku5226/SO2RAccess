@@ -63,6 +63,28 @@ namespace SO2RAccess
         #region Status Sub-screen Update
 
         /// <summary>
+        /// Forgets everything about the status screen, so its Up/Down line cursor stops
+        /// and the next opening announces the heading and the character again.
+        /// </summary>
+        private static void ResetStatusScreen()
+        {
+            _statusScreenOpen = false;
+            _statusLastIndex = -1;
+            _statusLastPageIndex = -1;
+            _statusParamData = null;
+            _statusLevelData = null;
+            _statusPlayerName = "";
+            _statusPlayerID = PlayerID.INVALID;
+            _cachedTalentAnnouncement = "";
+            _cachedStatusElementalAnnouncement = "";
+            _cachedStatusElementalLines.Clear();
+            _cachedFriendshipAnnouncement = "";
+            _cachedFriendshipLines.Clear();
+            _statusVirtualLines.Clear();
+            _statusVirtualIndex = -1;
+        }
+
+        /// <summary>
         /// Polls pageIndex to detect L1/R1 page switches on the status screen.
         /// Main status detection is hook-driven via UpdatePresenter — this method
         /// only handles page changes (native-only, no hooks fire for page navigation).
@@ -106,6 +128,10 @@ namespace SO2RAccess
 
                     return;
                 }
+
+                // Back on the root menu the status data stays until the root cursor moves,
+                // but Up/Down then belong to the root menu: only the front screen reads keys.
+                if (_statusSelector.Pointer != _lastStackTopPointer) return;
 
                 // Virtual cursor: Up/Down navigates status lines on page 0.
                 if (pageIdx == 0 && _statusVirtualLines.Count > 0)
