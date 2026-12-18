@@ -1,5 +1,6 @@
 using HarmonyLib;
 using Il2CppGame;
+using Il2CppInterop.Runtime;
 using MelonLoader;
 using System;
 
@@ -20,6 +21,9 @@ namespace SO2RAccess
 
         private int _lastAnnouncedIndex = -1;
         private bool _patchesApplied = false;
+
+        /// <summary>True once a call for another game class was logged (the hook runs often).</summary>
+        private static bool _foreignCallLogged = false;
 
         // Static back-reference so Harmony static patch methods can call instance logic.
         private static TitleMenuHandler _instance;
@@ -102,7 +106,33 @@ namespace SO2RAccess
         // Postfix for UITitleMenuSelector.OnInput()
         private static void TitleMenu_OnInput_Postfix(UITitleMenuSelector __instance)
         {
-            _instance?.OnInputProcessed(__instance);
+            if (_instance == null || !IsTitleMenu(__instance)) return;
+            _instance.OnInputProcessed(__instance);
+        }
+
+        /// <summary>
+        /// Whether the object really is a title menu. This OnInput hook also fires for
+        /// other list selectors (seen: the camp enemy list, log 2026-12-18 13:35),
+        /// presumably because the game build shares one native function between classes
+        /// with an identical OnInput. The wrapper's C# type says UITitleMenuSelector
+        /// regardless, so only the native class tells them apart; reading title menu
+        /// fields from another object reads unrelated memory.
+        /// </summary>
+        private static bool IsTitleMenu(UITitleMenuSelector selector)
+        {
+            if (selector == null) return false;
+
+            IntPtr actualClass = IL2CPP.il2cpp_object_get_class(selector.Pointer);
+            if (IL2CPP.il2cpp_class_is_assignable_from(
+                    Il2CppClassPointerStore<UITitleMenuSelector>.NativeClassPtr, actualClass))
+                return true;
+
+            if (!_foreignCallLogged && Main.DebugMode)
+            {
+                _foreignCallLogged = true;
+                DebugLogger.LogState($"TitleMenu: OnInput hook also fires for {selector.GetIl2CppType().Name}, ignored.");
+            }
+            return false;
         }
 
         #endregion

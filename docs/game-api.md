@@ -1758,6 +1758,10 @@ containing the objects.
 - `UIBattleSkillInformationPresenter.Set` fires on EVERY row, but on command rows and empty slots ("None") with the PREVIOUS row's skill. Compare names before speaking it.
 - "Set Spells" = `UICampBattleSkillListSelector` in state `SpellSetting`; each `UIBattleSkillListItemData` carries `isShowAutoUseIcon` and `useInBattle` (from field names, not yet seen in a log).
 
+## 29. Hooks That Fire for Another Class (2026-12-18)
+
+A postfix on `UITitleMenuSelector.OnInput` also fired while the camp enemy list (`UICampEnemyPictureBookSelector`) was scrolled; presumably the build shares one native function between classes whose method bodies are identical. `__instance` then has the hooked C# type but is another object, and reading its fields returns unrelated memory. Before reading fields in a hook on a tiny override (`OnInput`, `OnCancel`, ...), compare the native class: `IL2CPP.il2cpp_object_get_class(x.Pointer)` against `Il2CppClassPointerStore<T>.NativeClassPtr` (see `TitleMenuHandler.IsTitleMenu`).
+
 ## Change History
 
 - **2026-09-28 (session 53):** §26 added — Field of Love flower bridges (FieldGimmick07 Main/Door/Sub), bridge flags, barrier colliders on layer 22.
