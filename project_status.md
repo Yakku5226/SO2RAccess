@@ -37,6 +37,8 @@
 
 **Phase:** Phase 3 — Feature Implementation
 
+> 🏁 **NO RELEASE UNTIL 1.0.0 (user, 2026-12-22):** commits and pushes are fine, but no new release for now. The user wants one last review and refactor first, then version 1.0.0. Do not suggest a 0.7.2.
+
 > 🤝 **GITHUB PULL REQUESTS (2026-12-22) — #5 and #3 MERGED LOCALLY, ✅ TESTED by the user 2026-12-22 (log `logs/2026-12-22_pr_3_5_test.log`: 4 of 4 map entries with debug on had all exits in the first list, 0.9-1.1 s after the load; discard question, clash warning and debug rows right; debug-off list not visible in the log), Debug build in Mods, PUSHED 2026-12-22, not yet in a release.** #5 (zarvox32) = exits listed right after a map load (`NavigationHandler.MapSettle.cs`; our logs: 23 of 95 first scans had 0 exits). #3 (zarvox32) = debug keys rebindable (listed only with F12 on), question before discarding key changes, clash sound; our addition: that sound obeys the dodge sound setting. Build file: one `GameDir` (command line, else drive E, else Steam's C folder; idea from #4).
 > Not taken, reasons posted on GitHub, closed 2026-12-22: #2 (Chinese, ours is newer and larger), #4 (C default breaks this PC, rewrites the sound rules), #6 (Field of Wisdom, same as v0.6.3). Ideas from #6 for later: a beacon sound per panel colour, pressed switches stay listed.
 > TEST (F12 on): 1) enter several towns/dungeons: Exits there within about 2 seconds, door beacons too. 2) F4, key bindings: change a key, Escape asks; Escape keeps, Enter discards. 3) Pick a used key: sound + warning; with the dodge sound off only the warning. 4) Debug keys listed only with F12 on. LOG: `NAV: map settled`, `NAV:EXITWATCH`.
