@@ -965,6 +965,8 @@ namespace SO2RAccess
                             DebugLogger.LogState(
                                 $"NAV field stuck: moved {Mathf.Sqrt(movedSq):F2} in " +
                                 $"{FieldStuckCheckInterval}s. Attempting recalc.");
+                            if (_pathCorners != null && _pathCornerIndex < _pathCorners.Length)
+                                LogStuckBlocker(playerPos, _pathCorners[_pathCornerIndex]);
 
                             // A NavMesh path that walks into a wall is a NavMesh that
                             // lies about this map. The breadcrumbs were really walked,

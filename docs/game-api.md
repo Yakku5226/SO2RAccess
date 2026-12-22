@@ -1795,4 +1795,5 @@ A postfix on `UITitleMenuSelector.OnInput` also fired while the camp enemy list 
 - `FieldGimmick11ColorType`: INVALID, RED, BLUE, YELLOW, GREEN.
 - MF_0048_12A (Phynal 2F): one live door at (-23,0,0), startup Invalid; the NavMesh ignores it. The second closed doorway at about (-7.5,54) is the scene object `ev_shortcutdoor_01` (`EventObjectMarker` + Animator, wall boxes on layer 22), not a gimmick; `FLAG_FEENAL_SHORTCUT_01/_02` probably belong to these.
 - Phynal's ordinary doors are `FieldDoor` objects (`ma_2451_601a`) that are solid until the player comes near: a wall probe along a route reports them as walls.
-- Mod: `NavigationHandler.ColourDoors.cs`.
+- MF_0048_18A (Phynal 8F) also has an `ev_shortcutdoor_01`; the middle of all its wall boxes is (0,0,30), which is NOT a doorway. Judge each box by itself (`NavigationHandler.ShortcutDoors.cs`). Its switch (code name `shortcut_switch`, event `OpenShortcut`) is at (5.1,30).
+- Mod: `NavigationHandler.ColourDoors.cs`, `NavigationHandler.ShortcutDoors.cs`.

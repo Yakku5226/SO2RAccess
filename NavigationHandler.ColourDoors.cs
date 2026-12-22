@@ -19,7 +19,7 @@ namespace SO2RAccess
         //   - a locked door that really blocks is carved and tested like a
         //     flower-bridge barrier (UpdatePuzzleCarvers, PathCrossesClosedBarrier),
         //   - shortcut doors (scene objects "ev_shortcutdoor_NN", no gimmick) are
-        //     treated the same; their state is whether the doorway is blocked.
+        //     treated the same; NavigationHandler.ShortcutDoors.cs finds them.
         // Do NOT test routes for walls in general here: the automatic doors
         // (FieldDoor) are solid until the player walks up to them, so such a test
         // marked nearly everything "no path" (log 2026-12-22 13:07).
@@ -104,6 +104,8 @@ namespace SO2RAccess
                 _colourDoorSides.Clear();
                 _shortcutMarkers.Clear();
                 _shortcutCentres.Clear();
+                _shortcutDoorways.Clear();
+                _shortcutClosed.Clear();
                 _colourDoors.Clear();
             }
 
@@ -173,68 +175,6 @@ namespace SO2RAccess
             }
             foreach (var door in live)
                 AddColourDoor(door.transform.position, door.transform.eulerAngles.y, null, door, parameters, user);
-        }
-
-        /// <summary>
-        /// Adds the map's shortcut doors. The scene is searched only when a list
-        /// is built (<paramref name="search"/>) or the known objects are gone (a
-        /// battle reloads the scene), never on every poll. The middle of the
-        /// door's colliders is its position; the object's own pivot is unproven.
-        /// </summary>
-        private void ReadShortcutDoors(bool search)
-        {
-            if (search || _shortcutMarkers.Exists(m => m == null))
-            {
-                _shortcutMarkers.Clear();
-                var found = UnityEngine.Object.FindObjectsOfType<EventObjectMarker>();
-                for (int i = 0; found != null && i < found.Length; i++)
-                    if (found[i] != null && found[i].name.StartsWith(ShortcutDoorPrefix, StringComparison.Ordinal))
-                        _shortcutMarkers.Add(found[i]);
-            }
-
-            foreach (var marker in _shortcutMarkers)
-            {
-                if (marker == null) continue;
-                if (!_shortcutCentres.TryGetValue(marker.name, out Vector3 centre))
-                {
-                    if (!search || !TryShortcutDoorCentre(marker, out centre)) continue;
-                    _shortcutCentres[marker.name] = centre;
-                }
-                float yaw = marker.transform.eulerAngles.y;
-                var door = new ColourDoor
-                {
-                    Key = "shortcut:" + marker.name, Position = centre, Shortcut = true, Locked = true,
-                };
-                door.Wall   = BuildColourDoorWall(door, yaw, out string note);
-                door.Locked = door.Wall.Closed;
-                door.Detail = $"shortcut '{marker.name}' centre=({centre.x:F1},{centre.y:F1},{centre.z:F1}) yaw={yaw:F0} {note}";
-                _colourDoors.Add(door);
-            }
-        }
-
-        /// <summary>Middle of the door's solid wall colliders at floor height; false when it has none.</summary>
-        private static bool TryShortcutDoorCentre(EventObjectMarker marker, out Vector3 centre)
-        {
-            centre = marker.transform.position;
-            var boxes = marker.GetComponentsInChildren<BoxCollider>(true);
-            Bounds? all = null;
-            for (int i = 0; i < boxes.Length; i++)
-            {
-                var box = boxes[i];
-                if (box == null || box.isTrigger || box.gameObject.layer != BarrierWallLayer
-                    || box.bounds.size == Vector3.zero) continue;
-                if (all == null) { all = box.bounds; continue; }
-                var sum = all.Value;
-                sum.Encapsulate(box.bounds);
-                all = sum;
-            }
-            if (all == null)
-            {
-                DebugLogger.LogState($"NAV:DOOR11 shortcut '{marker.name}' has no wall collider yet.");
-                return false;
-            }
-            centre = new Vector3(all.Value.center.x, all.Value.min.y, all.Value.center.z);
-            return true;
         }
 
         /// <summary>
@@ -336,15 +276,15 @@ namespace SO2RAccess
         /// else across it, whichever the NavMesh walks straight. Found before
         /// the door is carved and kept for the visit. Null when neither works.
         /// </summary>
-        private ColourDoorSides FindColourDoorSides(ColourDoor door, float yaw)
+        private ColourDoorSides FindColourDoorSides(ColourDoor door, float yaw, float offset = ColourDoorSideOffset)
         {
             if (_colourDoorSides.TryGetValue(door.Key, out var known)) return known;
             var path = new NavMeshPath();
             foreach (float turn in new[] { 0f, 90f })
             {
                 Vector3 axis = Quaternion.Euler(0f, yaw + turn, 0f) * Vector3.forward;
-                if (!NavMesh.SamplePosition(door.Position + axis * ColourDoorSideOffset, out NavMeshHit a, 1f, NavMesh.AllAreas)
-                    || !NavMesh.SamplePosition(door.Position - axis * ColourDoorSideOffset, out NavMeshHit b, 1f, NavMesh.AllAreas))
+                if (!NavMesh.SamplePosition(door.Position + axis * offset, out NavMeshHit a, 1f, NavMesh.AllAreas)
+                    || !NavMesh.SamplePosition(door.Position - axis * offset, out NavMeshHit b, 1f, NavMesh.AllAreas))
                     continue;
                 Vector3 pa = a.position, pb = b.position;
                 NavMesh.CalculatePath(pa, pb, NavMesh.AllAreas, path);
@@ -353,7 +293,7 @@ namespace SO2RAccess
                 float length = 0f;
                 for (int i = 1; i < corners.Length; i++) length += HorizontalDistance(corners[i - 1], corners[i]);
                 float straight = HorizontalDistance(pa, pb);
-                if (straight < ColourDoorSideOffset || length > straight * BridgeDetourFactor) continue;
+                if (straight < offset || length > straight * BridgeDetourFactor) continue;
                 var sides = new ColourDoorSides { A = pa, B = pb };
                 _colourDoorSides[door.Key] = sides;
                 return sides;

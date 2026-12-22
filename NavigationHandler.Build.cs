@@ -785,6 +785,8 @@ namespace SO2RAccess
                 for (int i = 0; i < items.Count; i++)
                 {
                     var item = items[i];
+                    // Its label already names the kind and the door in the way.
+                    if (item.Unreachable) continue;
                     if (item.Label == Loc.Get("nav_save_recovery"))
                     {
                         if (recoveryCount > 1)
@@ -1144,6 +1146,18 @@ namespace SO2RAccess
                 DebugLogger.LogState(
                     $"NAV: all {unreachableIndices.Count} non-counter items unreachable — " +
                     "keeping them (auto-walk will report unreachable on attempt)");
+                // Kept because the NavMesh may be at fault, but a closed door on
+                // the way is a known reason and must be said (Phynal 8F switch,
+                // 2026-12-22: the only row of its category, so it had no warning).
+                foreach (int i in unreachableIndices)
+                {
+                    var item = items[i];
+                    string blocked = BlockedByDoorsLabel(item.Label, playerPos, item.Position);
+                    if (blocked == null) continue;
+                    item.Unreachable = true;
+                    item.Label = blocked;
+                    items[i] = item;
+                }
             }
             else
             {
