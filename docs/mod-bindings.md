@@ -75,7 +75,7 @@ These menu keys are fixed — rebinding never changes them.
 Clash warnings are passive: a captured key that the game also uses (checked
 against the live binding dump) or that another mod action holds in an
 overlapping context is announced as a warning but still accepted; the dodge
-warning cue (`AudioCuePlayer.PlayDodgeWarningCue`, dodge volume) plays first, so a
+warning cue (`AudioCuePlayer.PlayDodgeWarningCue`, dodge volume, silent when the dodge sound is turned off) plays first, so a
 warning cut off by the next key press is still noticed. A key shared
 by a debug-only action and a normal one warns "While debug mode is on, [debug
 action] takes it": `Main.ProcessHotkeys` reads the debug hotkeys before every

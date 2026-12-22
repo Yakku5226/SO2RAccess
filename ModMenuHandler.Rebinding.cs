@@ -279,8 +279,9 @@ namespace SO2RAccess
 
             // A clash is heard, not just read: the spoken warning comes last and
             // is easily cut off by the next key press. The dodge cue is the
-            // mod's existing "attention" sound (plays at the dodge volume).
-            if (warnings.Count > 0) AudioCuePlayer.PlayDodgeWarningCue();
+            // mod's existing "attention" sound (plays at the dodge volume), so it
+            // also obeys the dodge sound's own on/off setting.
+            if (warnings.Count > 0 && ModSettings.DodgeSoundEnabled) AudioCuePlayer.PlayDodgeWarningCue();
             ScreenReader.Say(string.Join(" ", parts));
             DebugLogger.LogState($"ModMenu: pending {_captureAction} = {key}.");
         }
