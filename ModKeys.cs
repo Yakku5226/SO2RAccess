@@ -6,8 +6,10 @@ namespace SO2RAccess
 {
     /// <summary>
     /// Every rebindable mod action. One entry per input the mod listens for.
-    /// Iterable, so the binding dump and the future clash checker can cover
-    /// all of them without a hand-maintained list.
+    /// Iterable, so the binding dump and the clash checker cover all of them
+    /// without a hand-maintained list. The declaration order is the order of
+    /// the key bindings menu; settings store actions by NAME, so reordering
+    /// is safe.
     /// </summary>
     internal enum ModAction
     {
@@ -16,7 +18,6 @@ namespace SO2RAccess
         DialogueVoiceToggle,
         ReadFol,
         ModMenu,
-        DebugToggle,
 
         // Modeless field navigation
         NavCategoryPrev,
@@ -36,6 +37,11 @@ namespace SO2RAccess
         CampStoryHint,
         QuickRecoveryStatus,
         MiniGameStatus,        // cooking contest: time, scores, pressure, basket
+
+        // Debug mode last (user request 2026-12-01): the toggle, then the keys
+        // it uses, so all of them are visible and rebindable at the bottom of
+        // the key bindings menu.
+        DebugToggle,
 
         // Debug-only investigation hotkeys (active only in debug mode)
         DebugObstacleScan,     // F5
