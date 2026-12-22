@@ -561,6 +561,7 @@ namespace SO2RAccess
         {
             CheckFieldmapChange();
             CheckTraversalRecording();
+            UpdateMapSettle();        // NavigationHandler.MapSettle.cs
 
             // Resume auto-walk after a battle on the world map — only for battle
             // interruptions; menus and fast travel are discarded
