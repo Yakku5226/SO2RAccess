@@ -72,6 +72,19 @@ namespace SO2RAccess
                         listable = false;
                         puzzleNote = " flower barrier: listed by BuildFlowerPuzzle";
                     }
+                    // Colour-locked doors are listed with colour and state by
+                    // BuildColourDoors (ColourDoors.cs).
+                    if (typeName == "FieldGimmick11Door")
+                    {
+                        listable = false;
+                        puzzleNote = " colour door: listed by BuildColourDoors";
+                    }
+                    // The lamp beside a colour panel: one row for both, the panel's.
+                    if (typeName == "FieldGimmick11Switch" && HasColourPanelNear(list, pos))
+                    {
+                        listable = false;
+                        puzzleNote = " lamp of a colour panel: the panel is listed";
+                    }
                     string identity   = null;
                     string noteKey    = null;
                     string group      = null;
@@ -198,6 +211,9 @@ namespace SO2RAccess
             var activeWarpColour = _activeWarpColour;   // set by RefreshWarpState this build
             var inactiveWarps = new HashSet<string>();
 
+            // Colour panels are named by side and current colour (ColourDoors.cs).
+            var colourPanels = ColourPanelLabels(hits);
+
             foreach (var pair in byPlacement)
             {
                 var items = pair.Value;
@@ -216,6 +232,8 @@ namespace SO2RAccess
                             activeWarpColour, out bool inactive);
                         if (inactive) inactiveWarps.Add(PositionKey(item.Position));
                     }
+                    else if (colourPanels.TryGetValue(PositionKey(item.Position), out string panelLabel))
+                        item.Label = panelLabel;
                     else if (info.AlwaysNumbered || countByKind[item.Kind] > 1)
                         item.Label = NumberedLabel(item, info, GetStableNumber(info.NumberGroup, item));
                     // Group and state notes after the number, before any "no path"

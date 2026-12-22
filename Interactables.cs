@@ -26,7 +26,7 @@ namespace SO2RAccess
         WarpPanel,
         /// <summary>FieldGimmick17: a magic circle that warps.</summary>
         MagicCircle,
-        /// <summary>FieldGimmick11Switch / FieldGimmick16Switch: a switch or fuse to operate.</summary>
+        /// <summary>FieldGimmick11 (colour panel) / FieldGimmick11Switch (its lamp) / FieldGimmick16Switch: a switch or fuse to operate.</summary>
         Switch,
         /// <summary>FieldGimmick12StoneStatue: a statue to turn.</summary>
         Statue,
@@ -145,6 +145,7 @@ namespace SO2RAccess
                 case "FieldGimmick05":            return InteractableKind.Gather;
                 case "FieldGimmick09":            return InteractableKind.WarpPanel;
                 case "FieldGimmick17":            return InteractableKind.MagicCircle;
+                case "FieldGimmick11":
                 case "FieldGimmick11Switch":
                 case "FieldGimmick16Switch":      return InteractableKind.Switch;
                 case "FieldGimmick12StoneStatue": return InteractableKind.Statue;

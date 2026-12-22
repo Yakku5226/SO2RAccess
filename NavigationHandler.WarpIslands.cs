@@ -87,14 +87,16 @@ namespace SO2RAccess
         /// <summary>
         /// Marks a listed item as unreachable. The label gets ", no path", except
         /// in a maze with known islands, where <see cref="IslandPlace"/> says
-        /// more when the item is spoken.
+        /// more when the item is spoken, and behind locked colour doors, where
+        /// the label names those doors (DoorRoutes.cs).
         /// </summary>
-        private void MarkUnreachable(ref NavItem item)
+        private void MarkUnreachable(ref NavItem item, Vector3 playerPos)
         {
             item.Unreachable = true;
             string letter = IslandLetterAt(item.Position);
             if (letter == null)
-                item.Label = Loc.Get("nav_label_nopath", item.Label);
+                item.Label = BlockedByDoorsLabel(item.Label, playerPos, item.Position)
+                             ?? Loc.Get("nav_label_nopath", item.Label);
             else
                 DebugLogger.LogState($"NAV:ISLAND '{item.Label}' is on island {letter}.");
         }

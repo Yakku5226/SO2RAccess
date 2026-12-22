@@ -553,6 +553,7 @@ namespace SO2RAccess
                     BuildClimbPoints(gimmickHits, mapID, playerPos);
                     BuildGimmicks(gimmickHits, playerPos);
                     BuildFlowerPuzzle(playerPos);
+                    BuildColourDoors(playerPos);
                 }
 
                 int totalItems = 0;

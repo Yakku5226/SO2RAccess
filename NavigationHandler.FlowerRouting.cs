@@ -99,12 +99,19 @@ namespace SO2RAccess
                 && Mathf.Abs(p.y - bridge.StartA.y) <= BridgeCarveHeight;
         }
 
-        /// <summary>True when the route passes through a closed barrier; names it.</summary>
+        /// <summary>Every barrier of this map: the flower barriers and the colour-locked doors.</summary>
+        private IEnumerable<FlowerBarrier> PuzzleBarriers()
+        {
+            foreach (var barrier in _flowerBarriers) yield return barrier;
+            foreach (var door in _colourDoors) yield return door.Wall;
+        }
+
+        /// <summary>True when the route passes through a closed barrier or locked door; names it.</summary>
         private bool PathCrossesClosedBarrier(Vector3[] corners, out string barrierName)
         {
             barrierName = null;
-            if (corners == null || !HasFlowerPuzzle) return false;
-            foreach (var barrier in _flowerBarriers)
+            if (corners == null) return false;
+            foreach (var barrier in PuzzleBarriers())
             {
                 if (!barrier.Closed || !barrier.HasBox) continue;
                 if (!RouteTouches(corners, p => InsideBarrier(barrier, p))) continue;

@@ -141,6 +141,7 @@ namespace SO2RAccess
             if (!sameMap || !HasFlowerPuzzle) _bridgeNearEnds.Clear();
             if (announce && sameMap)
                 AnnounceFlowerChanges(oldBarriers, oldBridges);
+            RefreshColourDoors(fm, map, announce);   // ColourDoors.cs, same carvers
             UpdatePuzzleCarvers(map);
         }
 
@@ -293,7 +294,7 @@ namespace SO2RAccess
         {
             var boxes = new List<CarveBox>();
             var names = new List<string>();
-            foreach (var barrier in _flowerBarriers)
+            foreach (var barrier in PuzzleBarriers())
             {
                 if (!barrier.Closed || !barrier.HasBox) continue;
                 Vector3 size = barrier.Size;
@@ -313,6 +314,7 @@ namespace SO2RAccess
             if (key == _carvedBarrierKey) return;
             _carvedBarrierKey = key;
             _puzzleCarveChangedAt = Time.unscaledTime;
+            _colourCarveRebuildPending = HasColourDoors;
 
             if (boxes.Count > 0 && _barrierCarvers == null)
                 _barrierCarvers = new NavMeshCarverPool(PuzzleCarverCap) { CarveOnlyStationary = false };
@@ -417,7 +419,7 @@ namespace SO2RAccess
         /// <summary>
         /// Where walking to a barrier ends. Closed: the reachable side just in
         /// front of its face (nearest side first; the nearest when neither is
-        /// reachable, so the row honestly says "no path"). Open: its middle.
+        /// reachable, so the row honestly says the way is blocked). Open: its middle.
         /// </summary>
         private Vector3 BarrierTarget(FlowerBarrier barrier, Vector3 playerPos)
         {
@@ -437,8 +439,13 @@ namespace SO2RAccess
             };
             sides.Sort((a, b) => HorizontalDistance(a, playerPos).CompareTo(HorizontalDistance(b, playerPos)));
             foreach (var side in sides)
-                if (IsReachableAroundBarriers(playerPos, side)) return side;
-            return sides[0];
+                if (IsReachable(playerPos, side)) return side;
+
+            // Behind other locked doors: the side with fewer of them before it,
+            // so the row never names this door as an obstacle to itself.
+            int first  = LockedDoorsTo(playerPos, sides[0])?.Count ?? int.MaxValue;
+            int second = LockedDoorsTo(playerPos, sides[1])?.Count ?? int.MaxValue;
+            return second < first ? sides[1] : sides[0];
         }
 
         /// <summary>The point snapped onto the NavMesh below or around it; unchanged when there is none.</summary>

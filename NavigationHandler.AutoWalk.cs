@@ -742,6 +742,9 @@ namespace SO2RAccess
                 // Keep the snap on the player's own level.
                 if (Mathf.Abs(pHit.position.y - playerPos.y) > FloorChangeThreshold)
                     continue;
+                // Locked-door maps: never start on the far side of a wall.
+                if (HasColourDoors && WallBetween(playerPos, pHit.position))
+                    continue;
 
                 NavMesh.CalculatePath(pHit.position, targetHit.position,
                     NavMesh.AllAreas, result);
@@ -908,6 +911,10 @@ namespace SO2RAccess
             if (HasFlowerPuzzle)
                 return IsReachableAroundBarriers(playerPos, targetPos);
 
+            // Colour-locked doors are walls (ColourDoors.cs).
+            if (HasColourDoors)
+                return IsReachableAroundColourDoors(playerPos, targetPos);
+
             // Reliable, in priority order: a complete NavMesh path (towns and
             // connected areas), then a recorded traversal route (dungeons the
             // player has actually walked).
@@ -927,6 +934,7 @@ namespace SO2RAccess
         {
             if (_lastPathBlockedByExit) return "nav_autowalk_route_exits";
             if (_lastPathBlockedByWarp) return "nav_autowalk_route_warp";
+            if (!onWorldmap && AnyColourDoorLocked) return "nav_autowalk_route_locked_door";
             if (_lastPathBlockedByBarrier) return "nav_autowalk_route_barrier";
             if (onWorldmap && WorldmapPathfinder.LastNoPathWasDisconnected) return "nav_autowalk_no_land_route";
             return "nav_autowalk_unreachable";
@@ -1090,7 +1098,8 @@ namespace SO2RAccess
             //    otherwise route over recorded paths that don't stop at the counter
             //    front — it must use the partial NavMesh path below instead.
             else if (!isCounter && UseTraversal() &&
-                     _traversal.FindPath(playerPos, targetPos, out var tc) && tc != null)
+                     _traversal.FindPath(playerPos, targetPos, out var tc) && tc != null
+                     && !BreadcrumbsEndBehindLockedDoor(tc, playerPos, targetPos))
             {
                 corners = tc;
                 fromTraversal = true;

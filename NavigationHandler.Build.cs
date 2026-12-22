@@ -248,10 +248,63 @@ namespace SO2RAccess
                 }
             }
 
+            NameSameItemsBySide(items);
+
             // In a warp maze the exits are landmarks: listed with their island.
-            SortAndFilterUnreachable(items, playerPos, keepUnreachable: WarpIslands != null);
+            // Behind a locked colour door likewise: listed, marked "no path".
+            SortAndFilterUnreachable(items, playerPos, keepUnreachable: WarpIslands != null || HasColourDoors);
 
             _categories[CAT_EXIT].AddRange(items);
+        }
+
+        /// <summary>
+        /// Tells things with the same name apart by where they lie among each
+        /// other (Phynal 2F has two doors to 3F and three to 1F): along the
+        /// direction they are spread most, the two outer ones get their side
+        /// ("..., West side"), the one between two others "middle". Independent
+        /// of where the player stands, so the name stays the same on the way and
+        /// on every visit (numbers by distance swapped the two Phynal 4F switches
+        /// depending on the stairs taken, 2026-12-22). Of more than three, the
+        /// inner ones keep the plain name; with <paramref name="numberedKey"/>
+        /// all of them get a number in fixed map order instead.
+        /// </summary>
+        private static void NameSameItemsBySide(List<NavItem> items, string numberedKey = null)
+        {
+            var groups = new Dictionary<string, List<int>>();
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (!groups.TryGetValue(items[i].Label, out var members))
+                    groups[items[i].Label] = members = new List<int>();
+                members.Add(i);
+            }
+
+            foreach (var members in groups.Values)
+            {
+                if (members.Count < 2) continue;
+                float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+                foreach (int i in members)
+                {
+                    Vector3 p = items[i].Position;
+                    minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x);
+                    minZ = Mathf.Min(minZ, p.z); maxZ = Mathf.Max(maxZ, p.z);
+                }
+                bool alongX = maxX - minX > maxZ - minZ;
+                Vector3 axis = alongX ? Vector3.right : Vector3.forward;
+                members.Sort((a, b) => Vector3.Dot(items[a].Position, axis).CompareTo(Vector3.Dot(items[b].Position, axis)));
+
+                for (int m = 0; m < members.Count; m++)
+                {
+                    var item = items[members[m]];
+                    if (members.Count > 3 && numberedKey != null)
+                        item.Label = Loc.Get(numberedKey, item.Label, m + 1);
+                    else if (m == 0 || m == members.Count - 1)
+                        item.Label = Loc.Get("nav_exit_side", item.Label,
+                            GetCompassDirection(Vector3.zero, m == 0 ? -axis : axis));
+                    else if (members.Count == 3)
+                        item.Label = Loc.Get("nav_exit_middle", item.Label);
+                    items[members[m]] = item;
+                }
+            }
         }
 
         /// <summary>
@@ -1041,7 +1094,7 @@ namespace SO2RAccess
                         DebugLogger.LogState(
                             $"NAV: counter '{counter.Label}' out of reach — partial path ends " +
                             $"{gap:F1} m from it (limit {CounterReachRadius} m) — kept, marked.");
-                        MarkUnreachable(ref counter);
+                        MarkUnreachable(ref counter, playerPos);
                         items[i] = counter;
                     }
                     continue;
@@ -1065,7 +1118,7 @@ namespace SO2RAccess
                     DebugLogger.LogState(
                         $"NAV: no path to '{item.Label}' at dist={item.Distance:F1} " +
                         $"pos=({item.Position.x:F1},{item.Position.y:F1},{item.Position.z:F1}) — kept, marked.");
-                    MarkUnreachable(ref item);
+                    MarkUnreachable(ref item, playerPos);
                     items[i] = item;
                 }
             }
@@ -1079,7 +1132,7 @@ namespace SO2RAccess
                     var item = items[i];
                     if (OnPlayersIsland(playerPos, item.Position))
                     {
-                        MarkUnreachable(ref item);
+                        MarkUnreachable(ref item, playerPos);
                         items[i] = item;
                     }
                     else
