@@ -8,7 +8,7 @@ Look at your own system prompt: it states which model you are ("You are powered 
 - **NOT allowed without explicit permission:** everything below those two — Sonnet, Haiku, and any other smaller model. If newer tiers appear and you are unsure whether you are in the top two, treat yourself as NOT allowed and ask.
 
 If you are a model that is not allowed:
-1. Play the "need user input" sound (see Sound Notifications).
+1. If personal instructions (`CLAUDE.local.md`) define a "need user input" sound, play it.
 2. Before doing ANYTHING else — no file edits, no builds, no commits, no pushes, no releases, no memory writes — say exactly:
    "Warning: this session is running on [your model name], a low end model. May a low end model review code and make changes to this project? Answer yes to allow it for this session. Otherwise switch with /model and I will do nothing."
 3. Only a clear "yes" to that exact question counts. Anything else (silence, a new task, "check the log") is NOT permission: repeat the warning in one line and stay read-only.
@@ -78,13 +78,6 @@ Patterns: `docs/ACCESSIBILITY_MODDING_GUIDE.md`
 3. Check `docs/game-api.md` for keys, methods, patterns
 4. Only use safe mod keys (game-api.md → "Safe Mod Keys")
 5. Large files (>500 lines): targeted search first (Grep/Glob), don't auto-read fully
-
-## Sound Notifications
-
-Play sounds to alert the user (who is blind and may not be watching the screen):
-- **Need user input:** `powershell -Command "(New-Object Media.SoundPlayer 'E:\Mod projects\StarOcean\Sounds\Dodge.wav').PlaySync()"`
-- **Task complete:** `powershell -Command "(New-Object Media.SoundPlayer 'E:\Mod projects\StarOcean\Sounds\PrivateAction.wav').PlaySync()"`
-- Do NOT commit sound files to git
 
 ## Session & Context Management
 

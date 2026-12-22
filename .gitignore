@@ -37,3 +37,6 @@ sound-samples/
 
 # Saved game logs for analysis (large, session-specific)
 logs/
+
+# Personal Claude Code instructions (per contributor)
+CLAUDE.local.md
