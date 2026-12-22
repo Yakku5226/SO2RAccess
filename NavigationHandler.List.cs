@@ -187,7 +187,7 @@ namespace SO2RAccess
             bool routine = currentMap == _listBuiltMapID && AnyCategoryPopulated()
                 && !_listForceRebuild && !(fromUser && !_isOpen);
             _listForceRebuild = false;
-            int previousCategory = _currentCategoryIndex;
+            bool hadSelection = TryGetSelection(out NavItem selected) && currentMap == _listBuiltMapID;
             var buildTimer = System.Diagnostics.Stopwatch.StartNew();
             bool built;
             using (DebugLogger.Mute(routine))
@@ -202,13 +202,95 @@ namespace SO2RAccess
             }
             _isOpen = true;
 
-            // Keep the user's category when it survived the rebuild; clamp the
-            // item cursor if the category shrank.
-            _currentCategoryIndex = _categories[previousCategory].Count > 0
-                ? previousCategory
-                : FirstNonEmptyCategoryFrom(0);
-            if (_currentItemIndex >= _categories[_currentCategoryIndex].Count)
-                _currentItemIndex = 0;
+            RestoreSelection(hadSelection, selected);
+            return true;
+        }
+
+        /// <summary>
+        /// True when a rebuild dropped the item under the cursor and the player has not
+        /// heard the row that took its place. Walk, guide and item keys then read that
+        /// row instead of acting on it.
+        /// </summary>
+        private bool _selectionLost;
+
+        /// <summary>How far apart two scans may place the same unmoving item.</summary>
+        private const float SameItemMeters = 2f;
+
+        /// <summary>The item under the cursor, open list or not. False when there is none.</summary>
+        private bool TryGetSelection(out NavItem item)
+        {
+            var cat = _categories[_currentCategoryIndex];
+            bool any = _currentItemIndex >= 0 && _currentItemIndex < cat.Count;
+            item = any ? cat[_currentItemIndex] : default;
+            return any;
+        }
+
+        /// <summary>
+        /// Puts the cursor back on the item it was on before a rebuild. Rows are sorted
+        /// by distance, so after a few steps the same index is a different item.
+        /// Without a previous item (new map) the cursor goes to the first row.
+        /// </summary>
+        private void RestoreSelection(bool hadSelection, NavItem selected)
+        {
+            int found = hadSelection ? FindSameItem(_categories[_currentCategoryIndex], selected) : -1;
+            if (found >= 0)
+            {
+                _currentItemIndex = found;
+                return;
+            }
+
+            if (_categories[_currentCategoryIndex].Count == 0)
+                _currentCategoryIndex = FirstNonEmptyCategoryFrom(0);
+            _currentItemIndex = 0;
+            if (!hadSelection) return;
+            _selectionLost = true;
+            DebugLogger.LogState($"NAV selection: '{selected.Label}' is no longer listed — cursor reset.");
+        }
+
+        /// <summary>
+        /// Index of the row that is the same object as <paramref name="wanted"/>, or -1.
+        /// Labels alone cannot decide: numbers and "(above)" change with the player's
+        /// position. Order: identity, live object, same spot, and for things that walk
+        /// about a label only one row has (a battle reloads the objects).
+        /// </summary>
+        private int FindSameItem(List<NavItem> rows, NavItem wanted)
+        {
+            if (!string.IsNullOrEmpty(wanted.Identity))
+                return rows.FindIndex(r => r.Identity == wanted.Identity);
+
+            int index = rows.FindIndex(r => IsSameTransform(r.LiveTransform, wanted.LiveTransform));
+            if (index >= 0) return index;
+
+            float best = float.MaxValue;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                float dist = Vector3.Distance(rows[i].Position, wanted.Position);
+                if (dist > SameItemMeters) continue;
+                // Things stacked on one spot: the same label wins over the nearer one.
+                if (rows[i].Label != wanted.Label) dist += SameItemMeters;
+                if (dist < best) { best = dist; index = i; }
+            }
+            if (index >= 0 || wanted.LiveTransform is null || _currentCategoryIndex == CAT_ENEMY) return index;
+
+            var sameLabel = rows.FindAll(r => r.Label == wanted.Label);
+            return sameLabel.Count == 1 ? rows.FindIndex(r => r.Label == wanted.Label) : -1;
+        }
+
+        /// <summary>
+        /// Native object comparison: two fetches of one object can be two managed wrappers.
+        /// Works for destroyed objects too, which Unity's own == would call null.
+        /// </summary>
+        private static bool IsSameTransform(Transform a, Transform b) =>
+            a is not null && b is not null && a.Pointer == b.Pointer;
+
+        /// <summary>
+        /// Reads the row under the cursor when it silently replaced the one the player
+        /// had chosen. Returns true when it did, and the key press is then used up.
+        /// </summary>
+        private bool AnnounceReplacedSelection()
+        {
+            if (!_selectionLost) return false;
+            AnnounceCurrentItem();
             return true;
         }
 
@@ -297,6 +379,8 @@ namespace SO2RAccess
         public void NavDown()
         {
             if (!_isOpen) return;
+            _lastNavKeyTime = Time.time;
+            if (AnnounceReplacedSelection()) return;
             var cat = _categories[_currentCategoryIndex];
             if (cat.Count == 0) return;
             _currentItemIndex = (_currentItemIndex + 1) % cat.Count;
@@ -307,6 +391,8 @@ namespace SO2RAccess
         public void NavUp()
         {
             if (!_isOpen) return;
+            _lastNavKeyTime = Time.time;
+            if (AnnounceReplacedSelection()) return;
             var cat = _categories[_currentCategoryIndex];
             if (cat.Count == 0) return;
             _currentItemIndex = (_currentItemIndex - 1 + cat.Count) % cat.Count;
@@ -321,6 +407,7 @@ namespace SO2RAccess
         public void NavCategoryNext()
         {
             if (!_isOpen) return;
+            _lastNavKeyTime = Time.time;
             int next = FirstNonEmptyCategoryFrom(_currentCategoryIndex + 1);
             if (next != _currentCategoryIndex)
             {
@@ -334,6 +421,7 @@ namespace SO2RAccess
         public void NavCategoryPrev()
         {
             if (!_isOpen) return;
+            _lastNavKeyTime = Time.time;
             int prev = LastNonEmptyCategoryBefore(_currentCategoryIndex);
             if (prev != _currentCategoryIndex)
             {
@@ -346,6 +434,7 @@ namespace SO2RAccess
         /// <summary>Announces the current item as "[label], [distance] units."</summary>
         private void AnnounceCurrentItem()
         {
+            _selectionLost = false;
             var cat = _categories[_currentCategoryIndex];
             if (cat.Count == 0 || _currentItemIndex >= cat.Count) return;
             var item = cat[_currentItemIndex];
@@ -358,6 +447,7 @@ namespace SO2RAccess
         /// </summary>
         private void AnnounceCategory()
         {
+            _selectionLost = false;
             var    cat     = _categories[_currentCategoryIndex];
             string catName = _categoryNames[_currentCategoryIndex];
             if (cat.Count == 0)
@@ -405,6 +495,8 @@ namespace SO2RAccess
             _isOpen = true;
             _currentCategoryIndex = FirstNonEmptyCategoryFrom(0);
             _currentItemIndex     = 0;
+            _selectionLost        = false;
+            _lastNavKeyTime       = Time.time;
 
             var firstItem = _categories[_currentCategoryIndex][0];
             ScreenReader.Say(ItemLine("nav_open", OpeningLead(_categoryNames[_currentCategoryIndex]), firstItem));

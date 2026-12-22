@@ -128,6 +128,22 @@ namespace SO2RAccess
 
         #region Helpers
 
+        /// <summary>The game reports one cursor move several times within about 20 ms.</summary>
+        private const float SlotRepeatSeconds = 0.3f;
+
+        private static string _lastSlotText;
+        private static float _lastSlotTime;
+
+        /// <summary>Speaks a slot unless the same text was spoken a moment ago.</summary>
+        private static void SaySlot(string text)
+        {
+            float now = UnityEngine.Time.unscaledTime;
+            bool repeat = text == _lastSlotText && now - _lastSlotTime < SlotRepeatSeconds;
+            _lastSlotText = text;
+            _lastSlotTime = now;
+            if (!repeat) ScreenReader.Say(text);
+        }
+
         /// <summary>
         /// Builds and speaks a description of the focused save slot.
         /// For auto-saves uses "Auto save" as the label; for normal slots uses the
@@ -158,11 +174,11 @@ namespace SO2RAccess
 
             if (!data.isExistData)
             {
-                ScreenReader.Say(Loc.Get("load_slot_empty", slotLabel, position, total));
+                SaySlot(Loc.Get("load_slot_empty", slotLabel, position, total));
                 return;
             }
 
-            ScreenReader.Say(Loc.Get("load_slot_with_data",
+            SaySlot(Loc.Get("load_slot_with_data",
                 slotLabel,
                 data.heroName ?? "",
                 data.heroLevel ?? "",

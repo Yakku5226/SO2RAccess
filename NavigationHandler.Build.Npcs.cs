@@ -205,23 +205,10 @@ namespace SO2RAccess
                 }
             }
 
-            SortAndFilterUnreachable(npcItems, playerPos);
+            SortAndFilterUnreachable(npcItems, playerPos, false, ("nav_npc_cat_generic", "nav_npc_n"));
             SortAndFilterUnreachable(interactItems, playerPos);
             SortAndFilterUnreachable(paItems, playerPos);
             SortAndFilterUnreachable(eventNpcItems, playerPos);
-
-            // Number any NPCs that still carry the generic NPC label.
-            int npcNum = 1;
-            string genericNpcLabel = Loc.Get("nav_npc_cat_generic");
-            for (int i = 0; i < npcItems.Count; i++)
-            {
-                var item = npcItems[i];
-                if (item.Label == genericNpcLabel)
-                {
-                    item.Label = Loc.Get("nav_npc_n", npcNum++);
-                    npcItems[i] = item;
-                }
-            }
 
             _categories[CAT_NPC].AddRange(npcItems);
             _categories[CAT_INTERACTABLE].AddRange(interactItems);

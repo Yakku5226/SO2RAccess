@@ -9,7 +9,7 @@ namespace SO2RAccess
 {
     /// <summary>
     /// Developer builds only: starts one of the game's pre-rendered movies on demand,
-    /// shared by the cutscene player (mod menu) and the picture capture.
+    /// for the picture capture.
     ///
     /// The calls go through the IL2CPP runtime directly. The generated wrappers hand a
     /// "ref struct" parameter over as the boxed object instead of the struct inside it,

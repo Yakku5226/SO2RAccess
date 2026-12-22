@@ -389,37 +389,12 @@ namespace SO2RAccess
                 });
             }
 
-            SortAndFilterUnreachable(items, playerPos);
-
-            if (items.Count > 1)
-            {
-                for (int i = 0; i < items.Count; i++)
-                {
-                    var item   = items[i];
-                    item.Label = Loc.Get("nav_marker_n", i + 1);
-                    items[i]   = item;
-                }
-            }
+            SortAndFilterUnreachable(items, playerPos, false, ("nav_marker", "nav_marker_n"));
 
             // Discovered landmarks follow the undiscovered ones; nameless ones
             // are numbered among themselves.
-            SortAndFilterUnreachable(discoveredItems, playerPos);
-            int nameless = 0;
-            for (int i = 0; i < discoveredItems.Count; i++)
-            {
-                var item = discoveredItems[i];
-                if (item.Label != Loc.Get("nav_marker_discovered")) continue;
-                nameless++;
-                item.Label = Loc.Get("nav_marker_discovered_n", nameless);
-                discoveredItems[i] = item;
-            }
-            if (nameless == 1)
-            {
-                int idx = discoveredItems.FindIndex(it => it.Label == Loc.Get("nav_marker_discovered_n", 1));
-                var item = discoveredItems[idx];
-                item.Label = Loc.Get("nav_marker_discovered");
-                discoveredItems[idx] = item;
-            }
+            SortAndFilterUnreachable(discoveredItems, playerPos, false,
+                ("nav_marker_discovered", "nav_marker_discovered_n"));
 
             _categories[CAT_MARKER].AddRange(items);
             _categories[CAT_MARKER].AddRange(discoveredItems);
@@ -747,7 +722,6 @@ namespace SO2RAccess
             if (list == null) return;
 
             var items = new List<NavItem>();
-            int saveCount = 0, recoveryCount = 0;
 
             for (int i = 0; i < list.Count; i++)
             {
@@ -765,9 +739,6 @@ namespace SO2RAccess
                     ? Loc.Get("nav_save_recovery")
                     : Loc.Get("nav_save");
 
-                if (recovery) recoveryCount++;
-                else          saveCount++;
-
                 items.Add(new NavItem
                 {
                     Label         = label,
@@ -780,30 +751,8 @@ namespace SO2RAccess
                     $"recovery={recovery} dist={dist:F1}");
             }
 
-            SortAndFilterUnreachable(items, playerPos);
-
-            // Number items if there are multiples of either type.
-            if (saveCount > 1 || recoveryCount > 1)
-            {
-                int sNum = 1, rNum = 1;
-                for (int i = 0; i < items.Count; i++)
-                {
-                    var item = items[i];
-                    // Its label already names the kind and the door in the way.
-                    if (item.Unreachable) continue;
-                    if (item.Label == Loc.Get("nav_save_recovery"))
-                    {
-                        if (recoveryCount > 1)
-                            item.Label = Loc.Get("nav_save_recovery_n", rNum++);
-                    }
-                    else
-                    {
-                        if (saveCount > 1)
-                            item.Label = Loc.Get("nav_save_n", sNum++);
-                    }
-                    items[i] = item;
-                }
-            }
+            SortAndFilterUnreachable(items, playerPos, false,
+                ("nav_save", "nav_save_n"), ("nav_save_recovery", "nav_save_recovery_n"));
 
             _categories[CAT_SAVE].AddRange(items);
         }
@@ -919,7 +868,6 @@ namespace SO2RAccess
             if (list == null) return;
 
             var items = new List<NavItem>();
-            int upCount = 0, downCount = 0;
 
             for (int i = 0; i < list.Count; i++)
             {
@@ -940,8 +888,6 @@ namespace SO2RAccess
                     ? Loc.Get("nav_stairs_up")
                     : Loc.Get("nav_stairs_down");
 
-                if (isUp) upCount++; else downCount++;
-
                 items.Add(new NavItem
                 {
                     Label         = label,
@@ -954,27 +900,8 @@ namespace SO2RAccess
                     $"isUp={isUp} dist={dist:F1}");
             }
 
-            SortAndFilterUnreachable(items, playerPos);
-
-            if (upCount > 1 || downCount > 1)
-            {
-                int uNum = 1, dNum = 1;
-                for (int i = 0; i < items.Count; i++)
-                {
-                    var item = items[i];
-                    if (item.Label == Loc.Get("nav_stairs_up"))
-                    {
-                        if (upCount > 1)
-                            item.Label = Loc.Get("nav_stairs_up_n", uNum++);
-                    }
-                    else
-                    {
-                        if (downCount > 1)
-                            item.Label = Loc.Get("nav_stairs_down_n", dNum++);
-                    }
-                    items[i] = item;
-                }
-            }
+            SortAndFilterUnreachable(items, playerPos, false,
+                ("nav_stairs_up", "nav_stairs_up_n"), ("nav_stairs_down", "nav_stairs_down_n"));
 
             _categories[CAT_STAIRS].AddRange(items);
         }
@@ -993,7 +920,6 @@ namespace SO2RAccess
             if (list == null) return;
 
             var items = new List<NavItem>();
-            int openCount = 0, closedCount = 0;
 
             for (int i = 0; i < list.Count; i++)
             {
@@ -1024,8 +950,6 @@ namespace SO2RAccess
                     ? Loc.Get("nav_door_stone_open")
                     : Loc.Get("nav_door_stone_closed");
 
-                if (isOpen) openCount++; else closedCount++;
-
                 items.Add(new NavItem
                 {
                     Label         = label,
@@ -1038,27 +962,9 @@ namespace SO2RAccess
                     $"isOpen={isOpen} dist={dist:F1}");
             }
 
-            SortAndFilterUnreachable(items, playerPos);
-
-            if (openCount > 1 || closedCount > 1)
-            {
-                int oNum = 1, cNum = 1;
-                for (int i = 0; i < items.Count; i++)
-                {
-                    var item = items[i];
-                    if (item.Label == Loc.Get("nav_door_stone_open"))
-                    {
-                        if (openCount > 1)
-                            item.Label = Loc.Get("nav_door_stone_open_n", oNum++);
-                    }
-                    else
-                    {
-                        if (closedCount > 1)
-                            item.Label = Loc.Get("nav_door_stone_closed_n", cNum++);
-                    }
-                    items[i] = item;
-                }
-            }
+            SortAndFilterUnreachable(items, playerPos, false,
+                ("nav_door_stone_open", "nav_door_stone_open_n"),
+                ("nav_door_stone_closed", "nav_door_stone_closed_n"));
 
             _categories[CAT_DOOR].AddRange(items);
         }
@@ -1077,10 +983,20 @@ namespace SO2RAccess
         /// "…, no path" (chests, pickup points, contact points: a first visit to a
         /// dungeon floor the NavMesh does not connect is walked by hand, and the
         /// beacon and spoken directions need the target to exist for that).
+        /// <paramref name="numbering"/> lists (plain key, numbered key) pairs: rows that
+        /// share a plain label are numbered by distance here, after the unreachable ones
+        /// are gone but BEFORE "(above)" or "path blocked" is added, because the numbering
+        /// recognises a row by its plain label.
         /// </summary>
         private void SortAndFilterUnreachable(List<NavItem> items, Vector3 playerPos,
-            bool keepUnreachable = false)
+            bool keepUnreachable = false, params (string Key, string NumberedKey)[] numbering)
         {
+            void NumberRows()
+            {
+                foreach (var (key, numberedKey) in numbering)
+                    NumberDuplicateLabels(items, key, numberedKey);
+            }
+
             items.Sort((a, b) => a.Distance.CompareTo(b.Distance));
 
             // Reachability is decided by IsReachable() (complete NavMesh path,
@@ -1118,6 +1034,7 @@ namespace SO2RAccess
 
             if (keepUnreachable)
             {
+                NumberRows();
                 foreach (int i in unreachableIndices)
                 {
                     var item = items[i];
@@ -1133,6 +1050,7 @@ namespace SO2RAccess
                 // Warp maze: what is on this island behind an active panel stays
                 // listed; everything on another island goes, even when nothing
                 // else is left (being cut off is normal here, not a NavMesh fault).
+                NumberRows();
                 foreach (int i in unreachableIndices)
                 {
                     var item = items[i];
@@ -1153,6 +1071,7 @@ namespace SO2RAccess
                 // Kept because the NavMesh may be at fault, but a closed door on
                 // the way is a known reason and must be said (Phynal 8F switch,
                 // 2026-12-22: the only row of its category, so it had no warning).
+                NumberRows();
                 foreach (int i in unreachableIndices)
                 {
                     var item = items[i];
@@ -1173,6 +1092,7 @@ namespace SO2RAccess
                         $"pos=({items[i].Position.x:F1},{items[i].Position.y:F1},{items[i].Position.z:F1})");
                     items.RemoveAt(i);
                 }
+                NumberRows();
             }
 
             // Label items on different floors with "(above)" or "(below)" so the user

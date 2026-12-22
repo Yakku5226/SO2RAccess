@@ -128,7 +128,7 @@ namespace SO2RAccess
                 int total = charList.Count;
 
                 var charParam = bc.BattleCharacterParameter?.CharacterParameter;
-                string name = charParam?.CharacterName ?? "???";
+                string name = BattleStatusHandler.ResolveAllyName(bc);
                 int hp = charParam?.HitPoint ?? 0;
                 int hpMax = charParam?.HitPointMax ?? 0;
                 int mp = charParam?.MentalPoint ?? 0;

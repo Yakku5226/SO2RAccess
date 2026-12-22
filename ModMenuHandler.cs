@@ -43,8 +43,6 @@ namespace SO2RAccess
             Rebind,
             /// <summary>Waiting for the user to press the new key for one action.</summary>
             Capture,
-            /// <summary>A movie from the debug cutscene player is running.</summary>
-            Cutscene,
             /// <summary>Escape with unsaved key changes: Enter discards them, Escape keeps editing.</summary>
             ConfirmDiscard
         }
@@ -100,27 +98,8 @@ namespace SO2RAccess
         /// </summary>
         public void Toggle()
         {
-#if DEBUG
-            if (_screen == MenuScreen.Cutscene && IsOpen)
-            {
-                CutscenePlayer.Stop();
-                return;
-            }
-#endif
             if (IsOpen) Close();
             else Open();
-        }
-
-        /// <summary>
-        /// Per-frame housekeeping, called from Main.OnUpdate() whether the menu
-        /// is open or not. Preview loops stop on the mixer's own timer now, so
-        /// there is nothing to count down; kept as the menu's per-frame hook.
-        /// </summary>
-        public void Tick()
-        {
-#if DEBUG
-            TickCutscene();
-#endif
         }
 
         /// <summary>
@@ -131,9 +110,6 @@ namespace SO2RAccess
         {
             if (!IsOpen) return false;
 
-#if DEBUG
-            if (_screen == MenuScreen.Cutscene) return ProcessCutsceneKeyboard(kb);
-#endif
             // Sub-screens have their own key handling (Rebinding partial).
             if (_screen == MenuScreen.Capture)
             {
@@ -208,13 +184,6 @@ namespace SO2RAccess
         {
             if (!IsOpen) return false;
 
-#if DEBUG
-            if (_screen == MenuScreen.Cutscene)
-            {
-                ProcessCutsceneGamepad(gp);
-                return true;
-            }
-#endif
             // Sub-screens have their own pad handling (Rebinding partial).
             if (_screen == MenuScreen.Capture)
             {
@@ -333,7 +302,7 @@ namespace SO2RAccess
         private string FormatItem(int index)
         {
             var item = _items[index];
-            string label = item.GetLabel != null ? item.GetLabel() : Loc.Get(item.LabelKey);
+            string label = Loc.Get(item.LabelKey);
             string value = item.GetValue();
             return Loc.Get("mod_menu_item", label, value, index + 1, _items.Count);
         }
@@ -356,9 +325,6 @@ namespace SO2RAccess
                 Submenu("mod_menu_label_language_group", OpenLanguageScreen),
                 Submenu("mod_menu_label_keybinds", OpenRebindScreen)
             };
-#if DEBUG
-            if (Main.DebugMode) _items.Add(Submenu("mod_menu_label_cutscenes", OpenCutsceneScreen));
-#endif
         }
 
         /// <summary>A root row that opens a submenu when Enter is pressed.</summary>
@@ -465,8 +431,6 @@ namespace SO2RAccess
         private class ModMenuItem
         {
             public string LabelKey;
-            /// <summary>Ready-made label for rows that need a number in it. Replaces LabelKey.</summary>
-            public Func<string> GetLabel;
             public Func<string> GetValue;
             /// <summary>Left/right value change. Null for submenu rows.</summary>
             public Action<int> Change;

@@ -653,27 +653,45 @@ namespace SO2RAccess
         }
 
         /// <summary>
+        /// Plain place name behind each world map list label ("Phynal (Dungeon)" → "Phynal"),
+        /// filled by the location builder. Lets a walk or directions that only carry the
+        /// label, also across a battle, compare the real name with the enter prompt.
+        /// </summary>
+        private static readonly Dictionary<string, string> _placeNameByLabel = new();
+
+        /// <summary>
         /// True only when the world-map "Press X to enter" prompt currently on screen belongs
         /// to the location we are auto-walking to. The prompt signal is global, so this guards
         /// against a town we merely pass (e.g. Krosse City) tripping arrival for a distant target
-        /// (e.g. Mountain Palace). Nav labels may add a suffix like " (Dungeon)", so the match is
-        /// containment in either direction, case-insensitive.
+        /// (e.g. Mountain Palace).
         /// </summary>
         private bool EnterPromptMatchesTarget() => EnterPromptMatches(_autoWalkLabel);
 
-        /// <summary>The same test for any destination label (spoken directions use it too).</summary>
+        /// <summary>
+        /// The same test for any destination label (spoken directions use it too). The names
+        /// must be equal: one place name can contain another ("Phynal" / "Phynal Pier").
+        /// Containment only counts when the prompt is not the name of a different listed
+        /// place, so a prompt worded slightly differently still ends the walk.
+        /// </summary>
         private static bool EnterPromptMatches(string label)
         {
             if (!FieldPromptHandler.EnterPromptShowing) return false;
 
-            string promptLabel = FieldPromptHandler.EnterPromptLabel;
-            if (string.IsNullOrEmpty(promptLabel) || string.IsNullOrEmpty(label))
+            string prompt = FieldPromptHandler.EnterPromptLabel?.Trim();
+            if (string.IsNullOrEmpty(prompt) || string.IsNullOrEmpty(label))
                 return false;
 
-            string a = label.Trim();
-            string b = promptLabel.Trim();
-            return a.IndexOf(b, StringComparison.OrdinalIgnoreCase) >= 0
-                || b.IndexOf(a, StringComparison.OrdinalIgnoreCase) >= 0;
+            bool known = _placeNameByLabel.TryGetValue(label, out string place);
+            if (!known) place = label.Trim();
+            if (string.Equals(place, prompt, StringComparison.OrdinalIgnoreCase)) return true;
+
+            if (known)
+            {
+                foreach (string other in _placeNameByLabel.Values)
+                    if (string.Equals(other, prompt, StringComparison.OrdinalIgnoreCase)) return false;
+            }
+            return place.IndexOf(prompt, StringComparison.OrdinalIgnoreCase) >= 0
+                || prompt.IndexOf(place, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         #endregion

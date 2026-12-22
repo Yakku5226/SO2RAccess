@@ -52,7 +52,7 @@
   "_section_load_game_menu": "Load game menu",
   "load_game_screen": "Carregar jogo.",
   "load_slot_label_auto": "Salvamento automático",
-  "load_slot_with_data": "{0}. {1}, nível {2}, {3}. {4}. Tempo de jogo: {5}. {6} de {7}.",
+  "load_slot_with_data": "{0}. {1}, {2}, {3}. {4}. Tempo de jogo: {5}. {6} de {7}.",
   "load_slot_empty": "{0}. Vazio. {1} de {2}.",
   "_section_dialogue_npc_text_boxes": "Dialogue / NPC text boxes",
   "dialogue_no_name": "{0}",

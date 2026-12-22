@@ -120,7 +120,9 @@ namespace SO2RAccess
             var sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
+                bool hadSelection = TryGetSelection(out NavItem selected);
                 BuildChests(playerPos);
+                if (_currentCategoryIndex == CAT_CHEST) RestoreSelection(hadSelection, selected);
             }
             catch (Exception ex)
             {

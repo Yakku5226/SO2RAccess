@@ -272,6 +272,7 @@ namespace SO2RAccess
                                 : "nav_wm_unreachable_foot",
                             label);
                     }
+                    _placeNameByLabel[label] = NotificationHandler.StripTagsPublic(name).Trim();
                     MelonLoader.MelonLogger.Msg(
                         $"[WMReach] {name}: {verdict} ({travelMode}) — " +
                         $"{reachReason}");

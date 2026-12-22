@@ -52,7 +52,7 @@
   "_section_load_game_menu": "读取存档菜单",
   "load_game_screen": "读取存档。",
   "load_slot_label_auto": "自动存档",
-  "load_slot_with_data": "{0}。{1}，等级 {2}，{3}。{4}。游戏时间：{5}。第{6}项，共{7}项。",
+  "load_slot_with_data": "{0}。{1}，{2}，{3}。{4}。游戏时间：{5}。第{6}项，共{7}项。",
   "load_slot_empty": "{0}。空。第{1}项，共{2}项。",
   "_section_dialogue_npc_text_boxes": "对话/NPC 文本框",
   "dialogue_no_name": "{0}",

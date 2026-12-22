@@ -151,19 +151,6 @@ namespace SO2RAccess
             Log($"EVENTS searched: {loaded} of {names.Count}");
         }
 
-        private const string PlayerTestRequest = "?play";
-
-        /// <summary>Plays one movie through the cutscene player, as the mod menu does.</summary>
-        private static System.Collections.IEnumerator TestPlayer(int number)
-        {
-            if (!CutscenePlayer.Start(CutscenePlayer.All[number - 1])) yield break;
-            while (CutscenePlayer.IsBusy)
-            {
-                CutscenePlayer.Tick();
-                yield return null;
-            }
-        }
-
         private static void LogWantedMessages(string eventName, ScriptableScenarioMessage asset)
         {
             var messages = asset?.param;

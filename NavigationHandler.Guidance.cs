@@ -186,6 +186,7 @@ namespace SO2RAccess
         public void GuideTo()
         {
             if (!_isOpen) return;
+            if (AnnounceReplacedSelection()) return;
             var cat = _categories[_currentCategoryIndex];
             if (cat.Count == 0 || _currentItemIndex >= cat.Count) return;
 
@@ -399,9 +400,15 @@ namespace SO2RAccess
         /// the same native object, so reference equality would silently fail.
         /// A live destination is re-read every frame, so a followed NPC's
         /// stored position still matches the scan that just found it.
+        /// The label may have changed on the way (its number, "(above)"), so the
+        /// same native object or the very same spot counts as well.
         /// </summary>
         private bool IsSameGuideTarget(NavItem item)
         {
+            if (_currentCategoryIndex == _guideCategoryIndex
+                && (IsSameTransform(item.LiveTransform, _guideTransform)
+                    || Vector3.Distance(item.Position, _guideTarget) < 0.5f))
+                return true;
             return item.Label == _guideLabel
                 && FlatDistance(item.Position, _guideTarget) < GuideSameTargetMeters;
         }

@@ -67,6 +67,7 @@ namespace SO2RAccess
         public void AutoWalkTo()
         {
             if (!_isOpen) return;
+            if (AnnounceReplacedSelection()) return;
             var cat = _categories[_currentCategoryIndex];
             if (cat.Count == 0 || _currentItemIndex >= cat.Count) return;
 

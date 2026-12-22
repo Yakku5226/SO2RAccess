@@ -202,8 +202,6 @@ namespace SO2RAccess
             MovieCapture.Update();
             if (MovieCapture.IsUnattended) { UpdateHandlers(); return; }
 #endif
-            // Runs open or closed: ends a timed mod-menu sound preview.
-            _modMenuHandler.Tick();
             LoopMixer.Update(UnityEngine.Time.deltaTime);
             ProcessGamepad();
             if (ProcessHotkeys()) return;
@@ -571,6 +569,17 @@ namespace SO2RAccess
                 return;
             }
 
+            // Modifier let go — close the nav overlay. Tested by state and before every
+            // early return below: a release while the mod menu or the battle pause has
+            // the pad would otherwise be missed, leaving the game's D-pad blocked.
+            if (_gamepadModHeld && !ModKeys.NavModifier(gp).isPressed)
+            {
+                _gamepadModHeld = false;
+                _dpadRepeater.Reset();
+                DebugLogger.LogInput(ModKeys.NavModifierName + " release", "GamepadNavClose");
+                _navigationHandler.GamepadCloseNav();
+            }
+
             // Periodic diagnostic: dump gamepad button state every 2 seconds in debug mode.
             if (DebugMode)
             {
@@ -642,9 +651,8 @@ namespace SO2RAccess
             }
 
             var modBtn = ModKeys.NavModifier(gp);
-            bool modPressed  = modBtn.wasPressedThisFrame;
-            bool modHeld     = modBtn.isPressed;
-            bool modReleased = modBtn.wasReleasedThisFrame;
+            bool modPressed = modBtn.wasPressedThisFrame;
+            bool modHeld    = modBtn.isPressed;
 
             // Modifier just pressed — open nav overlay (only when field is free).
             if (modPressed)
@@ -660,16 +668,6 @@ namespace SO2RAccess
                 _stickDownWasActive = false;
                 DebugLogger.LogInput(ModKeys.NavModifierName, "GamepadNavOpen");
                 _navigationHandler.GamepadOpenNav();
-                return;
-            }
-
-            // Modifier just released — close nav overlay.
-            if (modReleased && _gamepadModHeld)
-            {
-                _gamepadModHeld = false;
-                _dpadRepeater.Reset();
-                DebugLogger.LogInput(ModKeys.NavModifierName + " release", "GamepadNavClose");
-                _navigationHandler.GamepadCloseNav();
                 return;
             }
 

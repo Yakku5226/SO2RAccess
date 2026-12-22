@@ -83,7 +83,17 @@ namespace SO2RAccess
             }
             // Re-applied every frame: the game sets its volume again while loading.
             Mute();
-            CutscenePlayer.HoldTitleIdleTimer();
+            HoldTitleIdleTimer();
+        }
+
+        /// <summary>
+        /// After about four minutes without input the title screen plays the opening again,
+        /// which stops a running movie and jams the player (seen 2026-12-17).
+        /// </summary>
+        private static void HoldTitleIdleTimer()
+        {
+            var title = GameSceneManager.Instance?.CurrentScene?.TryCast<TitleScene>();
+            if (title != null) title.noOperationTimer = 0f;
         }
 
         private static void ReadRequests()
@@ -135,7 +145,6 @@ namespace SO2RAccess
                 string name = request[0];
                 if (name == EventProbeRequest) { yield return LogEvents(request); continue; }
                 if (name == PortraitRequest) { yield return ExportPortraits(request); continue; }
-                if (name == PlayerTestRequest) { yield return TestPlayer(int.Parse(request[1])); continue; }
                 if (!MovieStarter.Play(name, request.Length > 1 ? request[1] : null, 0f)) continue;
 
                 float deadline = Time.unscaledTime + StartTimeoutSeconds;

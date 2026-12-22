@@ -52,7 +52,7 @@
   "_section_load_game_menu": "Load game menu",
   "load_game_screen": "Ladda spel.",
   "load_slot_label_auto": "Autosparning",
-  "load_slot_with_data": "{0}. {1}, nivå {2}, {3}. {4}. Speltid: {5}. {6} av {7}.",
+  "load_slot_with_data": "{0}. {1}, {2}, {3}. {4}. Speltid: {5}. {6} av {7}.",
   "load_slot_empty": "{0}. Tom. {1} av {2}.",
   "_section_dialogue_npc_text_boxes": "Dialogue / NPC text boxes",
   "dialogue_no_name": "{0}",

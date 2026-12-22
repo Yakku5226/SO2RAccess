@@ -40,6 +40,12 @@ namespace SO2RAccess
         private UIWorldMapLocationSelector.TabType _lastTabType = (UIWorldMapLocationSelector.TabType)(-1);
         private int _lastLocationIndex = -1;
         private int _lastPointIndex = -1;
+        /// <summary>
+        /// Whether the last spoken point row was a destination (deeper level) or a
+        /// sub-area. Both levels share one selector and one index, so the index alone
+        /// misses the step from sub-area 1 to destination 1.
+        /// </summary>
+        private bool _lastPointWasDestination;
 
         #endregion
 
@@ -311,12 +317,9 @@ namespace SO2RAccess
         {
             if (_pointSelector == null || _pointBase == null) return;
 
-            int idx = _pointBase.currentIndex;
-            if (idx == _lastPointIndex) return;
-            _lastPointIndex = idx;
-
             try
             {
+                int idx = _pointBase.currentIndex;
                 var list = _pointBase.currentDataList;
                 if (list == null || idx < 0 || idx >= list.Count) return;
 
@@ -325,6 +328,11 @@ namespace SO2RAccess
 
                 // Try fast travel destination first (deeper level).
                 var ftItem = raw.TryCast<UIWorldMapLocationListItemFastTravelData>();
+                bool isDestination = ftItem != null;
+                if (idx == _lastPointIndex && isDestination == _lastPointWasDestination) return;
+                _lastPointIndex = idx;
+                _lastPointWasDestination = isDestination;
+
                 if (ftItem != null)
                 {
                     string name = ftItem.locationName ?? "";
