@@ -37,6 +37,10 @@
 
 **Phase:** Phase 3 — Feature Implementation
 
+> 🤝 **GITHUB PULL REQUESTS (2026-12-22) — #5 and #3 MERGED LOCALLY, Debug build in Mods, NOT PUSHED, ⏳ NOT TESTED IN THE GAME.** #5 (zarvox32) = exits listed right after a map load (`NavigationHandler.MapSettle.cs`; our logs: 23 of 95 first scans had 0 exits). #3 (zarvox32) = debug keys rebindable (listed only with F12 on), question before discarding key changes, clash sound; our addition: that sound obeys the dodge sound setting. Build file: one `GameDir` (command line, else drive E, else Steam's C folder; idea from #4).
+> Not taken, reasons posted on GitHub, requests still open there: #2 (Chinese, ours is newer and larger), #4 (C default breaks this PC, rewrites the sound rules), #6 (Field of Wisdom, same as v0.6.3). Ideas from #6 for later: a beacon sound per panel colour, pressed switches stay listed.
+> TEST (F12 on): 1) enter several towns/dungeons: Exits there within about 2 seconds, door beacons too. 2) F4, key bindings: change a key, Escape asks; Escape keeps, Enter discards. 3) Pick a used key: sound + warning; with the dodge sound off only the warning. 4) Debug keys listed only with F12 on. LOG: `NAV: map settled`, `NAV:EXITWATCH`.
+
 > 🚀 **v0.7.1 RELEASED 2026-12-22 (tag v0.7.1 = 8cd3bd1, 13-file zip, Release build, pushed):** Phynal colour and shortcut doors, switches, exit sides, L'Aqua crossings, camp/title menu fixes. The game folder holds this Release build. The user played 38 minutes on the follow-up build without errors (debug off, so the door fixes stay unconfirmed; the notes say so).
 
 > 🚪 **8F TEST RESULT + FOLLOW-UP FIXES (2026-12-22) — RELEASED in v0.7.1, ⏳ FOLLOW-UPS NOT TESTED.** Test log `logs/2026-12-22_phynal_8F_test.log`. ✅ The 8F door is recognised (cause of the entry below PROVEN: the blocker belongs to `ev_shortcutdoor_01`), exits and chests behind it said "path blocked by closed door", the way over 9F West side works, the switch opened the door, the user got through.
