@@ -173,7 +173,7 @@ namespace SO2RAccess
         #region State
 
         /// <summary>The state shared with the other parts of the navigation.</summary>
-        private readonly NavigationContext _ctx = new NavigationContext();
+        private readonly NavigationContext _ctx;
 
         /// <summary>
         /// True once the player has reached the target and "Arrived" has been announced.
@@ -329,12 +329,29 @@ namespace SO2RAccess
         /// </summary>
         public bool IsAutoWalking => _ctx.IsAutoWalking || _flyActive;
 
+        /// <summary>F11: compares the scanned floor grid with the recorded breadcrumbs.</summary>
+        public void RunFloorGridAudit(Vector3 playerPos) => _ctx.Audits.RunFloorGridAudit(playerPos);
+
+        /// <summary>F11: compares the wall probe with the recorded breadcrumbs.</summary>
+        public void RunWallProbeAudit(Vector3 playerPos) => _ctx.Audits.RunWallProbeAudit(playerPos);
+
+        /// <summary>F11 on the world map: compares the wall probe with this session's trail.</summary>
+        public void RunWorldmapWallProbeAudit(Vector3 playerPos) => _ctx.Audits.RunWorldmapWallProbeAudit(playerPos);
+
+        /// <summary>F11: looks for NavMesh links that run through walls.</summary>
+        public void RunNavMeshAudit(Vector3 playerPos) => _ctx.Audits.RunNavMeshAudit(playerPos);
+
+        /// <summary>F7 on the world map: plans every route and checks it against the live collision.</summary>
+        public void RunWorldmapRouteAudit() => _ctx.Audits.RunWorldmapRouteAudit();
+
         #endregion
 
         #region Constructor
 
         public NavigationHandler()
         {
+            _ctx = new NavigationContext(this);
+            _ctx.Audits = new NavigationAudits(_ctx);
             _bridgePath = new NavMeshPath();
             _ctx.Traversal.BridgeVerifier = VerifyBreadcrumbBridge;
         }

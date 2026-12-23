@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    internal sealed partial class NavigationAudits
     {
         #region Floor map dump (F11, debug mode, field maps)
 

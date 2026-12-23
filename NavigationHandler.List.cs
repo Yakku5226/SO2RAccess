@@ -642,7 +642,7 @@ namespace SO2RAccess
                     BuildMarkers(fm.FieldLocationPointList, playerPos);
                     BuildEvents(playerPos);
                     MarkBuildPhase(sw, "markers+events");
-                    LogSubEventTable(mapID); // debug-only: all stages + unlock conditions
+                    EventTableLog.LogSubEventTable(mapID); // debug-only: all stages + unlock conditions
                     BuildSavePoints(fm.FieldSavePointList, playerPos);
                     BuildFishingSpots(playerPos);
                     MarkBuildPhase(sw, "saves+fishing");

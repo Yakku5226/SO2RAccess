@@ -102,7 +102,7 @@ namespace SO2RAccess
                     $"{WorldmapMapjumps.DescribeNearestRing(_proofMapjumps, pos)}, " +
                     (grid.IsPassable(ax, az, WorldmapGridFormat.CachedGrid.FlagFootBlocked) ? "grid cell walkable" : "GRID CELL BLOCKED") +
                     (BodyOverlapsWall(pos, mask, out Collider wall)
-                        ? $", BODY OVERLAPS '{wall.name}' L{wall.gameObject.layer} ({NavigationHandler.ColliderChain(wall)})"
+                        ? $", BODY OVERLAPS '{wall.name}' L{wall.gameObject.layer} ({BodySweep.ColliderChain(wall)})"
                         : ", body clear of the scene colliders") + ".");
             }
             Log($"Anchors: {anchors.Count} exit anchors from {records} layout records " +

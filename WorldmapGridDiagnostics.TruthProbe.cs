@@ -12,7 +12,7 @@ namespace SO2RAccess
     /// the player, compares the BAKED cell with a LIVE replay of the bake's own
     /// probe (<see cref="WorldmapGridProbe.ProbeObstacles"/>, same masks, same
     /// ground query) and with the game-body capsule
-    /// (<see cref="NavigationHandler.BodyWallClearance"/>, at the cell's stored
+    /// (<see cref="BodySweep.BodyWallClearance"/>, at the cell's stored
     /// clearance offset — the point the walk actually aims at). Built
     /// 2026-09-13 for the Arlia gate, where the grid has the town wall as open
     /// ground. Always logs the cells around the nearest fishing stand ("FOCUS"),
@@ -68,7 +68,7 @@ namespace SO2RAccess
                 int bunnyMask = GameRenderManager.LayerMaskBunnyWall;
                 int footSolidMask = footMask & ~(1 << WorldmapGridProbe.CharaWallLayer);
                 int charaWallMask = footMask & (1 << WorldmapGridProbe.CharaWallLayer);
-                int bodyMask = NavigationHandler.ResolveBodySweepMask(player, out string bodyNote);
+                int bodyMask = BodySweep.ResolveBodySweepMask(player, out string bodyNote);
 
                 Vector3 pos = player.transform.position;
                 var sb = new StringBuilder();
@@ -106,7 +106,7 @@ namespace SO2RAccess
                         // Body at the point the walk aims at: the stored clearance offset.
                         Vector3 aim = grid.GridToWorldWithClearance(ax, az);
                         c.Offset = aim.x != c.World.x || aim.z != c.World.z;
-                        c.Body = NavigationHandler.BodyWallClearance(new Vector3(aim.x, c.LiveY, aim.z), bodyMask, out c.BodyBlocker);
+                        c.Body = BodySweep.BodyWallClearance(new Vector3(aim.x, c.LiveY, aim.z), bodyMask, out c.BodyBlocker);
                         bool bodyFits = c.Body > 0f;
 
                         if (c.Open && c.Replay.FootBlocked) { absent++; c.Verdict = "ABSENT-AT-BAKE"; }

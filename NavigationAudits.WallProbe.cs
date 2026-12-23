@@ -5,12 +5,10 @@ using UnityEngine;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    internal sealed partial class NavigationAudits
     {
         #region Wall-probe audit (F11, debug mode)
 
-        /// <summary>A probe verdict this close to the walked edge's far end is not a false wall (m).</summary>
-        private const float WallAuditSlack = 0.3f;
         /// <summary>Edges shorter than this cannot be judged (probe step is 0.75 m).</summary>
         private const float WallAuditMinEdge = 0.5f;
 
@@ -119,7 +117,7 @@ namespace SO2RAccess
                 // edge at all. Counted, because an audit where that happens on most
                 // edges proves nothing (the 2026-09-06 18:29 "PASS" was exactly that).
                 if (r.Test == WallProbe.Test.NoStart) noStart++;
-                if (!r.HasObstacle || r.Distance >= dxz - WallAuditSlack) continue;
+                if (!r.HasObstacle || r.Distance >= dxz - WallProbe.WallAuditSlack) continue;
 
                 falseWalls++;
                 if (shortLink) falseShort++;

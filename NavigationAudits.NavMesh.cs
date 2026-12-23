@@ -5,7 +5,7 @@ using UnityEngine.AI;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    internal sealed partial class NavigationAudits
     {
         #region NavMesh audit (F11, debug mode, field maps)
 
@@ -75,7 +75,7 @@ namespace SO2RAccess
                 Vector3 p = nodes[a], q = nodes[b];
                 Vector3 dir = new Vector3(q.x - p.x, 0f, q.z - p.z);
                 var wall = WallProbe.ProbeDirection(p, dir, dir.magnitude, describe: true);
-                string verdict = wall.HasObstacle && wall.Distance < dir.magnitude - WallAuditSlack
+                string verdict = wall.HasObstacle && wall.Distance < dir.magnitude - WallProbe.WallAuditSlack
                     ? "wall probe agrees (link through a wall?)"
                     : "no wall on the walked link (NavMesh lies here)";
                 MelonLogger.Msg(

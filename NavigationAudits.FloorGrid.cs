@@ -7,7 +7,7 @@ using static SO2RAccess.Compass;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    internal sealed partial class NavigationAudits
     {
         #region Floor-grid audit (F11, debug mode, field maps)
 

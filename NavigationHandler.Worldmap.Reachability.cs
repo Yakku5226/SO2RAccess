@@ -41,7 +41,7 @@ namespace SO2RAccess
         /// reachability checks never rescan the scene. Town-wide detection
         /// volumes are excluded, as in the walk-target picker.
         /// </summary>
-        private readonly List<(FieldmapID fieldmapID, Vector3 position,
+        internal readonly List<(FieldmapID fieldmapID, Vector3 position,
             List<Collider> rings)> _wmMapjumpCache
             = new List<(FieldmapID, Vector3, List<Collider>)>();
 
@@ -61,7 +61,7 @@ namespace SO2RAccess
         /// with an empty ring list and refused at the gate); a plan or audit
         /// minutes later must not inherit that. Logged when still empty.
         /// </summary>
-        private void EnsureWmMapjumpCache(string context)
+        internal void EnsureWmMapjumpCache(string context)
         {
             if (WorldmapMapjumps.IsUsable(_wmMapjumpCache)) return;
             string was = _wmMapjumpCache.Count == 0 ? "empty" : "stale (destroyed colliders after a scene change)";

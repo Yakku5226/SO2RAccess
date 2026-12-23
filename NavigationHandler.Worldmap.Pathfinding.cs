@@ -103,7 +103,7 @@ namespace SO2RAccess
         /// plan, a battle resume and a stuck recalc all pass a ring point),
         /// otherwise the target alone (fishing stands, chests).
         /// </summary>
-        private IReadOnlyList<Vector3> WmRouteGoals(Vector3 target)
+        internal IReadOnlyList<Vector3> WmRouteGoals(Vector3 target)
         {
             if (_wmGoalCandidates.Exists(c => HorizontalDistance(c, target) < 0.01f))
                 return _wmGoalCandidates;
@@ -120,7 +120,7 @@ namespace SO2RAccess
         /// and still deliver the player to exactly where they can enter.
         /// Returns <paramref name="locationPos"/> unchanged if no trigger is found.
         /// </summary>
-        private Vector3 ComputeEnterTriggerTarget(Vector3 locationPos, LocalityID locality, Vector3 playerPos)
+        internal Vector3 ComputeEnterTriggerTarget(Vector3 locationPos, LocalityID locality, Vector3 playerPos)
         {
             _wmGoalCandidates.Clear();
             try
@@ -656,7 +656,7 @@ namespace SO2RAccess
 
         /// <summary>
         /// Body-capsule sweep over a planned route (see
-        /// <see cref="SweepSegmentBlocked"/>). Returns the number of
+        /// <see cref="BodySweep.SweepSegmentBlocked"/>). Returns the number of
         /// physically impassable segments, skipping those within
         /// <paramref name="goalExemptDist"/> of the goal and within
         /// <paramref name="startExemptDist"/> of the route start. When
@@ -674,7 +674,7 @@ namespace SO2RAccess
             var fm = FieldManager.Instance;
             var player = fm != null ? fm.GetControlPlayer() : null;
             if (player == null) return 0; // fail open — never block on a missing player
-            int mask = ResolveBodySweepMask(player, out _);
+            int mask = BodySweep.ResolveBodySweepMask(player, out _);
             EnsureWmMapjumpCache("route sweep");
 
             int wedges = 0, forgiven = 0;
@@ -696,7 +696,7 @@ namespace SO2RAccess
 
                 try
                 {
-                    if (!SweepSegmentBlocked(path[i], path[i + 1], mask,
+                    if (!BodySweep.SweepSegmentBlocked(path[i], path[i + 1], mask,
                             out Collider blocker, out _, out _))
                         continue;
 

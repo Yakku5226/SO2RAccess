@@ -339,7 +339,7 @@ namespace SO2RAccess
                         if (pickup == null) return "";
                         return $" item={pickup.ItemID} event='{pickup.EventFunction}' " +
                                $"progress={pickup.ScenarioProgressStart}..{pickup.ScenarioProgressEnd} " +
-                               $"disableFlags={FormatFlags(pickup.DisableFlagList)}";
+                               $"disableFlags={EventTableLog.FormatFlags(pickup.DisableFlagList)}";
                     }
                     case InteractableKind.WarpPanel:
                         return DescribeWarpPanel(gimmick);

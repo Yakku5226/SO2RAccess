@@ -18,3 +18,4 @@ Start: all tours (label start) match the baseline, except one enemy line in batt
 
 ## Block 3
 - Step 1, `NavigationContext`, `NavItem`, `NavCategory`: only moves. Tours town-shop, town, dungeon, worldmap same. Flower: one enemy stood at another spot (the compare tool ignores numbers but not a minus sign). Battle: another enemy was targeted and a vegetable was picked up with a full bag. The battle tour differs in lines like these on almost every run, also before any change (run `start`); each line was checked by hand, none comes from the code.
+- Step 2, `NavigationAudits`, `BodySweep`, `EventTableLog`: only moves. Tours town, dungeon, worldmap, flower (all with audits): same.

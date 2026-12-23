@@ -153,9 +153,18 @@ namespace SO2RAccess
         /// </summary>
         public bool AutoWalkAllowExit { get; set; }
 
+        // THE PARTS. They work together through this object and do not hold each other.
+
+        /// <summary>The class Main talks to; it still holds the field walk and everything not split off.</summary>
+        public NavigationHandler Nav { get; }
+
+        /// <summary>The debug audits (F11 on field maps, F7 and F11 on the world map): they compare what the navigation</summary>
+        public NavigationAudits Audits { get; set; }
+
         /// <summary>Starts with an empty list and no map.</summary>
-        public NavigationContext()
+        public NavigationContext(NavigationHandler nav)
         {
+            Nav = nav;
             Categories = new List<NavItem>[CAT_COUNT];
             for (int i = 0; i < CAT_COUNT; i++) Categories[i] = new List<NavItem>();
         }

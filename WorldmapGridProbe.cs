@@ -252,7 +252,7 @@ namespace SO2RAccess
             try
             {
                 var b = col.bounds;
-                return $"'{col.name}' L{col.gameObject.layer} {NavigationHandler.ColliderChain(col)} " +
+                return $"'{col.name}' L{col.gameObject.layer} {BodySweep.ColliderChain(col)} " +
                     $"y=[{b.min.y:F1},{b.max.y:F1}] active={col.gameObject.activeInHierarchy} " +
                     $"enabled={col.enabled} trigger={col.isTrigger}";
             }

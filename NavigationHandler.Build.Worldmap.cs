@@ -123,7 +123,7 @@ namespace SO2RAccess
         /// current scenario progress. Resolves display names from locality data.
         /// Matches runtime WorldmapSymbol objects for LiveTransform tracking.
         /// </summary>
-        private void BuildWorldmapLocations(Vector3 playerPos, WorldmapID wmID)
+        internal void BuildWorldmapLocations(Vector3 playerPos, WorldmapID wmID)
         {
             _ctx.Categories[CAT_LOCATION].Clear();
 

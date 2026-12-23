@@ -712,15 +712,15 @@ namespace SO2RAccess
                 Vector3 p = corners[i], q = corners[i + 1];
                 Vector3 dir = new Vector3(q.x - p.x, 0f, q.z - p.z);
                 float len = dir.magnitude;
-                if (len <= WallAuditSlack) continue;
+                if (len <= WallProbe.WallAuditSlack) continue;
                 dir /= len;
                 for (float offset = 0f; offset < len; offset += WallProbe.MaxRange)
                 {
                     float piece = Mathf.Min(WallProbe.MaxRange, len - offset);
-                    if (piece <= WallAuditSlack) break;
+                    if (piece <= WallProbe.WallAuditSlack) break;
                     Vector3 from = Vector3.Lerp(p, q, offset / len);
                     var r = WallProbe.ProbeDirection(from, dir, piece, describe: true);
-                    if (!r.HasObstacle || r.Distance >= piece - WallAuditSlack) continue;
+                    if (!r.HasObstacle || r.Distance >= piece - WallProbe.WallAuditSlack) continue;
                     if (finalLeg && len - (offset + r.Distance) < TargetBodyClearance) continue;
                     blocker = $"'{r.Collider ?? "?"}'/L{r.Layer} {r.Distance:F1} m into leg {i} " +
                               $"({p.x:F1},{p.y:F1},{p.z:F1})->({q.x:F1},{q.y:F1},{q.z:F1})";

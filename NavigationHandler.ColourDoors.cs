@@ -295,7 +295,7 @@ namespace SO2RAccess
                 return wall;
             }
             var probe = WallProbe.ProbeDirection(sides.A, through, len, describe: DebugLogger.Enabled);
-            bool blocked = probe.HasObstacle && probe.Distance < len - WallAuditSlack;
+            bool blocked = probe.HasObstacle && probe.Distance < len - WallProbe.WallAuditSlack;
             wall.Closed = door.Locked && blocked;
             note = $"sides=({sides.A.x:F1},{sides.A.z:F1})/({sides.B.x:F1},{sides.B.z:F1}) " +
                    $"probe={(blocked ? $"blocked by '{probe.Collider ?? "?"}' at {probe.Distance:F1}" : "clear")} wall={wall.Closed}";

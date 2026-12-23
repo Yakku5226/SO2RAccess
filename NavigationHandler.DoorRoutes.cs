@@ -212,9 +212,9 @@ namespace SO2RAccess
         private static bool WallBetween(Vector3 from, Vector3 to)
         {
             float length = HorizontalDistance(from, to);
-            if (length <= WallAuditSlack) return false;
+            if (length <= WallProbe.WallAuditSlack) return false;
             var probe = WallProbe.ProbeDirection(from, to - from, length);
-            return probe.HasObstacle && probe.Distance < length - WallAuditSlack;
+            return probe.HasObstacle && probe.Distance < length - WallProbe.WallAuditSlack;
         }
 
         /// <summary>

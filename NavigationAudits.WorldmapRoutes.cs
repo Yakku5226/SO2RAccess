@@ -9,28 +9,17 @@ using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
-    /// <summary>
-    /// World-map ROUTE AUDITOR (debug only, F7 on the world map). For every
-    /// location in the nav list it replays the exact auto-walk planning
-    /// pipeline (straight to the enter-trigger ring point) and
-    /// then PHYSICS-VALIDATES the planned route without walking it: the
-    /// player's body capsule is swept along every waypoint segment against
-    /// the game's live collision. Every segment the body cannot pass is a
-    /// spot where a real walk would wedge. Built 2026-07-10 after three
-    /// D1 wedge repros — one keypress replaces a full in-game walk test per
-    /// location and pinpoints every grid-vs-physics disagreement at once.
-    /// </summary>
-    public partial class NavigationHandler
+    // World-map ROUTE AUDITOR (debug only, F7 on the world map). For every
+    // location in the nav list it replays the exact auto-walk planning
+    // pipeline (straight to the enter-trigger ring point) and
+    // then PHYSICS-VALIDATES the planned route without walking it: the
+    // player's body capsule is swept along every waypoint segment against
+    // the game's live collision. Every segment the body cannot pass is a
+    // spot where a real walk would wedge. Built 2026-07-10 after three
+    // D1 wedge repros — one keypress replaces a full in-game walk test per
+    // location and pinpoints every grid-vs-physics disagreement at once.
+    internal sealed partial class NavigationAudits
     {
-        /// <summary>Capsule radius used for the audit sweep. Slightly under
-        /// the real 0.50m body so brushing a wall is not counted — only
-        /// segments the body DEFINITELY cannot pass are reported.</summary>
-        private const float AuditCapsuleRadius = 0.45f;
-        /// <summary>Vertical lift of the swept capsule: steps/slopes lower
-        /// than this are walkable and must not count as hits.</summary>
-        private const float AuditStepAllowance = 0.45f;
-        /// <summary>Player capsule height (measured: 1.70m).</summary>
-        private const float AuditBodyHeight = 1.7f;
         /// <summary>Max wedge lines logged per route.</summary>
         private const int AuditMaxWedgeLogs = 8;
         /// <summary>Fishing stands audited per water place (designated + first alternate).</summary>
@@ -68,11 +57,11 @@ namespace SO2RAccess
             int wallMask = AuditWallMask(player, sb);
 
             // Same list build the nav menu uses (logs its own [WMReach] lines).
-            BuildWorldmapLocations(playerPos, fm.WorldmapID);
-            EnsureWmMapjumpCache("route audit");
+            _ctx.Nav.BuildWorldmapLocations(playerPos, fm.WorldmapID);
+            _ctx.Nav.EnsureWmMapjumpCache("route audit");
             var locations = _ctx.Categories[CAT_LOCATION];
             sb.AppendLine($"[RouteAudit] {locations.Count} locations to audit; " +
-                $"{_wmMapjumpCache.Count} map jumps for the gate pinch rule.");
+                $"{_ctx.Nav._wmMapjumpCache.Count} map jumps for the gate pinch rule.");
             MelonLogger.Msg(sb.ToString());
             sb.Clear();
 
@@ -162,7 +151,7 @@ namespace SO2RAccess
             StringBuilder sb, out bool routed)
         {
             // 1. Same target resolution as a real walk.
-            Vector3 target = ComputeEnterTriggerTarget(locationPos, locality, playerPos);
+            Vector3 target = _ctx.Nav.ComputeEnterTriggerTarget(locationPos, locality, playerPos);
             return AuditOneTarget(label, target, playerPos, mode, wallMask, sb, out routed);
         }
 
@@ -180,7 +169,7 @@ namespace SO2RAccess
             // intermediate point). The route sweep handles gate pinches at the
             // real start via the 16m endpoint exemption and IsGatePinch logic.
             var mainLeg = WorldmapPathfinder.FindPath(playerPos,
-                WmRouteGoals(target), mode);
+                _ctx.Nav.WmRouteGoals(target), mode);
             if (mainLeg == null || mainLeg.Length == 0)
             {
                 sb.AppendLine(
@@ -235,7 +224,7 @@ namespace SO2RAccess
             {
                 try
                 {
-                    if (!SweepSegmentBlocked(leg[i], leg[i + 1], wallMask,
+                    if (!BodySweep.SweepSegmentBlocked(leg[i], leg[i + 1], wallMask,
                             out Collider blocker, out float liveY,
                             out bool hitUnresolved))
                     {
@@ -250,7 +239,7 @@ namespace SO2RAccess
                         continue;
                     }
 
-                    if (WorldmapMapjumps.IsGatePinch(_wmMapjumpCache, leg[i], blocker, out string why))
+                    if (WorldmapMapjumps.IsGatePinch(_ctx.Nav._wmMapjumpCache, leg[i], blocker, out string why))
                     {
                         // Same rule as the walk: a gate pinch is not a wedge.
                         forgiven++;
@@ -293,138 +282,6 @@ namespace SO2RAccess
                     "had unresolvable overlap hits (ignored).");
         }
 
-        /// <summary>
-        /// Physics-sweeps ONE route segment with the player's body capsule.
-        /// Returns true when a real collider blocks it (reported in
-        /// <paramref name="blocker"/>). Hits whose collider cannot be
-        /// resolved (cast started overlapping geometry — probe artifact) are
-        /// NOT counted as blocked; <paramref name="hitUnresolved"/> reports
-        /// them. The capsule stands on live ground probed from just above
-        /// the waypoint (short ray — a long ray from high up lands on
-        /// OVERHANGS above passes and sweeps inside solid rock, which is
-        /// what poisoned the 2026-07-10 audits 1 and 2).
-        /// </summary>
-        internal static bool SweepSegmentBlocked(Vector3 a, Vector3 b,
-            int wallMask, out Collider blocker, out float liveY,
-            out bool hitUnresolved)
-        {
-            blocker = null;
-            hitUnresolved = false;
-
-            var probe = new Vector3(a.x, a.y + 2f, a.z);
-            liveY = GameUtility.CalcHeight(probe, out bool ok, 8f);
-            if (!ok) liveY = a.y;
-
-            Vector3 baseA = new Vector3(a.x, liveY, a.z);
-            Vector3 dir = b - a;
-            dir.y = 0f;
-            float dist = dir.magnitude;
-            if (dist < 0.01f) return false;
-            dir /= dist;
-
-            Vector3 p1 = baseA + Vector3.up *
-                (AuditStepAllowance + AuditCapsuleRadius);
-            Vector3 p2 = baseA + Vector3.up *
-                (AuditBodyHeight - AuditCapsuleRadius);
-
-            if (!UnityEngine.Physics.CapsuleCast(p1, p2, AuditCapsuleRadius,
-                    dir, out RaycastHit hit, dist, wallMask,
-                    QueryTriggerInteraction.Ignore))
-                return false;
-
-            var col = hit.collider;
-            if (col == null)
-            {
-                hitUnresolved = true;
-                return false;
-            }
-            blocker = col;
-            return true;
-        }
-
-        /// <summary>
-        /// Horizontal distance (m) the player's body capsule can move from
-        /// <paramref name="pos"/> before a wall-mask collider stops it, over
-        /// the 8 compass directions, capped at <see cref="BodyClearanceCap"/>.
-        /// Returns 0 with <paramref name="blocker"/> set when the capsule
-        /// already overlaps a collider standing still — nobody can stand
-        /// there whatever route reaches it (2026-09-13: the Arlia stand 5 m
-        /// south of the town gate sat 0.2 m inside the town's own wall boxes;
-        /// the game's bubble ray from that cell saw water, the player never
-        /// could reach the cell). Same capsule, ground probe and mask as
-        /// <see cref="SweepSegmentBlocked"/>, so the answer matches what the
-        /// walk experiences.
-        /// </summary>
-        internal static float BodyWallClearance(Vector3 pos, int wallMask, out Collider blocker)
-        {
-            blocker = null;
-            var probe = new Vector3(pos.x, pos.y + 2f, pos.z);
-            float liveY = GameUtility.CalcHeight(probe, out bool ok, 8f);
-            if (!ok) liveY = pos.y;
-            Vector3 p1 = new Vector3(pos.x, liveY + AuditStepAllowance + StandBodyRadius, pos.z);
-            Vector3 p2 = new Vector3(pos.x, liveY + AuditBodyHeight - StandBodyRadius, pos.z);
-
-            var overlaps = UnityEngine.Physics.OverlapCapsule(p1, p2, StandBodyRadius,
-                wallMask, QueryTriggerInteraction.Ignore);
-            if (overlaps != null)
-            {
-                for (int i = 0; i < overlaps.Length; i++)
-                {
-                    if (overlaps[i] == null) continue;
-                    blocker = overlaps[i];
-                    return 0f;
-                }
-            }
-
-            float nearest = BodyClearanceCap;
-            for (int i = 0; i < BodyClearanceDirections.Length; i++)
-            {
-                if (UnityEngine.Physics.CapsuleCast(p1, p2, StandBodyRadius,
-                        BodyClearanceDirections[i], out RaycastHit hit, BodyClearanceCap,
-                        wallMask, QueryTriggerInteraction.Ignore)
-                    && hit.collider != null && hit.distance < nearest)
-                {
-                    nearest = hit.distance;
-                    blocker = hit.collider;
-                }
-            }
-            return nearest;
-        }
-
-        /// <summary>Cap (m) of <see cref="BodyWallClearance"/>: "at least this far" is all a stand needs to know.</summary>
-        internal const float BodyClearanceCap = 2f;
-
-        /// <summary>
-        /// Body radius for the standing-still fit test: the game's own character
-        /// capsule (bounds 1.0 m wide), not the route sweep's slightly slimmer
-        /// 0.45 m. A stand where the game's body does not fit cannot be stood on;
-        /// the Arlia stand at (−44.5,−414) read 0.03 m with the slim capsule and
-        /// stuck the 2026-09-09 walk. The route sweep keeps its own radius.
-        /// </summary>
-        internal const float StandBodyRadius = 0.5f;
-
-        /// <summary>The 8 compass directions the clearance casts along.</summary>
-        private static readonly Vector3[] BodyClearanceDirections =
-        {
-            new Vector3(0, 0, 1), new Vector3(0.7071f, 0, 0.7071f), new Vector3(1, 0, 0),
-            new Vector3(0.7071f, 0, -0.7071f), new Vector3(0, 0, -1), new Vector3(-0.7071f, 0, -0.7071f),
-            new Vector3(-1, 0, 0), new Vector3(-0.7071f, 0, 0.7071f),
-        };
-
-        /// <summary>Joins up to 6 ancestor names of a collider, nearest parent first (log evidence).</summary>
-        internal static string ColliderChain(Collider col)
-        {
-            if (col == null) return "(none)";
-            var parts = new System.Collections.Generic.List<string> { col.name };
-            var cur = col.transform.parent;
-            for (int i = 0; i < 6 && cur != null; i++)
-            {
-                parts.Add(cur.name);
-                cur = cur.parent;
-            }
-            return string.Join("/", parts);
-        }
-
         /// <summary>Resolves the collision mask the sweep uses: the game's
         /// LIVE per-mode wall mask plus layer 24 (streamed rock bodies —
         /// physically solid even though movement masks omit them). Falls
@@ -432,29 +289,10 @@ namespace SO2RAccess
         /// unreadable.</summary>
         private static int AuditWallMask(FieldPlayer player, StringBuilder sb)
         {
-            int mask = ResolveBodySweepMask(player, out string note);
+            int mask = BodySweep.ResolveBodySweepMask(player, out string note);
             sb.AppendLine($"[RouteAudit] {note}");
             return mask;
         }
 
-        /// <summary>Sweep-mask resolution shared by the auditor and the
-        /// pre-walk route validation in the planner.</summary>
-        internal static int ResolveBodySweepMask(FieldPlayer player,
-            out string note)
-        {
-            int mask;
-            try
-            {
-                mask = player.GetLayerMaskWall();
-                note = $"wall mask (live): 0x{mask:X8} + L24 rocks";
-            }
-            catch (Exception ex)
-            {
-                mask = (1 << 22) | (1 << 23);
-                note = $"live wall mask unreadable ({ex.Message}) — " +
-                    "using L22|L23 + L24.";
-            }
-            return mask | (1 << 24);
-        }
     }
 }

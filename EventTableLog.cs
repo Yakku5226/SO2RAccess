@@ -4,7 +4,8 @@ using System.Collections.Generic;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    /// <summary>Debug log: every sub-event of a map with the conditions that enable it.</summary>
+    internal static class EventTableLog
     {
         #region Sub-event table diagnostic (debug mode only)
 
@@ -19,7 +20,7 @@ namespace SO2RAccess
         /// Reads ParameterManager.GetSubEventParameter(FieldmapID) and
         /// UserParameter.GetSubScenarioProgress(SubScenarioID).
         /// </summary>
-        private static void LogSubEventTable(FieldmapID mapID)
+        public static void LogSubEventTable(FieldmapID mapID)
         {
             if (!DebugLogger.Enabled) return;
 
@@ -68,7 +69,7 @@ namespace SO2RAccess
         }
 
         /// <summary>Formats a scenario-flag list for the log.</summary>
-        private static string FormatFlags(Il2CppSystem.Collections.Generic.List<ScenarioFlag> flags)
+        public static string FormatFlags(Il2CppSystem.Collections.Generic.List<ScenarioFlag> flags)
         {
             if (flags == null || flags.Count == 0) return "[]";
             var names = new List<string>(flags.Count);

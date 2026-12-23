@@ -172,6 +172,8 @@ namespace SO2RAccess
         /// <summary>...and reach this far down (m): 2 m above to 2 m below the previous floor.</summary>
         private const float FloorRayLength = 4f;
 
+        /// <summary>A probe verdict this close to the walked edge's far end is not a false wall (m).</summary>
+        public const float WallAuditSlack = 0.3f;
         /// <summary>Longest reach a caller may ask for (m); the menu's wall distance slider tops out here.</summary>
         public const float MaxRange = 8f;
 

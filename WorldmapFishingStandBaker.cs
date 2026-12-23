@@ -154,7 +154,7 @@ namespace SO2RAccess
 
                 // Anchors first: a bake whose proof starts from the wrong points is
                 // worthless, and this check costs a second, not minutes.
-                int sweepMask = NavigationHandler.ResolveBodySweepMask(player, out string sweepMaskNote);
+                int sweepMask = BodySweep.ResolveBodySweepMask(player, out string sweepMaskNote);
                 var anchors = CollectAnchors(fm.FieldmapID, grid, sweepMask);
                 if (!AnchorsMatchKnownExits(wmID, fm.FieldmapID, anchors))
                 {
