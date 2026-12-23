@@ -37,6 +37,8 @@
 
 **Phase:** Phase 3 — Feature Implementation
 
+> 🤖 **TEST SYSTEM FOR THE REFACTOR READY 2026-12-23** (branch `refactor-1.0`, not pushed). A robot in Debug builds plays 11 tours in the real game (`tests/tours`, about 12 minutes together), offline tests run in 7 seconds, `tools/robot/compare_runs.py` compares with a baseline of three runs. Proven: three deliberate mistakes, a freeze and a crash were all noticed; saves unchanged after every run; no robot code in a Release build. NEXT: the refactor, in a NEW session at night, alone: follow `docs/refactor-runbook.md`; progress in `docs/refactor-progress.md`. The game folder holds the released v0.7.2 again. Seen on the way, not fixed: challenge mission rewards read "Spectacles x5,?JEWELRY,?JEWELRY,?JEWELRY".
+
 > 🚀 **v0.7.2 RELEASED 2026-12-23** (tag v0.7.2, 13-file zip, Release build): review batches 1 to 8, Maze of Tribulations, complete translations, pull requests 3 and 5. 1.0.0 stays reserved until everything else is done (user). The game folder holds this Release build; rebuild Debug for F9 and Insert bakes. OPEN TESTS: load list opening, "Failure" alone, training switch, cooking contest, fishing directions, Psynard landing, guild list twice, chest or quest reward.
 
 > 🔧 **AFTER THAT TEST, ⏳ NOT TESTED:** the load/save list waits 0.1 s on opening and reads only the settled row (was "10. Empty. 10 of 99" first); a failed creation without an item says only "Failure". REVIEW BATCHES 1 TO 8 ARE DONE; the leftovers are cleanup and speed. NEXT: the refactor, in a new session.

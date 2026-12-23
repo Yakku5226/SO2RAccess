@@ -85,11 +85,17 @@ def compare(tour, label):
         return 2, [f"cannot compare: {len(base_paths)} baseline runs, new log {'found' if path.exists() else 'missing'}"]
     new, result = read(path)
     bases = [read(p)[0] for p in base_paths]
-    if [s[0] for s in new] != [s[0] for s in bases[0]]:
-        return 2, [f"other steps than the baseline; result of the new run: {result}"]
-    if result != "passed":
-        return 1, [f"the run did not pass: {result}"]
+    if any(run[1] != "passed" for run in map(read, base_paths)):
+        return 2, ["cannot compare: a baseline run did not pass"]
+    titles = [step[0] for step in bases[0]]
+    if [step[0] for step in new] != titles[:len(new)]:
+        return 2, [f"the tour has other steps than the baseline; result of the new run: {result}"]
     out = []
+    if result != "passed":
+        # Still compare the steps it reached: the first difference is usually the cause.
+        out.append(f"the run did not pass: {result or 'no result, crashed or frozen'}; steps reached: {len(new)} of {len(titles)}")
+    elif len(new) != len(titles):
+        return 2, ["the run passed with fewer steps than the baseline"]
     for i, (title, spoken, other) in enumerate(new):
         out += step_differences(title, [b[i][1] for b in bases], spoken)
         out += step_differences(title + " [log]", [sorted(b[i][2]) for b in bases], sorted(other))

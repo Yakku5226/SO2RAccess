@@ -11,7 +11,8 @@ rule (500 lines is no limit), and working code is not changed only to look nicer
 ## Start (while the user is still there)
 
 1. Model gate of CLAUDE.md. Then `git checkout refactor-1.0`.
-2. `powershell tools\robot\Check-Start.ps1`. Every STOP line must be solved. NOTE lines: tell the user.
+2. `powershell -File tools\robot\Check-Start.ps1`. Every STOP line must be solved. NOTE lines: tell the user.
+   Uncommitted files under `traversals\` come from the user's own play: commit them.
 3. Start `tools\robot\Keep-Awake.ps1` as a background task and leave it running.
 4. Debug build, offline tests, then one tour through the game: `Run-Tours.ps1 -Label start -Tours camp-items`.
 5. If all is good: play the "task complete" sound and tell the user "All checks passed, you can go to bed."
@@ -28,7 +29,14 @@ rule (500 lines is no limit), and working code is not changed only to look nicer
 - Tours: `tools\robot\Run-Tours.ps1 -Label NAME [-Tours a,b]`, about one minute each, one game at a time. Run them as a
   background task. Steps are explained in `TestRobot.Steps.cs`, tours are in `tests\tours`.
 - Compare: `python tools\robot\compare_runs.py NAME [tour ...]`. `--noise` shows what the baseline cannot check.
+  A run that failed is compared up to the step it reached; the first difference is usually the cause.
+  Known noise in the baseline: enemies that move (flower, battle), battle events, one wall count in the town audit.
 - New baseline: labels base1, base2, base3 (three full runs of the same build).
+- The baseline of 2026-12-23 (base1 to base3, commit f989f9f) is in `logs\robot` (not in git). Proven on that day: three
+  deliberate mistakes (missing heading, missing hook, wrong walk target) were all reported; so were a freeze and a crash.
+- A run frozen before the first `[ROBOT]` line has not reached the mod's code: MelonLoader's web request did that twice and
+  is now switched off. Repeat such a run once; twice in a row counts as a problem of the change.
+- Always use absolute paths or `Set-Location` first: a `cd` in one command carries over to the next.
 - Exit codes of a run: 0 passed, 1 failed, 2 crashed, 3 frozen, 4 not started, 5 PLAYER DATA CHANGED.
   **Code 5: stop all runs for the night**, restore from `E:\Mod projects\StarOcean-backups`, write it at the top of the report.
 
