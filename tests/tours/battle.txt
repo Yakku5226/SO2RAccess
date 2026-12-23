@@ -1,0 +1,16 @@
+load 99
+# Smoke test: walk into an enemy, open the battle menus. Every battle differs, so only new kinds of lines count.
+sleep 1
+find CategoryNext "Enemies" 12
+nav Walk
+wait-battle 90
+sleep 4
+press BattleMenu
+list Down 4
+press Decision
+list Down 3
+press Cancel 2
+press Start
+list Down 4
+press Cancel
+sleep 5

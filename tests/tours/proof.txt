@@ -1,7 +1,0 @@
-# First proof: load, open the camp menu, read its rows, quit.
-load 4
-press CampMenu
-wait-camp 10
-list Down 15
-press Cancel
-wait-field 15

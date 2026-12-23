@@ -1,0 +1,2 @@
+# The runner must report code 2.
+selftest crash

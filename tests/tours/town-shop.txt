@@ -1,0 +1,16 @@
+load 4
+sleep 1
+find CategoryNext "Exits" 12
+find ItemNext "Antique Shop" 20
+nav Walk
+wait-walk 90
+sleep 3
+wait-field 40
+sleep 1
+find CategoryNext "NPCs" 12
+nav ItemNext
+nav ItemNext
+nav Walk
+wait-walk 40
+press Decision 4
+list Down 5

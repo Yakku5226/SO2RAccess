@@ -1,0 +1,2 @@
+# Must be refused with code 1: this is the user's own game.
+load 9

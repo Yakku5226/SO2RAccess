@@ -25,6 +25,9 @@ namespace SO2RAccess
         ///   load SLOT               title screen to the field; allowed slots only
         ///   wait-field SECONDS      until the player can walk
         ///   wait-camp SECONDS       until the camp menu is open
+        ///   wait-battle SECONDS     until a battle has started
+        ///   camp "NAME"             opens the camp menu afresh and enters the row NAME
+        ///   field                   leaves every menu with Cancel until the player can walk
         ///   press ACTION [TIMES]    a GameInputManager.InputAction
         ///   until ACTION "TEXT" MAX press until a message contains TEXT
         ///   list ACTION MAX         press until the first message of the list comes again
@@ -35,6 +38,7 @@ namespace SO2RAccess
         ///   wait-text "TEXT" SECONDS
         ///   audit field|worldmap
         ///   sleep SECONDS
+        ///   selftest freeze|crash   proves that the runner script notices both
         /// </summary>
         private static IEnumerator RunStep(string line)
         {
@@ -50,6 +54,9 @@ namespace SO2RAccess
                 case "load": yield return LoadSlot(Word(1)); break;
                 case "wait-field": yield return WaitUntil(FieldState.IsFieldFree, Number(1, 30f), "field not free"); break;
                 case "wait-camp": yield return WaitUntil(() => CampMenuHandler.IsCampOpen, Number(1, 10f), "camp menu not open"); break;
+                case "wait-battle": yield return WaitUntil(IsBattle, Number(1, 60f), "no battle"); break;
+                case "camp": yield return OpenCampRow(Word(1)); break;
+                case "field": yield return LeaveMenus(); break;
                 case "press":
                     for (int i = 0; i < (int)Number(2, 1f); i++) yield return PressAndSettle(Action(Word(1)));
                     break;
@@ -64,6 +71,10 @@ namespace SO2RAccess
                 case "wait-text": yield return WaitUntil(() => Spoken(Word(1)), Number(2, 10f), $"'{Word(1)}' was not spoken"); break;
                 case "audit": yield return Audit(Word(1)); break;
                 case "sleep": yield return new WaitForSecondsRealtime(Number(1, 1f)); break;
+                case "selftest":
+                    if (Word(1) == "freeze") System.Threading.Thread.Sleep(System.Threading.Timeout.Infinite);
+                    Environment.FailFast("robot self test");
+                    break;
                 default: _failure = "unknown step"; break;
             }
         }
@@ -77,6 +88,8 @@ namespace SO2RAccess
         /// <summary>True when the text was the last message or one of the current step.</summary>
         private static bool Spoken(string part) =>
             Contains(_lastSpoken, part) || _spokenInStep.Exists(t => Contains(t, part));
+
+        private static bool IsBattle() => BattleManager.Instance?.battlePlayerList?.Count > 0;
 
         private static IEnumerator WaitUntil(Func<bool> done, float seconds, string problem)
         {
@@ -112,6 +125,33 @@ namespace SO2RAccess
         {
             yield return Tap(action);
             yield return Settle();
+        }
+
+        private static IEnumerator LeaveMenus()
+        {
+            for (int i = 0; i < 12 && !FieldState.IsFieldFree(); i++)
+            {
+                yield return PressAndSettle(GameInputManager.InputAction.Cancel);
+                if (_failure != null) yield break;
+            }
+            yield return WaitUntil(FieldState.IsFieldFree, 5f, "menus do not close");
+        }
+
+        private static readonly string[] _lowerCampRows = { "Status", "Missions", "Database", "System" };
+
+        private static IEnumerator OpenCampRow(string name)
+        {
+            yield return LeaveMenus();
+            if (_failure != null) yield break;
+            yield return PressAndSettle(GameInputManager.InputAction.CampMenu);
+            yield return WaitUntil(() => CampMenuHandler.IsCampOpen, 10f, "camp menu not open");
+            if (_failure != null) yield break;
+            // Ten rows and the cursor starts at the top: the lower half is nearer going up.
+            bool lower = Array.IndexOf(_lowerCampRows, name) >= 0;
+            yield return Until(() => PressAndSettle(lower ? GameInputManager.InputAction.Up
+                : GameInputManager.InputAction.Down), name + ",", 12);
+            if (_failure != null) yield break;
+            yield return PressAndSettle(GameInputManager.InputAction.Decision);
         }
 
         private static IEnumerator Until(Func<IEnumerator> press, string text, int max)

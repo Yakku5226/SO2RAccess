@@ -21,6 +21,7 @@ $request = Join-Path $modData 'test_robot.txt'
 $latest = Join-Path $game 'MelonLoader\Latest.log'
 $backups = 'E:\Mod projects\StarOcean-backups'
 $tourFile = Join-Path $repo "tests\tours\$Tour.txt"
+if (-not (Test-Path -LiteralPath $tourFile)) { $tourFile = Join-Path $repo "tests\selftest\$Tour.txt" }
 $outDir = Join-Path $repo 'logs\robot'
 
 function Get-SaveState {

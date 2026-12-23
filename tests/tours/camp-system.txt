@@ -1,0 +1,24 @@
+load 4
+# Missions and the game's own settings screens.
+camp "Missions"
+press Decision
+list Down 5
+press PageRight 2
+press Cancel
+press Down
+press Decision
+list Down 5
+camp "System"
+until Down "Settings," 5
+press Decision
+list Down 10
+press Decision
+list Down 5
+press Cancel
+until Down "Controller Settings" 10
+press Decision
+list Down 5
+press Cancel
+until Down "Keyboard" 10
+press Decision
+list Down 5
