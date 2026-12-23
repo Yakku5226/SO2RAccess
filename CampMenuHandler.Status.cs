@@ -582,7 +582,7 @@ namespace SO2RAccess
                     var entry = dataList[i];
                     if (entry == null) continue;
 
-                    string charName = (i < otherNames.Count) ? otherNames[i] : $"Character {i + 1}";
+                    string charName = (i < otherNames.Count) ? otherNames[i] : Loc.Get("character_n", i + 1);
                     int percentage = (int)(entry.favorabilityRating * 100);
 
                     DebugLogger.LogGameValue($"CampStatus.friendship[{i}]",

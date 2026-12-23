@@ -159,7 +159,7 @@ namespace SO2RAccess
         /// readable (game still loading, or a transient IL2CPP hiccup — both
         /// resolve on a later poll). A hard failure is logged once.
         /// </summary>
-        private static int TryReadGameLanguage()
+        internal static int TryReadGameLanguage()
         {
             try
             {

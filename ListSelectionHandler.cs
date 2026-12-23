@@ -318,6 +318,13 @@ namespace SO2RAccess
                 && Time.unscaledTime - t <= window;
         }
 
+        /// <summary>True if a row of <paramref name="typeName"/> was selected later than any row of <paramref name="otherType"/>.</summary>
+        public static bool WasSelectedAfter(string typeName, string otherType)
+        {
+            return _lastSelectedByType.TryGetValue(typeName, out float t)
+                && (!_lastSelectedByType.TryGetValue(otherType, out float other) || t > other);
+        }
+
         #endregion
 
         #region Text Reading

@@ -15,6 +15,27 @@ namespace SO2RAccess
         /// <summary>Extracts the name from sprite tags (e.g. "&lt;sprite name=R1&gt;" → "R1").</summary>
         private static readonly Regex _spriteNameExtractor = new Regex(
             @"<sprite\s+name\s*=\s*([^>]+?)>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        /// <summary>The word the game shows in an empty text field, in each of its text languages.</summary>
+        private static readonly HashSet<string> _nonePlaceholders =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { "None", "なし", "Aucun", "Aucune", "Keine", "Keiner", "Nessuno", "Nessuna",
+              "Ninguno", "Ninguna", "无", "無", "없음", "-", "---" };
+
+        /// <summary>
+        /// True when a game text field holds nothing worth speaking: it is empty or
+        /// consists only of the game's word for "none".
+        /// </summary>
+        public static bool IsNone(string text) =>
+            string.IsNullOrWhiteSpace(text) || _nonePlaceholders.Contains(text.Trim().TrimEnd('.'));
+
+        /// <summary>
+        /// Marks the end of a button name that touches the next word, so "L1" + "Combo
+        /// Link" is read "L1 Combo Link". See <see cref="StripTags"/>.
+        /// </summary>
+        private const char SpriteEnd = '\u0001';
+        private static readonly Regex _spriteJoinedToWord = new Regex(
+            SpriteEnd + "((?:<[^>]+>)*)(?=[A-Za-z])", RegexOptions.Compiled);
+
         /// <summary>Strips any remaining rich text tags from game strings.</summary>
         private static readonly Regex _tagStripper = new Regex("<[^>]+>", RegexOptions.Compiled);
         /// <summary>Controller-type prefixes stripped from sprite names for readability.</summary>
@@ -37,16 +58,25 @@ namespace SO2RAccess
         }
 
         /// <summary>
-        /// Cleans rich text from a game string. Sprite tags have their name
-        /// extracted (e.g. "&lt;sprite name=R1&gt;" → "R1"), then any remaining
-        /// tags are stripped.
+        /// Cleans rich text from a game string. Sprite tags become the plain button
+        /// name ("&lt;sprite name=PS4_Cross&gt;" → "Cross"), then any remaining tags
+        /// are stripped.
         /// </summary>
         public static string StripTags(string text)
         {
             if (string.IsNullOrEmpty(text)) return text;
-            text = _spriteNameExtractor.Replace(text, "$1");
+            text = _spriteNameExtractor.Replace(text, m => StripControllerPrefix(m.Groups[1].Value) + SpriteEnd);
+            text = _spriteJoinedToWord.Replace(text, "$1 ").Replace(SpriteEnd.ToString(), "");
             text = _tagStripper.Replace(text, "");
             return text.Trim();
+        }
+
+        /// <summary>Visible text of a game text field without rich-text tags, "" when absent.</summary>
+        public static string ReadText(GameText field)
+        {
+            if (field == null) return "";
+            try { return StripTags(((Il2CppTMPro.TMP_Text)field).text ?? ""); }
+            catch { return ""; } // the field was destroyed with its window
         }
 
         /// <summary>
@@ -75,6 +105,25 @@ namespace SO2RAccess
         /// <summary>Removes sprite tags outright (the button icon of a prompt), unlike <see cref="StripTags"/> which keeps their name.</summary>
         private static readonly Regex _spriteTagRemover = new Regex("<sprite[^>]*>", RegexOptions.Compiled);
 
+        /// <summary>First letter large, the rest small: "CLAUDE" → "Claude", for names read out of ids.</summary>
+        public static string Capitalize(string text) =>
+            string.IsNullOrEmpty(text) ? text : char.ToUpperInvariant(text[0]) + text.Substring(1).ToLowerInvariant();
+
+        /// <summary>A party member's name in the game's language, from the id when the game has none.</summary>
+        public static string CharacterName(PlayerID playerID)
+        {
+            try
+            {
+                string name = ParameterManager.Instance?.UserParameter?.GetCharacterParameter(playerID)?.CharacterName;
+                if (!string.IsNullOrEmpty(name)) return name;
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.LogState($"TextUtil.CharacterName({playerID}): {ex.Message}");
+            }
+            return Capitalize(playerID.ToString());
+        }
+
         /// <summary>
         /// Parses a charaNameID key into a readable enemy name.
         /// e.g. "CHARA_LIZARDAXE" → "Lizardaxe", "MON_VOPALBUNNY" → "Vopalbunny".
@@ -92,7 +141,7 @@ namespace SO2RAccess
 
             if (string.IsNullOrEmpty(name)) return key;
 
-            return char.ToUpper(name[0]) + name.Substring(1).ToLower();
+            return Capitalize(name);
         }
 
         /// <summary>
@@ -156,24 +205,20 @@ namespace SO2RAccess
                     if (IsRealName(resolved, nameID)) return StripTags(resolved);
                 }
 
-                // A numeric key ("0813") is not readable text: report no name so the
-                // caller uses its own fallback instead of speaking an id (log 2026-09-28).
-                bool digitsOnly = true;
-                foreach (char c in nameID) if (c < '0' || c > '9') { digitsOnly = false; break; }
-                if (digitsOnly)
+                string fallback = nameID;
+                if (fallback.StartsWith("ITEM_", StringComparison.OrdinalIgnoreCase))
+                    fallback = fallback.Substring(5);
+
+                // A numeric key ("0813", "ITEM_0024") is not readable text: report no name so
+                // the caller uses its own fallback instead of speaking an id (log 2026-09-28).
+                if (!IsRealName(fallback, null))
                 {
                     DebugLogger.LogState($"TextUtil.ResolveItemName({itemID}): key '{nameID}' has no text.");
                     return null;
                 }
 
                 // Fallback: parse key (e.g. "ITEM_BLUEBERRY" → "Blueberry").
-                string fallback = nameID;
-                if (fallback.StartsWith("ITEM_", StringComparison.OrdinalIgnoreCase))
-                    fallback = fallback.Substring(5);
-                fallback = fallback.Replace('_', ' ');
-                if (fallback.Length > 0)
-                    fallback = char.ToUpper(fallback[0]) + fallback.Substring(1).ToLower();
-                return fallback;
+                return Capitalize(fallback.Replace('_', ' '));
             }
             catch (Exception ex)
             {
@@ -288,7 +333,7 @@ namespace SO2RAccess
         {
             while (sb.Length > 0 && sb[sb.Length - 1] == ' ') sb.Length--;
             if (sb.Length > 0 && sb[sb.Length - 1] == '.') sb.Length--;
-            sb.Append(". ").Append(index + 1).Append(" of ").Append(count).Append('.');
+            sb.Append(". ").Append(Loc.Get("camp_item_position", index + 1, count));
         }
     }
 }

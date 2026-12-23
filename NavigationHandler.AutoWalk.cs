@@ -43,6 +43,7 @@ namespace SO2RAccess
         private Vector3? _fieldResumeFacePosition;
         private bool _fieldResumeIsCounter;
         private bool _fieldResumeIsFishing;
+        private CrossingKind _fieldResumeCrossing;
         private FieldmapID _fieldResumeMapId;
 
         /// <summary>
@@ -71,6 +72,7 @@ namespace SO2RAccess
 
             // A new explicit walk supersedes any pending battle-resume.
             ClearFieldResume();
+            ClearWorldmapResume();
 
             var item = cat[_currentItemIndex];
 
@@ -167,11 +169,7 @@ namespace SO2RAccess
             _autoWalkCrossing       = item.Crossing;
             _autoWalkDifferentFloor = !IsOnTargetLevel(playerPos.y, item.Position);
             _autoWalkCategoryIndex = _currentCategoryIndex;
-            _isAutoWalking       = true;
-            _autoWalkArrived     = false;
-            _autoWalkArrivalAnnounced = false;
-            _pathExhaustRecalcs  = 0;
-            _staticIsAutoWalking = true;
+            ActivateWalk();
 
             // Initialize stuck detection.
             if (_isWorldmap)
@@ -184,11 +182,7 @@ namespace SO2RAccess
             }
             else
             {
-                _fieldStuckTimer            = 0f;
-                _fieldLastStuckCheckPos     = playerPos;
-                _fieldStuckRecalcAttempted  = false;
-                _isAvoidingObstacle         = false;
-                _avoidanceAttempt           = 0;
+                ResetFieldWalkState(playerPos);
             }
 
             // Close the list — the player is now running, not browsing. The
@@ -219,6 +213,32 @@ namespace SO2RAccess
                 $"NAV auto-walk started. target={item.Label} " +
                 $"pos=({item.Position.x:F1},{item.Position.y:F1},{item.Position.z:F1}) " +
                 $"waypoints={_pathCorners.Length}");
+        }
+
+        /// <summary>
+        /// Switches the walk on with nothing remembered from an earlier one. Shared by
+        /// a new walk and both battle resumes, so none of them can miss a reset.
+        /// </summary>
+        private void ActivateWalk()
+        {
+            _isAutoWalking            = true;
+            _autoWalkArrived          = false;
+            _autoWalkArrivalAnnounced = false;
+            _pathExhaustRecalcs       = 0;
+            _staticIsAutoWalking      = true;
+        }
+
+        /// <summary>Fresh stuck and obstacle state for a walk on a field map.</summary>
+        private void ResetFieldWalkState(Vector3 playerPos)
+        {
+            _fieldStuckTimer            = 0f;
+            _fieldLastStuckCheckPos     = playerPos;
+            _fieldStuckRecalcAttempted  = false;
+            _isAvoidingObstacle         = false;
+            _avoidanceAttempt           = 0;
+            // The sensor's stuck clock runs on through a battle: without this a resumed
+            // walk counted as wedged at once and began with a detour (log 2026-12-23).
+            _spatialSensor.Reset();
         }
 
         /// <summary>
@@ -307,6 +327,7 @@ namespace SO2RAccess
             _fieldResumeFacePosition  = _autoWalkFacePosition;
             _fieldResumeIsCounter     = _autoWalkIsCounter;
             _fieldResumeIsFishing     = _autoWalkIsFishing;
+            _fieldResumeCrossing      = _autoWalkCrossing;
             try { _fieldResumeMapId = FieldManager.Instance?.currentFieldmapID ?? FieldmapID.INVALID; }
             catch { _fieldResumeMapId = FieldmapID.INVALID; }
             DebugLogger.LogState(
@@ -411,6 +432,7 @@ namespace SO2RAccess
             catch (Exception ex)
             {
                 DebugLogger.LogState($"NAV field resume: path error: {ex.Message}");
+                ScreenReader.Say(Loc.Get("nav_autowalk_unreachable", _fieldResumeLabel));
                 ClearFieldResume();
                 return;
             }
@@ -418,6 +440,8 @@ namespace SO2RAccess
             if (!pathFound)
             {
                 DebugLogger.LogState("NAV field resume: no path after battle, discarding.");
+                // The player expects the walk to go on: say why it does not.
+                ScreenReader.Say(Loc.Get(PathFailKey(false), _fieldResumeLabel));
                 ClearFieldResume();
                 return;
             }
@@ -428,18 +452,12 @@ namespace SO2RAccess
             _autoWalkIsCounter      = _fieldResumeIsCounter;
             _autoWalkFacePosition   = _fieldResumeFacePosition;
             _autoWalkIsFishing      = _fieldResumeIsFishing;
+            _autoWalkCrossing       = _fieldResumeCrossing;
             _autoWalkDifferentFloor = !IsOnTargetLevel(playerPos.y, target);
             _autoWalkCategoryIndex  = _fieldResumeCategoryIndex;
-            _isAutoWalking          = true;
-            _autoWalkArrived        = false;
-            _staticIsAutoWalking    = true;
             _isWorldmap             = false;
-
-            _fieldStuckTimer            = 0f;
-            _fieldLastStuckCheckPos     = playerPos;
-            _fieldStuckRecalcAttempted  = false;
-            _isAvoidingObstacle         = false;
-            _avoidanceAttempt           = 0;
+            ActivateWalk();
+            ResetFieldWalkState(playerPos);
             ResetLivelockState();
             _carveRefreshTimer          = CarverRefreshInterval; // first placement at once
 
@@ -923,6 +941,7 @@ namespace SO2RAccess
         /// </summary>
         private string PathFailKey(bool onWorldmap)
         {
+            if (onWorldmap && WorldmapPathfinder.LastGridMissing) return "nav_wm_grid_missing";
             if (_lastPathBlockedByExit) return "nav_autowalk_route_exits";
             if (_lastPathBlockedByWarp) return "nav_autowalk_route_warp";
             if (!onWorldmap && AnyColourDoorLocked)
@@ -1060,6 +1079,7 @@ namespace SO2RAccess
             _lastPathBlockedByExit = false;
             _lastPathBlockedByWarp = false;
             _lastPathBlockedByBarrier = false;
+            _pathBentAroundChests = false;
             _lastPathWasPartial = false;
             _lastPathFromTraversal = false;
 
@@ -1167,6 +1187,11 @@ namespace SO2RAccess
                 }
                 if (corners == null) return false;
             }
+
+            // The NavMesh does not know the chests (ChestDetour.cs). Recorded routes
+            // were walked with the chests in place.
+            if (!fromTraversal && !_lastPathUnverified)
+                corners = AroundChests(corners, targetPos);
 
             // Hard map-exit barrier. NavMesh paths are tested whole; recorded
             // routes only on their unwalked final leg to the target.

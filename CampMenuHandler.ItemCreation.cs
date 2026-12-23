@@ -151,6 +151,9 @@ namespace SO2RAccess
             _icResultSeenSig = GetResultSignature();
 
             _icActionState.Reset();
+            _icRowsPolledOnly = false;
+            _icListWasOnTop = false;
+            _icLastRowName = null;
             _icActiveSelector = null;
             _icActionListBase = null;
             _icLastCharTab = -1;
@@ -646,11 +649,13 @@ namespace SO2RAccess
                 // skill selection selector (the cursor is on the skill whose screen
                 // just opened). data.categoryName is localized — never compare it.
                 _icActiveSkillId = ReadCurrentSpecialSkillId();
+                _icRowsPolledOnly = true;
                 DebugLogger.LogState($"CampIC: creation hook (no items): '{data.categoryName ?? "?"}', activeSkillId={_icActiveSkillId}");
                 return;
             }
 
             _icCreationHookFired = true;
+            _icRowsPolledOnly = false;
             _icActiveSkillId = SpecialSkillID.INVALID; // Regular creation skill, clear special category.
 
             var sb = new StringBuilder();
@@ -728,7 +733,7 @@ namespace SO2RAccess
                     {
                         var actionItem = alist[aidx]?.TryCast<UISpecialSkillConsumeListItemData>();
                         string need = ReadConsumeRequirement(actionItem);
-                        if (!string.IsNullOrEmpty(need))
+                        if (!string.IsNullOrEmpty(need) && need != Loc.Get("ic_consumes", catName))
                         {
                             if (sb.Length > 0) sb.Append(". ");
                             sb.Append(need);

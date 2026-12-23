@@ -121,13 +121,13 @@ namespace SO2RAccess
                 var sb = new StringBuilder();
                 sb.Append(name).Append(" x").Append(count).Append(". ");
 
-                if (!string.IsNullOrEmpty(effect))
+                if (!TextUtil.IsNone(effect))
                     AppendSentence(sb, effect);
                 if (!string.IsNullOrEmpty(description))
                     AppendSentence(sb, description);
-                if (!string.IsNullOrEmpty(factorName))
+                if (!TextUtil.IsNone(factorName))
                     sb.Append(Loc.Get("camp_item_factor", factorName)).Append(". ");
-                if (!string.IsNullOrEmpty(factorInfo))
+                if (!TextUtil.IsNone(factorInfo))
                     AppendSentence(sb, factorInfo);
 
                 sb.Append(Loc.Get("camp_item_position", idx + 1, total));

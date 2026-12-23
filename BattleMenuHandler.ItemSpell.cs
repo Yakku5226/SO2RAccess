@@ -97,7 +97,7 @@ namespace SO2RAccess
                 {
                     var itemData = dataList[idx]?.TryCast<UIBattleItemListItemData>();
                     if (itemData != null)
-                        name = ResolveItemName(itemData.itemID);
+                        name = TextUtil.ResolveItemName(itemData.itemID);
                 }
 
                 if (string.IsNullOrEmpty(name)) name = "???";
@@ -121,21 +121,6 @@ namespace SO2RAccess
             {
                 DebugLogger.LogState($"BattleMenuHandler.AnnounceItem error: {ex.Message}");
             }
-        }
-
-        private static string ResolveItemName(int itemID)
-        {
-            try
-            {
-                var pm = ParameterManager.Instance;
-                if (pm == null) return null;
-                var param = pm.GetItemParameter(itemID);
-                if (param == null) return null;
-                string nameKey = param.ItemNameID;
-                if (string.IsNullOrEmpty(nameKey)) return null;
-                return pm.GetItemMessage(nameKey);
-            }
-            catch { return null; }
         }
 
         private static int ResolveItemCount(int itemID)

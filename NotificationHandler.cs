@@ -30,12 +30,6 @@ namespace SO2RAccess
 
         private bool _patchesApplied = false;
 
-        /// <summary>Extracts the name from sprite tags (e.g. "&lt;sprite name=PS4_Cross&gt;" → "Cross").</summary>
-        private static readonly Regex _spriteNameExtractor = new Regex(
-            @"<sprite\s+name\s*=\s*([^>]+?)>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        /// <summary>Strips any remaining rich text tags from game strings.</summary>
-        private static readonly Regex _tagStripper = new Regex("<[^>]+>", RegexOptions.Compiled);
-
         /// <summary>
         /// Set to true by DialogPresenter_Setup_Postfix so that the immediate
         /// SelectChoices call made during Setup initialization is suppressed.
@@ -244,6 +238,13 @@ namespace SO2RAccess
                         new Type[] { typeof(UIFieldInformationStackDataBase) }),
                     postfix: new HarmonyMethod(typeof(NotificationHandler),
                         nameof(FieldInformationStack_ShowInformation_Postfix))
+                );
+
+                // Whose level went up (all by-value parameters, safe to hook).
+                harmony.Patch(
+                    AccessTools.Method(typeof(UIFieldController), nameof(UIFieldController.ShowLevelUpInformation)),
+                    prefix: new HarmonyMethod(typeof(NotificationHandler),
+                        nameof(ShowLevelUpInformation_Prefix))
                 );
 
                 // Relationship change after a private action. The game queues the
@@ -502,6 +503,9 @@ namespace SO2RAccess
                 }
 
                 string announcement = sb.ToString().Trim();
+                // A popup without a sentence of its own would be a bare "Paper Scrap".
+                if (string.IsNullOrEmpty(msg) && appended > 0)
+                    announcement = Loc.Get("overflow_obtained", announcement);
                 if (!string.IsNullOrEmpty(announcement))
                 {
                     // High priority: reward popups must not be choked by the skill
@@ -879,7 +883,7 @@ namespace SO2RAccess
                 // Generic text notification (EXP, Fol, level-up, talent, etc.).
                 if (!string.IsNullOrEmpty(info))
                 {
-                    QueueNotification(info);
+                    QueueNotification(NameLevelUp(info));
                     DebugLogger.LogGameValue("FieldInfoStack", $"info='{info}'");
                 }
             }
@@ -888,6 +892,43 @@ namespace SO2RAccess
                 MelonLogger.Warning(
                     $"FieldInformationStack_ShowInformation_Postfix: {ex.Message}");
             }
+        }
+
+        /// <summary>Level-ups announced by the game whose popup line has not appeared yet.</summary>
+        private static readonly System.Collections.Generic.List<(PlayerID player, int from, int to)> _pendingLevelUps =
+            new System.Collections.Generic.List<(PlayerID, int, int)>();
+
+        /// <summary>
+        /// Prefix for UIFieldController.ShowLevelUpInformation: notes whose level rises,
+        /// because the popup shows that only as a face next to "Lv33 -> Lv34".
+        /// </summary>
+        private static void ShowLevelUpInformation_Prefix(PlayerID playerID, int preLevel, int level)
+        {
+            // Never more than a full party: an entry whose popup never came must not pile up.
+            if (_pendingLevelUps.Count >= 8) _pendingLevelUps.RemoveAt(0);
+            _pendingLevelUps.Add((playerID, preLevel, level));
+            DebugLogger.LogGameValue("LevelUp", $"{playerID} {preLevel} -> {level}");
+        }
+
+        /// <summary>
+        /// Puts the character's name before a level-up line. The line is recognised by
+        /// its two level numbers; any other line comes back unchanged.
+        /// </summary>
+        private static string NameLevelUp(string info)
+        {
+            if (_pendingLevelUps.Count == 0) return info;
+
+            var numbers = Regex.Matches(info, @"\d+");
+            if (numbers.Count != 2) return info;
+
+            int index = _pendingLevelUps.FindIndex(p =>
+                numbers[0].Value == p.from.ToString() && numbers[1].Value == p.to.ToString());
+            if (index < 0) return info;
+
+            PlayerID player = _pendingLevelUps[index].player;
+            _pendingLevelUps.RemoveAt(index);
+            string name = TextUtil.CharacterName(player);
+            return string.IsNullOrEmpty(name) ? info : Loc.Get("level_up_line", name, info);
         }
 
         /// <summary>Count argument and stock of the item pickup being shown; -1 outside one.</summary>
@@ -1212,30 +1253,7 @@ namespace SO2RAccess
             return StripTags(btn?.gameText?.text ?? "");
         }
 
-        /// <summary>
-        /// Public wrapper for StripTags, used by other handlers that need tag stripping.
-        /// </summary>
-        public static string StripTagsPublic(string text) => StripTags(text);
-
-        /// <summary>
-        /// Public wrapper for StripControllerPrefix, used by other handlers that parse
-        /// button sprite names (e.g. "PS4_Cross" → "Cross").
-        /// </summary>
-        public static string StripControllerPrefixPublic(string spriteName) =>
-            TextUtil.StripControllerPrefix(spriteName);
-
-        /// <summary>
-        /// Cleans rich text from a game string. Sprite tags have their name
-        /// extracted and controller prefixes stripped (e.g. "&lt;sprite name=PS4_Cross&gt;"
-        /// → "Cross"), then any remaining tags are removed.
-        /// </summary>
-        private static string StripTags(string text)
-        {
-            if (string.IsNullOrEmpty(text)) return text;
-            text = _spriteNameExtractor.Replace(text, m => TextUtil.StripControllerPrefix(m.Groups[1].Value));
-            text = _tagStripper.Replace(text, "");
-            return text.Trim();
-        }
+        private static string StripTags(string text) => TextUtil.StripTags(text);
 
         /// <summary>
         /// Formats a list of ConstRewardParameter into a readable string.
@@ -1275,66 +1293,10 @@ namespace SO2RAccess
             return sb.Length > 0 ? sb.ToString() : null;
         }
 
-        /// <summary>
-        /// Resolves an item reward to a readable string. Looks up the item name
-        /// from ParameterManager and TextManager. Falls back to parsing the key
-        /// if TextManager cannot resolve it.
-        /// </summary>
+        /// <summary>The name of an item reward with its count, null when it has no readable name.</summary>
         private static string FormatItemReward(int itemID, int count)
         {
-            string name = null;
-            string diagNameID = "(no param)", diagResolved = "(not tried)";
-            try
-            {
-                var pm = ParameterManager.Instance;
-                if (pm != null)
-                {
-                    var itemParam = pm.GetItemParameter(itemID);
-                    if (itemParam != null)
-                    {
-                        string nameID = itemParam.itemNameID;
-                        diagNameID = nameID ?? "(null)";
-                        if (!string.IsNullOrEmpty(nameID))
-                        {
-                            // Try TextManager to resolve the name ID to a display name.
-                            var tm = TextManager.Instance;
-                            if (tm != null)
-                            {
-                                string resolved = tm.GetMessage(nameID, TextManager.MessageType.Item);
-                                diagResolved = $"'{resolved}'";
-                                if (!string.IsNullOrEmpty(resolved) && resolved != nameID)
-                                    name = resolved;
-                            }
-
-                            // Fallback: parse the key (strip "ITEM_", title case),
-                            // but ONLY when it yields real words. Some items have a
-                            // purely-numeric name key (e.g. ITEM_0024) that TextManager
-                            // can't resolve here — parsing those just produces "0024",
-                            // so leave the name unresolved and let the caller skip it.
-                            if (string.IsNullOrEmpty(name))
-                            {
-                                string key = nameID;
-                                if (key.StartsWith("ITEM_", StringComparison.OrdinalIgnoreCase))
-                                    key = key.Substring(5);
-                                bool hasLetters = false;
-                                foreach (char c in key)
-                                    if (char.IsLetter(c)) { hasLetters = true; break; }
-                                if (hasLetters)
-                                    name = System.Globalization.CultureInfo.InvariantCulture
-                                        .TextInfo.ToTitleCase(key.Replace("_", " ").ToLower());
-                            }
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                DebugLogger.LogState($"FormatItemReward: failed for itemID={itemID}: {ex.Message}");
-            }
-
-            DebugLogger.LogState(
-                $"FormatItemReward DIAG: itemID={itemID} itemNameID={diagNameID} " +
-                $"textManager={diagResolved} -> name='{name ?? "(unresolved)"}'");
+            string name = TextUtil.ResolveItemName(itemID);
 
             // No readable name (e.g. a numeric-key item the reward window can't resolve).
             // Skip it rather than announce a raw code — the overflow-item toast already

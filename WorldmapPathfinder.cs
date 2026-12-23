@@ -116,6 +116,9 @@ namespace SO2RAccess
         /// </summary>
         public static bool LastNoPathWasDisconnected { get; internal set; }
 
+        /// <summary>True when the last FindPath call failed because the map's grid could not be loaded.</summary>
+        public static bool LastGridMissing { get; private set; }
+
         /// <summary>
         /// True when the last successful FOOT FindPath had to fall back to
         /// the 0.50m clearance floor because no comfort-tier
@@ -376,6 +379,7 @@ namespace SO2RAccess
             bool skipComfortTier = false)
         {
             LastNoPathWasDisconnected = false;
+            LastGridMissing = false;
             LastPathUsedFloorTier = false;
             if (goals == null || goals.Count == 0)
             {
@@ -397,7 +401,7 @@ namespace SO2RAccess
                 DebugLogger.LogState(
                     "NAV WM pathfinder: no cached grid. " +
                     "Press F9 in debug mode on the world map to generate.");
-                ScreenReader.Say(Loc.Get("nav_wm_grid_missing"));
+                LastGridMissing = true; // the caller says it, see PathFailKey
                 return null;
             }
 

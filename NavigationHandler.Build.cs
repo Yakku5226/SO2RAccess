@@ -677,8 +677,9 @@ namespace SO2RAccess
                 {
                     if (!counts.ContainsKey(item.Label))
                         counts[item.Label] = 0;
-                    counts[item.Label]++;
-                    item.Label = $"{item.Label} {counts[item.Label]}";
+                    int number = ++counts[item.Label];
+                    item.Label = $"{item.Label} {number}";
+                    if (item.ArrivalLabel != null) item.ArrivalLabel = $"{item.ArrivalLabel} {number}";
                 }
                 items[i] = item;
                 DebugLogger.LogGameValue("NAV:EVENT",
@@ -768,6 +769,7 @@ namespace SO2RAccess
                 if (items.Count > 1)
                 {
                     item.Label = Loc.Get("nav_fishing_n", GetStableNumber("fishing", item));
+                    item.ArrivalLabel = item.Label;
                 }
                 if (item.Unreachable)
                     item.Label = Loc.Get(bunny ? "nav_wm_unreachable_bunny" : "nav_wm_unreachable_foot", item.Label);
@@ -1058,6 +1060,7 @@ namespace SO2RAccess
                     string blocked = BlockedByDoorsLabel(item.Label, playerPos, item.Position);
                     if (blocked == null) continue;
                     item.Unreachable = true;
+                    item.ArrivalLabel ??= item.Label;
                     item.Label = blocked;
                     items[i] = item;
                 }
@@ -1093,6 +1096,7 @@ namespace SO2RAccess
                 if (!IsOnTargetLevel(playerPos.y, items[i].Position))
                 {
                     var item = items[i];
+                    item.ArrivalLabel ??= item.Label;
                     item.Label = Loc.Get(
                         yDiff > 0 ? "nav_label_above" : "nav_label_below",
                         item.Label);

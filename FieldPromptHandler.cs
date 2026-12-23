@@ -433,12 +433,12 @@ namespace SO2RAccess
             var m = _operationParser.Match(raw);
             if (m.Success)
             {
-                button = NotificationHandler.StripControllerPrefixPublic(m.Groups[1].Value.Trim());
-                action = NotificationHandler.StripTagsPublic(m.Groups[2].Value).Trim();
+                button = TextUtil.StripControllerPrefix(m.Groups[1].Value.Trim());
+                action = TextUtil.StripTags(m.Groups[2].Value).Trim();
             }
             else
             {
-                action = NotificationHandler.StripTagsPublic(raw).Trim();
+                action = TextUtil.StripTags(raw).Trim();
             }
         }
 
@@ -506,7 +506,7 @@ namespace SO2RAccess
                 {
                     var gt = texts[i];
                     if (gt == null) continue;
-                    string clean = NotificationHandler.StripTagsPublic(gt.text ?? "");
+                    string clean = TextUtil.StripTags(gt.text ?? "");
                     if (string.IsNullOrEmpty(clean)) continue;
                     if (sb.Length > 0) sb.Append(' ');
                     sb.Append(clean);

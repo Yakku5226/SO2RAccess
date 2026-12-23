@@ -99,6 +99,7 @@ namespace SO2RAccess
             // One navigation aid at a time.
             StopGuidance("auto-fly started");
             ClearGuideResume();
+            ClearWorldmapResume();
             CloseListForFlight();
 
             _flyActive      = true;

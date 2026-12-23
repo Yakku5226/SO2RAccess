@@ -645,7 +645,7 @@ namespace SO2RAccess
 
             // Effect description
             string effect = (data.effectDescription ?? "").TrimEnd('.', ' ');
-            if (!string.IsNullOrEmpty(effect))
+            if (!TextUtil.IsNone(effect))
                 parts.Add(effect);
 
             // Description

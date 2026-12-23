@@ -74,6 +74,8 @@ namespace SO2RAccess
         /// </summary>
         private static void SaveLoadSelector_Show_Postfix(UISaveLoadSelector __instance)
         {
+            _opening = true;
+            _openingText = null;
             try
             {
                 var state = __instance.SaveLoadState;
@@ -134,10 +136,42 @@ namespace SO2RAccess
         private static string _lastSlotText;
         private static float _lastSlotTime;
 
-        /// <summary>Speaks a slot unless the same text was spoken a moment ago.</summary>
+        /// <summary>
+        /// While the screen opens the game first selects a row in the list of the last
+        /// use (save and load lists differ by the auto save), then about 15 ms later the
+        /// right one. The first slot therefore waits this long and only the last is read.
+        /// </summary>
+        private const float OpeningSettleSeconds = 0.1f;
+
+        private static bool _opening;
+        private static string _openingText;
+        private static float _openingSpeakTime;
+
+        /// <summary>Reads the first slot once the list has settled. Call every frame.</summary>
+        public void Update()
+        {
+            if (!_opening || _openingText == null) return;
+            if (UnityEngine.Time.unscaledTime < _openingSpeakTime) return;
+            string text = _openingText;
+            _opening = false;
+            _openingText = null;
+            SaySlot(text);
+        }
+
+        /// <summary>
+        /// Speaks a slot unless the same text was spoken a moment ago. The first slot
+        /// after opening is held for <see cref="Update"/>.
+        /// </summary>
         private static void SaySlot(string text)
         {
             float now = UnityEngine.Time.unscaledTime;
+            if (_opening)
+            {
+                if (_openingText == null) _openingSpeakTime = now + OpeningSettleSeconds;
+                _openingText = text;
+                return;
+            }
+
             bool repeat = text == _lastSlotText && now - _lastSlotTime < SlotRepeatSeconds;
             _lastSlotText = text;
             _lastSlotTime = now;

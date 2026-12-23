@@ -450,7 +450,7 @@ namespace SO2RAccess
         {
             _selectionLost = false;
             var    cat     = _categories[_currentCategoryIndex];
-            string catName = _categoryNames[_currentCategoryIndex];
+            string catName = CurrentCategoryName;
             if (cat.Count == 0)
             {
                 ScreenReader.Say(Loc.Get("nav_category_empty", catName));
@@ -500,7 +500,7 @@ namespace SO2RAccess
             _lastNavKeyTime       = Time.time;
 
             var firstItem = _categories[_currentCategoryIndex][0];
-            ScreenReader.Say(ItemLine("nav_open", OpeningLead(_categoryNames[_currentCategoryIndex]), firstItem));
+            ScreenReader.Say(ItemLine("nav_open", OpeningLead(CurrentCategoryName), firstItem));
         }
 
         /// <summary>True when any category holds an item (the list has been built for some map).</summary>

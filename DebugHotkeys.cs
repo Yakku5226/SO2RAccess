@@ -151,6 +151,9 @@ namespace SO2RAccess
                 }
                 return true;
             }
+#if DEBUG
+            // The two bakes replace shipped map data and freeze the game for minutes, so
+            // player (Release) builds do not have them.
             // F9 — generate world map grid (debug only)
             if (kb[ModKeys.Get(ModAction.DebugGridBake)].wasPressedThisFrame)
             {
@@ -183,6 +186,7 @@ namespace SO2RAccess
                 }
                 return true;
             }
+#endif
             // F10 — travel-mode masks + player collider diagnostics (debug only)
             if (kb[ModKeys.Get(ModAction.DebugTravelMask)].wasPressedThisFrame)
             {

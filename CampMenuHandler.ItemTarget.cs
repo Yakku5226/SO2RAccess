@@ -173,9 +173,7 @@ namespace SO2RAccess
         /// <summary>Fallback name from a PlayerID enum (e.g. CLAUDE -> Claude) when the name is empty.</summary>
         private static string TitleCasePlayerID(PlayerID playerID)
         {
-            string raw = playerID.ToString();
-            if (string.IsNullOrEmpty(raw)) return raw;
-            return char.ToUpper(raw[0]) + raw.Substring(1).ToLower();
+            return TextUtil.Capitalize(playerID.ToString());
         }
     }
 }

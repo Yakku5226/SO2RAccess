@@ -231,16 +231,16 @@ namespace SO2RAccess
         {
             switch (key)
             {
-                case Key.Minus:        return "minus";
-                case Key.Equals:       return "equals";
-                case Key.LeftBracket:  return "left bracket";
-                case Key.RightBracket: return "right bracket";
-                case Key.Backslash:    return "backslash";
-                case Key.Quote:        return "apostrophe";
-                case Key.Semicolon:    return "semicolon";
-                case Key.Comma:        return "comma";
-                case Key.Period:       return "period";
-                case Key.Slash:        return "slash";
+                case Key.Minus:        return Loc.Get("key_name_minus");
+                case Key.Equals:       return Loc.Get("key_name_equals");
+                case Key.LeftBracket:  return Loc.Get("key_name_left_bracket");
+                case Key.RightBracket: return Loc.Get("key_name_right_bracket");
+                case Key.Backslash:    return Loc.Get("key_name_backslash");
+                case Key.Quote:        return Loc.Get("key_name_apostrophe");
+                case Key.Semicolon:    return Loc.Get("key_name_semicolon");
+                case Key.Comma:        return Loc.Get("key_name_comma");
+                case Key.Period:       return Loc.Get("key_name_period");
+                case Key.Slash:        return Loc.Get("key_name_slash");
                 default:               return key.ToString();
             }
         }

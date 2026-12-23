@@ -59,9 +59,17 @@ namespace SO2RAccess
         private const int CAT_LOCATION    = 11;
         private const int CAT_COUNT       = 12;
 
-        private static readonly string[] _categoryNames =
-            { "NPCs", "Chests", "Exits", "Markers", "Events", "Save Points", "Enemies",
-              "Stairs", "Doors", "Warp Points", "Interactables", "Locations" };
+        /// <summary>Text keys of the category names, in the order of the CAT_ constants.</summary>
+        private static readonly string[] _categoryNameKeys =
+            { "nav_cat_npcs", "nav_cat_chests", "nav_cat_exits", "nav_cat_markers", "nav_cat_events",
+              "nav_cat_save_points", "nav_cat_enemies", "nav_cat_stairs", "nav_cat_doors",
+              "nav_cat_warp_points", "nav_cat_interactables", "nav_cat_locations" };
+
+        /// <summary>Spoken name of the selected category in the active language.</summary>
+        private string CurrentCategoryName => Loc.Get(_categoryNameKeys[_currentCategoryIndex]);
+
+        /// <summary>The game text language the names in <see cref="_mapNameCache"/> are in.</summary>
+        private static int _mapNameLanguage = -1;
 
         /// <summary>
         /// Cache of resolved map names from the game's ConstFieldParameter data.
@@ -715,15 +723,7 @@ namespace SO2RAccess
 
                 // Use a tighter arrival radius for interactable objects (chests, save points)
                 // that require the player to be very close to trigger interaction.
-                bool isInteractable = _autoWalkCategoryIndex == CAT_CHEST
-                    || _autoWalkCategoryIndex == CAT_SAVE
-                    || _autoWalkCategoryIndex == CAT_INTERACTABLE;
-                float arrivalRadius = isInteractable
-                    ? InteractableArrivalRadius
-                    : (_autoWalkCategoryIndex == CAT_NPC
-                        ? NpcApproachRadius : AutoWalkArrivalRadius);
-                if (_autoWalkCrossing == CrossingKind.Talk) arrivalRadius = NpcApproachRadius;
-                else if (_autoWalkCrossing == CrossingKind.WalkIn) arrivalRadius = CrossingArrivalRadius;
+                float arrivalRadius = ApproachRadius(_autoWalkCategoryIndex, _autoWalkCrossing);
                 // Announce arrival ONLY when genuinely at the real target — never
                 // while standing on a different floor than the target.
                 bool atTarget = targetDist <= arrivalRadius
@@ -1166,7 +1166,9 @@ namespace SO2RAccess
                 float wpDist = Mathf.Sqrt(wpDx * wpDx + wpDz * wpDz);
 
                 // Advance to the next waypoint if close enough to the current one.
-                if (wpDist <= WaypointArrivalThreshold)
+                // Between chests each corner is really walked to, not cut (ChestDetour.cs).
+                bool exactCorner = _pathBentAroundChests && _pathCornerIndex < _pathCorners.Length - 1;
+                if (wpDist <= (exactCorner ? ChestWaypointThreshold : WaypointArrivalThreshold))
                 {
                     _pathCornerIndex++;
                     if (_pathCornerIndex >= _pathCorners.Length)
@@ -1278,12 +1280,16 @@ namespace SO2RAccess
             }
             catch (Exception ex)
             {
-                DebugLogger.LogState($"NAV auto-walk Update error: {ex}");
                 DebugLogger.LogState(
                     $"NAV auto-walk state: _pathCornerIndex={_pathCornerIndex}, " +
                     $"_pathCorners={(_pathCorners == null ? "null" : _pathCorners.Length.ToString())}, " +
                     $"_isWorldmap={_isWorldmap}, _autoWalkTransform={(_autoWalkTransform == null ? "null" : "set")}");
+                // Never silent: the party stops, so the player must hear it, and a
+                // player's log (debug off) must show why.
+                MelonLogger.Error($"Auto-walk to '{_autoWalkLabel}' stopped by an error: {ex}");
+                string label = _autoWalkLabel;
                 CancelAutoWalk();
+                ScreenReader.Say(Loc.Get("nav_autowalk_cancelled", label));
             }
         }
 
@@ -1301,6 +1307,20 @@ namespace SO2RAccess
             return Loc.Get(key, _autoWalkLabel,
                 Mathf.RoundToInt(horizDist).ToString(),
                 GetCompassDirection(playerPos, _autoWalkTarget));
+        }
+
+        /// <summary>
+        /// How close to a target counts as arrived on a field map, shared by auto-walk
+        /// and spoken directions: people must be close enough to talk to, and a walk-in
+        /// crossing only starts inside its trigger.
+        /// </summary>
+        private static float ApproachRadius(int categoryIndex, CrossingKind crossing)
+        {
+            if (crossing == CrossingKind.Talk) return NpcApproachRadius;
+            if (crossing == CrossingKind.WalkIn) return CrossingArrivalRadius;
+            if (categoryIndex == CAT_CHEST || categoryIndex == CAT_SAVE || categoryIndex == CAT_INTERACTABLE)
+                return InteractableArrivalRadius;
+            return categoryIndex == CAT_NPC ? NpcApproachRadius : AutoWalkArrivalRadius;
         }
 
         /// <summary>

@@ -280,10 +280,10 @@ namespace SO2RAccess
             }
 
             _shopLastCount = selector.buyMedalCount;
-            string label = ReadText(p.buyMedalLabelText);
+            string label = TextUtil.ReadText(p.buyMedalLabelText);
             if (label.Length == 0) label = Loc.Get("bunny_shop_heading");
             ScreenReader.Say(Loc.Get("bunny_shop_open", label,
-                ReadText(p.retainedMedalText), ReadText(p.retainedMoneyText), MedalPrice()));
+                TextUtil.ReadText(p.retainedMedalText), TextUtil.ReadText(p.retainedMoneyText), MedalPrice()));
         }
 
         /// <summary>Price of one medal in Fol from the race manager (1000 in the survey), 0 when unreadable.</summary>
@@ -316,7 +316,7 @@ namespace SO2RAccess
             if (_betOpeningPending)
             {
                 float now = UnityEngine.Time.unscaledTime;
-                bool ready = selector.DataCount > 0 && ReadText(selector.paddockPresenter?.bunnyNameText).Length > 0;
+                bool ready = selector.DataCount > 0 && TextUtil.ReadText(selector.paddockPresenter?.bunnyNameText).Length > 0;
                 if (!ready && now < _betOpeningDeadline) return;
                 if (_betSettleUntil < 0f)
                 {
@@ -328,7 +328,7 @@ namespace SO2RAccess
                 _betOpeningPending = false;
 
                 var sb = new StringBuilder();
-                sb.Append(Loc.Get("bunny_bet_open", ReadText(selector.medalText)));
+                sb.Append(Loc.Get("bunny_bet_open", TextUtil.ReadText(selector.medalText)));
                 string paddock = DescribePaddock(selector);
                 if (paddock.Length > 0) sb.Append(' ').Append(paddock);
                 int idx = selector.CurrentIndex;
@@ -466,12 +466,12 @@ namespace SO2RAccess
             var p = selector?.paddockPresenter;
             if (p == null) return "";
 
-            string name = ReadText(p.bunnyNameText);
+            string name = TextUtil.ReadText(p.bunnyNameText);
             if (name.Length == 0) return "";
 
             var sb = new StringBuilder();
-            sb.Append(Loc.Get("bunny_paddock", ReadText(p.bunnyIndexText), name,
-                ReadText(p.bunnySpeedText), ReadText(p.bunnyStaminaText), ReadText(p.bunnyPersonalityText)));
+            sb.Append(Loc.Get("bunny_paddock", TextUtil.ReadText(p.bunnyIndexText), name,
+                TextUtil.ReadText(p.bunnySpeedText), TextUtil.ReadText(p.bunnyStaminaText), TextUtil.ReadText(p.bunnyPersonalityText)));
 
             string condition = DescribeCondition(p);
             if (condition.Length > 0) sb.Append(' ').Append(condition);
@@ -616,25 +616,6 @@ namespace SO2RAccess
 
             foreach (var r in runners) result.Add(r.number);
             return result;
-        }
-
-        #endregion
-
-        #region Helpers
-
-        /// <summary>Visible text of a GameText with rich-text tags stripped, "" when absent.</summary>
-        private static string ReadText(GameText gt)
-        {
-            if (gt == null) return "";
-            try
-            {
-                string raw = ((Il2CppTMPro.TMP_Text)gt)?.text;
-                return TextUtil.StripTags(raw ?? "") ?? "";
-            }
-            catch
-            {
-                return "";
-            }
         }
 
         #endregion

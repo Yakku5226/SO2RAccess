@@ -388,7 +388,7 @@ namespace SO2RAccess
                 DebugLogger.LogState($"BattleTarget.ResolveEnemyName fallback error: {ex.Message}");
             }
 
-            return "Enemy";
+            return Loc.Get("battle_enemy");
         }
 
         /// <summary>
@@ -449,15 +449,25 @@ namespace SO2RAccess
         }
 
         /// <summary>
-        /// Resolves active buffs and debuffs on an enemy to a comma-separated string.
-        /// Returns null if none are active. Skips BREAK (announced via shield gauge).
-        /// Chain: CharacterParameter.GetBuffDebuffList → ToMessageID → TextManager.
+        /// The active buffs and debuffs of an enemy as a spoken sentence part, null if
+        /// none are active.
         /// </summary>
         internal static string ResolveBuffDebuffs(CharacterParameter charParam)
         {
+            string names = JoinBuffDebuffNames(charParam);
+            return names == null ? null : Loc.Get("battle_target_status", names);
+        }
+
+        /// <summary>
+        /// The names of a character's active buffs and debuffs, separated by commas; null
+        /// if there are none. Skips BREAK, which the shield gauge reading covers.
+        /// Chain: CharacterParameter.GetBuffDebuffList → ToMessageID → TextManager.
+        /// </summary>
+        internal static string JoinBuffDebuffNames(CharacterParameter charParam)
+        {
             try
             {
-                var buffList = charParam.GetBuffDebuffList(BuffDebuffType.INVALID);
+                var buffList = charParam?.GetBuffDebuffList(BuffDebuffType.INVALID);
                 if (buffList == null || buffList.Count == 0) return null;
 
                 var tm = TextManager.Instance;
@@ -466,25 +476,19 @@ namespace SO2RAccess
                 for (int i = 0; i < buffList.Count; i++)
                 {
                     var id = buffList[i];
-                    // BREAK is already covered by the shield gauge reading.
                     if (id == BuffDebuffID.BREAK || id == BuffDebuffID.INVALID) continue;
 
                     string msgId = id.ToMessageID();
                     if (string.IsNullOrEmpty(msgId)) continue;
 
                     string resolved = tm?.GetMessage(msgId, TextManager.MessageType.System);
-                    if (!string.IsNullOrEmpty(resolved))
-                        names.Add(TextUtil.StripTags(resolved));
-                    else
-                        names.Add(id.ToString());
+                    names.Add(string.IsNullOrEmpty(resolved) ? id.ToString() : TextUtil.StripTags(resolved));
                 }
-
-                if (names.Count == 0) return null;
-                return Loc.Get("battle_target_status", string.Join(", ", names));
+                return names.Count > 0 ? string.Join(", ", names) : null;
             }
             catch (Exception ex)
             {
-                DebugLogger.LogState($"BattleTarget.ResolveBuffDebuffs error: {ex.Message}");
+                DebugLogger.LogState($"BattleTarget.JoinBuffDebuffNames error: {ex.Message}");
                 return null;
             }
         }

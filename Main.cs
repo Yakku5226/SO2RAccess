@@ -744,7 +744,9 @@ namespace SO2RAccess
             _guildHandler.Update();
             _enemyProximityHandler.Update();
             _manualNavHandler.Update();
+            _loadGameHandler.Update();
             _gameOverHandler.Update();
+            if (GameOverHandler.IsOpen) _navigationHandler.DropPendingResumes("game over");
             _notificationHandler.Update();
             _saveNotificationHandler.Update();
             _battleTargetHandler.Update();

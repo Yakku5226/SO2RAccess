@@ -26,6 +26,7 @@ namespace SO2RAccess
         private Transform _guideResumeTransform;
         private int       _guideResumeCategoryIndex;
         private bool      _guideResumeIsCounter;
+        private CrossingKind _guideResumeCrossing;
         private FieldmapID _guideResumeMapId;
 
         // World map identity (2026-09-06). Without the ring goal a resumed
@@ -58,6 +59,7 @@ namespace SO2RAccess
                 _guideResumeTransform     = _guideTransform;
                 _guideResumeCategoryIndex = _guideCategoryIndex;
                 _guideResumeIsCounter     = _guideIsCounter;
+                _guideResumeCrossing      = _guideCrossing;
                 _guideResumeOnWorldmap    = _guideOnWorldmap;
                 _guideResumeWmGoal        = _guideWmGoal;
                 _guideResumeWmCentre      = _guideWmCentre;
@@ -148,6 +150,7 @@ namespace SO2RAccess
             var transform = _guideResumeTransform;
             int category = _guideResumeCategoryIndex;
             bool isCounter = _guideResumeIsCounter;
+            CrossingKind crossing = _guideResumeCrossing;
             bool onWorldmap = _guideResumeOnWorldmap;
             var wmResume = new WorldmapGuideResume
             {
@@ -165,17 +168,21 @@ namespace SO2RAccess
             if (onWorldmap)
             {
                 if (!ResumeWorldmapGuidance(playerPos, target, label, transform, category, wmResume))
+                {
                     DebugLogger.LogState($"NAV guidance resume: no world map route to '{label}' after battle, discarding.");
+                    ScreenReader.Say(Loc.Get(PathFailKey(true), label));
+                }
                 return;
             }
 
             if (!TryRouteForGuidance(playerPos, target, category, isCounter, out bool unverified))
             {
                 DebugLogger.LogState($"NAV guidance resume: no route to '{label}' after battle, discarding.");
+                ScreenReader.Say(Loc.Get(PathFailKey(false), label));
                 return;
             }
             StartGuidance(playerPos, target, label, transform, category, isCounter, unverified,
-                onWorldmap: false, Loc.Get("nav_guide_resuming", label));
+                onWorldmap: false, Loc.Get("nav_guide_resuming", label), crossing);
         }
 
         /// <summary>What a world map resume needs besides the target itself.</summary>

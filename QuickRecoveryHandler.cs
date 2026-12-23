@@ -448,24 +448,6 @@ namespace SO2RAccess
                 : Loc.Get("quickheal_yes");
         }
 
-        /// <summary>Resolves a party member's display name from its PlayerID.</summary>
-        private static string ResolveName(PlayerID playerID)
-        {
-            try
-            {
-                var pm = ParameterManager.Instance;
-                var charParam = pm?.UserParameter?.GetCharacterParameter(playerID);
-                string name = charParam?.CharacterName;
-                if (!string.IsNullOrEmpty(name)) return name;
-            }
-            catch { /* fall through */ }
-
-            // Fallback: title-case the enum (e.g. CLAUDE -> Claude).
-            string raw = playerID.ToString();
-            if (string.IsNullOrEmpty(raw)) return raw;
-            return char.ToUpper(raw[0]) + raw.Substring(1).ToLower();
-        }
-
         /// <summary>Captures the current projected-outcome snapshot from recoveryDataList.</summary>
         private void CaptureSnapshot()
         {
@@ -482,7 +464,7 @@ namespace SO2RAccess
                     if (data == null) continue;
                     snap.Add(new MemberSnap
                     {
-                        Name = ResolveName(data.playerID),
+                        Name = TextUtil.CharacterName(data.playerID),
                         Hp = data.hp, HpMax = data.hpMax, ChangeHp = data.changeHp,
                         Mp = data.mp, MpMax = data.mpMax, ChangeMp = data.changeMp,
                     });
@@ -516,7 +498,7 @@ namespace SO2RAccess
                 var data = list[i];
                 if (data == null) continue;
 
-                string name = ResolveName(data.playerID);
+                string name = TextUtil.CharacterName(data.playerID);
                 int hp = data.hp, hpMax = data.hpMax, changeHp = data.changeHp;
                 int mp = data.mp, mpMax = data.mpMax, changeMp = data.changeMp;
 

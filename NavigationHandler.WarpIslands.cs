@@ -23,6 +23,10 @@ namespace SO2RAccess
         private WarpIslandMap _warpIslandMap;
         private FieldmapID _warpIslandMapId = FieldmapID.INVALID;
 
+        /// <summary>Failed builds for the current map; the build is costly, so it is not repeated forever.</summary>
+        private int _warpIslandFailures;
+        private const int MaxWarpIslandBuilds = 3;
+
         /// <summary>The islands of the current map; null when it is no two-colour warp maze.</summary>
         private WarpIslandMap WarpIslands =>
             _warpTwoColour && _warpIslandMapId == _warpStateMap ? _warpIslandMap : null;
@@ -34,12 +38,14 @@ namespace SO2RAccess
         /// </summary>
         private void EnsureWarpIslands(FieldmapID map, List<FieldGimmick09> panels)
         {
-            if (_warpIslandMapId == map) return;
+            bool sameMap = _warpIslandMapId == map;
+            if (sameMap && (_warpIslandMap != null || _warpIslandFailures >= MaxWarpIslandBuilds)) return;
             if (_warpCarvers != null && _warpCarvers.ActiveCount > 0)
             {
                 DebugLogger.LogState("NAV:ISLAND build postponed: panels are still carved.");
                 return;
             }
+            if (!sameMap) _warpIslandFailures = 0;
             _warpIslandMapId = map;
             _warpIslandMap = null;
             try
@@ -50,6 +56,11 @@ namespace SO2RAccess
             catch (Exception ex)
             {
                 DebugLogger.LogState($"NAV:ISLAND build failed: {ex.Message}");
+            }
+            if (_warpIslandMap == null)
+            {
+                _warpIslandFailures++;
+                DebugLogger.LogState($"NAV:ISLAND no island map, attempt {_warpIslandFailures} of {MaxWarpIslandBuilds}.");
             }
         }
 
@@ -95,8 +106,11 @@ namespace SO2RAccess
             item.Unreachable = true;
             string letter = IslandLetterAt(item.Position);
             if (letter == null)
+            {
+                item.ArrivalLabel ??= item.Label;
                 item.Label = BlockedByDoorsLabel(item.Label, playerPos, item.Position)
                              ?? Loc.Get("nav_label_nopath", item.Label);
+            }
             else
                 DebugLogger.LogState($"NAV:ISLAND '{item.Label}' is on island {letter}.");
         }

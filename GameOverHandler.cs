@@ -24,6 +24,9 @@ namespace SO2RAccess
 
         private bool _patchesApplied;
 
+        /// <summary>True while the game over screen is open.</summary>
+        public static bool IsOpen => _isOpen;
+
         private static UIGameOverWindow _window;
         private static bool _isOpen;
         private static float _nextFindTime;
@@ -31,9 +34,8 @@ namespace SO2RAccess
         private static UIListSelectorBase _selectorBase;
         private static int _lastIndex = -1;
 
-        // Menu option names by index — matches UIGameOverSelector.MenuType enum order.
-        // Resolved from localization at first access.
-        private static string[] _menuNames;
+        /// <summary>Text keys of the options by index, in the order of UIGameOverSelector.MenuType.</summary>
+        private static readonly string[] _menuKeys = { "gameover_retry", "gameover_title" };
 
         #endregion
 
@@ -145,13 +147,10 @@ namespace SO2RAccess
                 if (idx == _lastIndex) return;
                 _lastIndex = idx;
 
-                if (_menuNames == null)
-                    _menuNames = new[] { Loc.Get("gameover_retry"), Loc.Get("gameover_title") };
-
-                int total = _menuNames.Length;
+                int total = _menuKeys.Length;
                 if (idx < 0 || idx >= total) return;
 
-                string name = _menuNames[idx];
+                string name = Loc.Get(_menuKeys[idx]);
 
                 DebugLogger.LogGameValue("GameOver.menu",
                     $"{name} ({idx + 1}/{total})");

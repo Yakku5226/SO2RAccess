@@ -172,6 +172,16 @@ namespace SO2RAccess
                 return;
             }
 
+            // Backed out to Accept/Report: the list stays active behind it, so entering it
+            // again on the same row would be silent.
+            if (_questActive && ListSelectionHandler.WasSelectedAfter(
+                    nameof(UIShopMenuListItemPresenter), nameof(UIQuestListItemPresenter)))
+            {
+                _questActive = false;
+                _questLast = -1;
+                DebugLogger.LogState("GuildQuest: back in the command menu, list will be read afresh.");
+            }
+
             // Opening the guild's command menu (Accept/Report) wakes the quest selector
             // with STALE data from the previous visit — active in hierarchy and populated,
             // but without input focus. Real focus (entering the list, moving the cursor)

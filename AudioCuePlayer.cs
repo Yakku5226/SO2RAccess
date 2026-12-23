@@ -33,10 +33,10 @@ namespace SO2RAccess
             MelonLogger.Msg("AudioCuePlayer: initialized.");
         }
 
-        /// <summary>Stops any cue and releases the audio data.</summary>
+        /// <summary>Ends the cue thread. The audio data goes with the process.</summary>
         public static void Shutdown()
         {
-            MemoryCue.FreeAll();
+            CueThread.Stop();
             _initialized = false;
         }
 

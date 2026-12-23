@@ -21,6 +21,9 @@ namespace SO2RAccess
         /// <summary>Seconds the field has been continuously free while the resume is pending.</summary>
         private float _wmResumeFreeTimer;
 
+        /// <summary>The planet the interrupted walk was on.</summary>
+        private WorldmapID _wmResumeMapId;
+
         /// <summary>Time.time of the last battle resume, for <see cref="WmResumeCarryWindow"/>.</summary>
         private float _wmLastBattleResumeTime = -999f;
 
@@ -51,6 +54,7 @@ namespace SO2RAccess
                 Time.time - _wmLastBattleResumeTime < WmResumeCarryWindow;
             _wmResumeFreeTimer = 0f;
             _wmResumeTarget = _autoWalkTarget;
+            _wmResumeMapId = FieldManager.Instance?.WorldmapID ?? default;
             _wmResumeLabel = _autoWalkLabel;
             _wmResumeCategoryIndex = _autoWalkCategoryIndex;
             _wmResumeTransform = _autoWalkTransform;
@@ -64,6 +68,19 @@ namespace SO2RAccess
                 $"NAV worldmap: interrupted, saving resume for '{_autoWalkLabel}'" +
                 (_wmResumeBattleSeen ? " (within the post-battle carry window)." : "."));
             CancelAutoWalk();
+        }
+
+        /// <summary>
+        /// Drops every walk or directions waiting for the end of a battle. Called when
+        /// the battle was lost: a save loaded next must not start the old walk.
+        /// </summary>
+        public void DropPendingResumes(string reason)
+        {
+            if (!_wmResumeActive && !_fieldResumePending && !_guideResumePending) return;
+            DebugLogger.LogState($"NAV: pending resumes dropped ({reason}).");
+            ClearWorldmapResume();
+            ClearFieldResume();
+            ClearGuideResume();
         }
 
         /// <summary>Drops a pending world map resume.</summary>
@@ -102,6 +119,13 @@ namespace SO2RAccess
                 if (fm == null || !fm.IsWorldmap())
                 {
                     DebugLogger.LogState("NAV worldmap resume: left the world map, discarding.");
+                    ClearWorldmapResume();
+                    return;
+                }
+
+                if (fm.WorldmapID != _wmResumeMapId)
+                {
+                    DebugLogger.LogState("NAV worldmap resume: other world map, discarding.");
                     ClearWorldmapResume();
                     return;
                 }
@@ -178,14 +202,13 @@ namespace SO2RAccess
             {
                 // Post-battle position has no route to the target (e.g. pushed
                 // into a sealed pocket). Announce instead of walking blind.
-                ScreenReader.Say(Loc.Get("nav_autowalk_unreachable", _autoWalkLabel));
+                ScreenReader.Say(Loc.Get(PathFailKey(true), _autoWalkLabel));
                 DebugLogger.LogState(
                     $"NAV resume: no path to '{_autoWalkLabel}' after battle — resume abandoned.");
                 return;
             }
 
-            _isAutoWalking = true;
-            _staticIsAutoWalking = true;
+            ActivateWalk();
             _wmStuckTimer = 0f;
             _wmLastStuckCheckPos = playerPos;
             _wmDiagTimer = 0f;

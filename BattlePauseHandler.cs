@@ -64,7 +64,7 @@ namespace SO2RAccess
 
         private struct CachedElemental
         {
-            public string Resistance;
+            public string Element;
             public ElementResistanceType Type;
         }
 
@@ -159,7 +159,7 @@ namespace SO2RAccess
                         if (item == null) continue;
                         managed.Add(new CachedElemental
                         {
-                            Resistance = item.resistance ?? "",
+                            Element = ElementNames.ForPanelEntry(i, dataList.Count),
                             Type = item.type
                         });
                     }
@@ -376,6 +376,10 @@ namespace SO2RAccess
                 MapIcon(UIDefine.PauseBuffDebuffIcon.MusicBuff, "music");
                 MapIcon(UIDefine.PauseBuffDebuffIcon.LeaderEnemy, "leader");
 
+                // Plain up and down arrows: say nothing about where the effect comes from
+                MapIcon(UIDefine.PauseBuffDebuffIcon.Buff, "other");
+                MapIcon(UIDefine.PauseBuffDebuffIcon.Debuff, "other");
+
                 // Status condition icons (skip in buff tiers — covered by conditions tier)
                 MapIcon(UIDefine.PauseBuffDebuffIcon.Confusion, "conditions");
                 MapIcon(UIDefine.PauseBuffDebuffIcon.SpdDown, "conditions");
@@ -432,6 +436,8 @@ namespace SO2RAccess
                 _tiers.Add(new TierData { Label = null, Content = basicContent });
 
                 // Tier: Weaknesses (elements with DOUBLE damage)
+                if (!isEnemy)
+                    ElementNames.LogResistances(battleChar.name, battleChar.BattleCharacterParameter?.CharacterParameter);
                 string weaknesses = BuildWeaknessesTier();
                 if (!string.IsNullOrEmpty(weaknesses))
                 {
@@ -454,7 +460,8 @@ namespace SO2RAccess
                 }
 
                 // Tier: Status conditions
-                string conditions = BuildStatusConditionsTier(battleChar);
+                string conditions =
+                    BattleTargetHandler.JoinBuffDebuffNames(battleChar.BattleCharacterParameter?.CharacterParameter);
                 if (!string.IsNullOrEmpty(conditions))
                 {
                     _tiers.Add(new TierData
@@ -497,12 +504,12 @@ namespace SO2RAccess
                     }
                     else
                     {
-                        name = "Enemy";
+                        name = Loc.Get("battle_enemy");
                     }
                 }
                 else
                 {
-                    name = ResolveAllyName(battleChar, charParam);
+                    name = ResolveAllyName(battleChar);
                 }
 
                 // Read HP/MP directly from CharacterParameter
@@ -542,60 +549,18 @@ namespace SO2RAccess
             catch (Exception ex)
             {
                 DebugLogger.LogState($"BattlePause: BuildBasicTier error: {ex.Message}");
-                return $"Character {pos} of {total}.";
+                return Loc.Get("battle_pause_character", pos, total);
             }
         }
 
         /// <summary>
-        /// Resolves ally name using multiple fallbacks:
-        /// 1. SetTargetName hook cache (native caller sets displayed name)
-        /// 2. CharacterParameter.CharacterName (direct property)
-        /// 3. ParameterManager chain via BattlePlayerParameter → charaNameID
-        /// 4. "Ally" fallback
+        /// The ally's name: the one the game last showed for the selected target
+        /// (SetTargetName hook), else the shared lookup.
         /// </summary>
-        private string ResolveAllyName(BattleCharacter battleChar,
-            CharacterParameter charParam)
-        {
-            // Try hooked name first (SetTargetName fires from native code)
-            if (!string.IsNullOrEmpty(_cachedTargetName))
-            {
-                DebugLogger.LogState($"BattlePause: ally name from hook: '{_cachedTargetName}'");
-                return TextUtil.StripTags(_cachedTargetName);
-            }
-
-            // Try direct CharacterParameter property
-            string cpName = charParam?.CharacterName;
-            if (!string.IsNullOrEmpty(cpName))
-            {
-                DebugLogger.LogState($"BattlePause: ally name from CharacterName: '{cpName}'");
-                return TextUtil.StripTags(cpName);
-            }
-
-            // Try ParameterManager chain: BattlePlayerParameter → charaNameID → TextManager
-            try
-            {
-                var bp = battleChar.BattleCharacterParameter;
-                var playerParam = bp?.TryCast<BattlePlayerParameter>();
-                if (playerParam != null)
-                {
-                    var constPlayer = playerParam.PlayerParameter;
-                    if (constPlayer != null)
-                    {
-                        string nameKey = constPlayer.charaNameID;
-                        DebugLogger.LogState($"BattlePause: ally charaNameID='{nameKey}'");
-                        if (!string.IsNullOrEmpty(nameKey))
-                            return TextUtil.ResolveCharaNameKey(nameKey);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                DebugLogger.LogState($"BattlePause: ally name ParameterManager error: {ex.Message}");
-            }
-
-            DebugLogger.LogState("BattlePause: ally name fallback to 'Ally'");
-            return "Ally";
-        }
+        private string ResolveAllyName(BattleCharacter battleChar) =>
+            string.IsNullOrEmpty(_cachedTargetName)
+                ? BattleStatusHandler.ResolveAllyName(battleChar)
+                : TextUtil.StripTags(_cachedTargetName);
 
         /// <summary>
         /// Builds weaknesses tier from cached elemental data.
@@ -611,7 +576,7 @@ namespace SO2RAccess
             {
                 if (elem.Type == ElementResistanceType.DOUBLE)
                 {
-                    parts.Add(Loc.Get("battle_pause_elem_double", elem.Resistance));
+                    parts.Add(Loc.Get("battle_pause_elem_double", elem.Element));
                 }
             }
             return parts.Count > 0 ? string.Join(", ", parts) : null;
@@ -632,57 +597,17 @@ namespace SO2RAccess
                 switch (elem.Type)
                 {
                     case ElementResistanceType.HALF:
-                        parts.Add(Loc.Get("battle_pause_elem_half", elem.Resistance));
+                        parts.Add(Loc.Get("battle_pause_elem_half", elem.Element));
                         break;
                     case ElementResistanceType.DISABLE:
-                        parts.Add(Loc.Get("battle_pause_elem_immune", elem.Resistance));
+                        parts.Add(Loc.Get("battle_pause_elem_immune", elem.Element));
                         break;
                     case ElementResistanceType.ABSORB:
-                        parts.Add(Loc.Get("battle_pause_elem_absorb", elem.Resistance));
+                        parts.Add(Loc.Get("battle_pause_elem_absorb", elem.Element));
                         break;
                 }
             }
             return parts.Count > 0 ? string.Join(", ", parts) : null;
-        }
-
-        /// <summary>
-        /// Builds status conditions tier from the character's buff/debuff list.
-        /// </summary>
-        private string BuildStatusConditionsTier(BattleCharacter battleChar)
-        {
-            try
-            {
-                var charParam = battleChar.BattleCharacterParameter?.CharacterParameter;
-                if (charParam == null) return null;
-
-                var buffList = charParam.GetBuffDebuffList(BuffDebuffType.INVALID);
-                if (buffList == null || buffList.Count == 0) return null;
-
-                var tm = TextManager.Instance;
-                var names = new List<string>();
-
-                for (int i = 0; i < buffList.Count; i++)
-                {
-                    var id = buffList[i];
-                    if (id == BuffDebuffID.BREAK || id == BuffDebuffID.INVALID) continue;
-
-                    string msgId = id.ToMessageID();
-                    if (string.IsNullOrEmpty(msgId)) continue;
-
-                    string resolved = tm?.GetMessage(msgId, TextManager.MessageType.System);
-                    if (!string.IsNullOrEmpty(resolved))
-                        names.Add(TextUtil.StripTags(resolved));
-                    else
-                        names.Add(id.ToString());
-                }
-
-                return names.Count > 0 ? string.Join(", ", names) : null;
-            }
-            catch (Exception ex)
-            {
-                DebugLogger.LogState($"BattlePause: BuildStatusConditionsTier error: {ex.Message}");
-                return null;
-            }
         }
 
         /// <summary>
@@ -698,6 +623,7 @@ namespace SO2RAccess
             var cooking = new List<string>();
             var music = new List<string>();
             var leader = new List<string>();
+            var other = new List<string>();
 
             foreach (var buff in _cachedAllBuffs)
             {
@@ -706,8 +632,11 @@ namespace SO2RAccess
                 string category = "equipment"; // default if icon not mapped
                 if (buff.IconPtr != IntPtr.Zero)
                 {
-                    _iconCategoryMap.TryGetValue(buff.IconPtr, out category);
-                    if (category == null) category = "equipment";
+                    if (!_iconCategoryMap.TryGetValue(buff.IconPtr, out category))
+                    {
+                        category = "equipment";
+                        DebugLogger.LogState($"BattlePause: unmapped icon on '{buff.Description}', read as equipment.");
+                    }
                 }
 
                 // Skip conditions — already in status conditions tier
@@ -720,6 +649,7 @@ namespace SO2RAccess
                     case "cooking": cooking.Add(desc); break;
                     case "music": music.Add(desc); break;
                     case "leader": leader.Add(desc); break;
+                    case "other": other.Add(desc); break;
                 }
             }
 
@@ -753,6 +683,14 @@ namespace SO2RAccess
                 {
                     Label = Loc.Get("battle_pause_leader"),
                     Content = string.Join(", ", leader)
+                });
+            }
+            if (other.Count > 0)
+            {
+                _tiers.Add(new TierData
+                {
+                    Label = Loc.Get("battle_pause_other"),
+                    Content = string.Join(", ", other)
                 });
             }
         }

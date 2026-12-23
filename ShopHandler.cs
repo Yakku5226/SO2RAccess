@@ -560,22 +560,22 @@ namespace SO2RAccess
 
                 var stats = new List<string>();
 
-                void AddStat(string label, int value)
+                void AddStat(string labelKey, int value)
                 {
                     if (value != 0)
-                        stats.Add($"{label} {value:+#;-#}");
+                        stats.Add($"{Loc.Get(labelKey)} {value:+#;-#}");
                 }
 
-                AddStat("ATK", param.Attack);
-                AddStat("DEF", param.Defense);
-                AddStat("INT", param.Intelligence);
-                AddStat("STM", param.Stamina);
-                AddStat("LCK", param.Luck);
-                AddStat("POW", param.Power);
-                AddStat("GUTS", param.Guts);
-                AddStat("HIT", param.HitRate);
-                AddStat("EVD", param.EvasionRate);
-                AddStat("CRT", param.CriticalRate);
+                AddStat("shop_stat_attack", param.Attack);
+                AddStat("shop_stat_defense", param.Defense);
+                AddStat("shop_stat_intelligence", param.Intelligence);
+                AddStat("shop_stat_stamina", param.Stamina);
+                AddStat("shop_stat_luck", param.Luck);
+                AddStat("shop_stat_power", param.Power);
+                AddStat("shop_stat_guts", param.Guts);
+                AddStat("shop_stat_hit", param.HitRate);
+                AddStat("shop_stat_evasion", param.EvasionRate);
+                AddStat("shop_stat_critical", param.CriticalRate);
 
                 return string.Join(", ", stats);
             }

@@ -35,8 +35,9 @@ namespace SO2RAccess
         private static int _lastMenuIndex = -1;
         private static int _lastDataIndex = -1;
 
-        // Menu option names by index — matches UIEquipWizardSelector.Menu enum order.
-        private static string[] _menuNames;
+        /// <summary>Text keys of the options by index, in the order of UIEquipWizardSelector.Menu.</summary>
+        private static readonly string[] _menuKeys =
+            { "equip_wizard_menu_yes", "equip_wizard_menu_no", "equip_wizard_menu_reject_all" };
 
         #endregion
 
@@ -180,20 +181,10 @@ namespace SO2RAccess
                 if (idx == _lastMenuIndex) return;
                 _lastMenuIndex = idx;
 
-                if (_menuNames == null)
-                {
-                    _menuNames = new[]
-                    {
-                        Loc.Get("equip_wizard_menu_yes"),
-                        Loc.Get("equip_wizard_menu_no"),
-                        Loc.Get("equip_wizard_menu_reject_all")
-                    };
-                }
-
-                int total = _menuNames.Length;
+                int total = _menuKeys.Length;
                 if (idx < 0 || idx >= total) return;
 
-                string name = _menuNames[idx];
+                string name = Loc.Get(_menuKeys[idx]);
 
                 DebugLogger.LogGameValue("EquipWizard.menu",
                     $"{name} ({idx + 1}/{total})");
@@ -244,19 +235,10 @@ namespace SO2RAccess
                 if (_selectorBase != null)
                 {
                     int idx = _selectorBase.currentIndex;
-                    if (_menuNames == null)
-                    {
-                        _menuNames = new[]
-                        {
-                            Loc.Get("equip_wizard_menu_yes"),
-                            Loc.Get("equip_wizard_menu_no"),
-                            Loc.Get("equip_wizard_menu_reject_all")
-                        };
-                    }
-                    int total = _menuNames.Length;
+                    int total = _menuKeys.Length;
                     if (idx >= 0 && idx < total)
                     {
-                        sb.Append(Loc.Get("equip_wizard_position", _menuNames[idx], idx + 1, total));
+                        sb.Append(Loc.Get("equip_wizard_position", Loc.Get(_menuKeys[idx]), idx + 1, total));
                     }
                     _lastMenuIndex = idx;
                 }
@@ -284,10 +266,6 @@ namespace SO2RAccess
 
             try
             {
-                // The slot category names, matching standard equip order.
-                string[] slotNames = { "Weapon", "Armor", "Shield", "Helmet",
-                                       "Greaves", "Accessory 1", "Accessory 2" };
-
                 var dataList = _selector.equipWizardDataList;
                 if (dataList == null || dataList.Count == 0) return;
 
@@ -306,7 +284,7 @@ namespace SO2RAccess
                 if (preList == null || postList == null) return;
 
                 int count = Math.Min(preList.Count, postList.Count);
-                count = Math.Min(count, slotNames.Length);
+                count = Math.Min(count, CampMenuHandler.EquipSlotCount);
 
                 for (int i = 0; i < count; i++)
                 {
@@ -317,10 +295,10 @@ namespace SO2RAccess
                     string oldName = preList[i]?.itemName ?? "";
 
                     string newName = postItem.itemName ?? "";
-                    string slot = slotNames[i];
+                    string slot = CampMenuHandler.GetEquipSlotCategory(i);
 
                     if (string.IsNullOrEmpty(oldName))
-                        oldName = "None";
+                        oldName = Loc.Get("equip_wizard_nothing");
 
                     sb.Append(Loc.Get("equip_wizard_change", slot, oldName, newName)).Append(". ");
                 }

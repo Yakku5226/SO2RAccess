@@ -235,7 +235,7 @@ namespace SO2RAccess
             foreach (var bt in _allBuffTypes)
             {
                 if (now.Contains(bt) && !_activeBuffs.Contains(bt))
-                    gained.Add(Loc.Get($"bonus_buff_{bt.ToString().ToLower()}"));
+                    gained.Add(Loc.Get($"bonus_buff_{bt.ToString().ToLowerInvariant()}"));
             }
 
             _activeBuffs.Clear();

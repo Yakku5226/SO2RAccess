@@ -365,7 +365,7 @@ namespace SO2RAccess
             if (string.IsNullOrEmpty(text)) return null;
 
             // Title-case: first letter uppercase, rest lowercase.
-            string readable = char.ToUpper(text[0]) + text.Substring(1).ToLower();
+            string readable = TextUtil.Capitalize(text);
 
             return string.IsNullOrEmpty(num) ? readable : $"{readable} {num}";
         }

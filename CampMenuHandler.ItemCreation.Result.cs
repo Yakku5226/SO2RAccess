@@ -72,11 +72,13 @@ namespace SO2RAccess
                     ? Loc.Get("ic_result_success")
                     : Loc.Get("ic_result_failure");
 
+                // A failure that yields nothing has "None" as its name: only the status then.
                 var sb = new StringBuilder();
-                sb.Append(name).Append(". ").Append(status);
+                if (item.isSuccess || !TextUtil.IsNone(name)) sb.Append(name).Append(". ");
+                sb.Append(status);
                 // Skip resultText when it just repeats the success/failure status
                 // (appraisal stores "Success"/"Failure" in both fields).
-                if (!string.IsNullOrEmpty(resultText) &&
+                if (!TextUtil.IsNone(resultText) &&
                     !string.Equals(resultText.Trim(), status.Trim(), StringComparison.OrdinalIgnoreCase))
                     sb.Append(". ").Append(resultText);
                 TextUtil.AppendPosition(sb, idx, count);

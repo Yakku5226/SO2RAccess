@@ -255,6 +255,8 @@ namespace SO2RAccess
                 { "icon_map_pa_event",         "worldmap_pa_available" },
                 { "icon_map_pa_event_limited", "worldmap_pa_limited" },
                 { "icon_map_scenario_event",   "worldmap_scenario_event" },
+                { "icon_map_sub_event",         "worldmap_sub_event" },
+                { "icon_map_sub_event_limited", "worldmap_sub_event_limited" },
             };
 
         /// <summary>
@@ -271,6 +273,18 @@ namespace SO2RAccess
             try { privateAction = EventUtility.IsExistPrivateActionEvent(localityID, true, true); }
             catch (Exception ex) { DebugLogger.LogState($"WorldMap: private action lookup failed: {ex.Message}"); }
 
+            string line = AppendIconLabels(name, icons, out string iconNames);
+            logExtras = $"locality={localityID} privateAction={privateAction} icons=[{iconNames}]";
+            return line;
+        }
+
+        /// <summary>
+        /// Adds the spoken label of every icon drawn on a row. <paramref name="logNames"/>
+        /// gets all sprite names, known or not.
+        /// </summary>
+        private static string AppendIconLabels(string name,
+            Il2CppSystem.Collections.Generic.List<UnityEngine.Sprite> icons, out string logNames)
+        {
             var parts = new System.Collections.Generic.List<string> { name };
             var iconNames = new System.Collections.Generic.List<string>();
             try
@@ -290,7 +304,7 @@ namespace SO2RAccess
             }
             catch (Exception ex) { iconNames.Add($"unreadable: {ex.Message}"); }
 
-            logExtras = $"locality={localityID} privateAction={privateAction} icons=[{string.Join(", ", iconNames)}]";
+            logNames = string.Join(", ", iconNames);
             return string.Join(", ", parts);
         }
 
@@ -326,9 +340,10 @@ namespace SO2RAccess
                     string name = ftItem.locationName ?? "";
                     if (!ftItem.canDecisioned)
                         name = Loc.Get("worldmap_unavailable", name);
+                    name = AppendIconLabels(name, ftItem.iconList, out string iconNames);
 
                     ScreenReader.Say(name);
-                    DebugLogger.LogGameValue("WorldMap:Point", $"idx={idx} name={name}");
+                    DebugLogger.LogGameValue("WorldMap:Point", $"idx={idx} name={name} icons=[{iconNames}]");
                     return;
                 }
 

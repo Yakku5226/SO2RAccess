@@ -360,7 +360,7 @@ namespace SO2RAccess
                     {
                         string text = choicePresenter.message.text ?? "";
                         _choiceTexts[i] = SpeakableChoiceText(
-                            NotificationHandler.StripTagsPublic(text));
+                            TextUtil.StripTags(text));
                     }
                     else
                     {
@@ -430,7 +430,7 @@ namespace SO2RAccess
                 if (parent == null || !parent.activeInHierarchy) return null;
                 var title = presenter.title;
                 if (title == null) return null;
-                string text = NotificationHandler.StripTagsPublic(title.text ?? "");
+                string text = TextUtil.StripTags(title.text ?? "");
                 return string.IsNullOrWhiteSpace(text) ? null : text;
             }
             catch (Exception ex)
@@ -449,7 +449,7 @@ namespace SO2RAccess
         private static string DisplayableHookTitle(string title)
         {
             if (string.IsNullOrEmpty(title)) return "";
-            string clean = NotificationHandler.StripTagsPublic(title);
+            string clean = TextUtil.StripTags(title);
             bool looksLikeKey = !clean.Contains(' ') && clean.Contains('_');
             if (looksLikeKey)
             {

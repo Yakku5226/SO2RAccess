@@ -141,7 +141,9 @@ namespace SO2RAccess
                     if (!labelNums.ContainsKey(baseLabel))
                         labelNums[baseLabel] = 1;
                     var item = items[i];
-                    item.Label = $"{baseLabel} {labelNums[baseLabel]++}";
+                    int number = labelNums[baseLabel]++;
+                    item.Label = $"{baseLabel} {number}";
+                    if (item.ArrivalLabel != null) item.ArrivalLabel = $"{item.ArrivalLabel} {number}";
                     items[i] = item;
                 }
             }

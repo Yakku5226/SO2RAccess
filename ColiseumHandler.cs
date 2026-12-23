@@ -527,17 +527,8 @@ namespace SO2RAccess
         /// </summary>
         private static string ReadText(GameText gt)
         {
-            if (gt == null) return "";
-            try
-            {
-                string raw = ((Il2CppTMPro.TMP_Text)gt)?.text;
-                string text = TextUtil.StripTags(raw ?? "") ?? "";
-                return IsHiddenPlaceholder(text) ? "" : text;
-            }
-            catch
-            {
-                return "";
-            }
+            string text = TextUtil.ReadText(gt);
+            return IsHiddenPlaceholder(text) ? "" : text;
         }
 
         /// <summary>True for a text made only of question marks, the game's "not yet revealed" filler.</summary>

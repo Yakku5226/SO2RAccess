@@ -123,6 +123,16 @@ namespace SO2RAccess
         /// <summary>True when the destination is a counter NPC (partial route accepted).</summary>
         private bool _guideIsCounter;
 
+        /// <summary>How the destination carries the player to another map, if it does.</summary>
+        private CrossingKind _guideCrossing;
+
+        /// <summary>Where and since when the player has stood still close to a person (see IsAtGuideTarget).</summary>
+        private Vector3 _guideStillPos;
+        private float   _guideStillSince;
+
+        /// <summary>Seconds of standing still near a person that count as "cannot get closer".</summary>
+        private const float GuideStillSeconds = 1.5f;
+
         /// <summary>
         /// The route reduced to spoken legs: each entry is the world position
         /// where the current straight stretch ends. Rebuilt on every repath.
@@ -216,6 +226,8 @@ namespace SO2RAccess
             _isWorldmap = onWorldmap; // the world map planner reads it
 
             ClearGuideResume();
+            ClearFieldResume();
+            ClearWorldmapResume();
             bool unverified = false;
             string startMessage = null;
             bool routed = onWorldmap
@@ -236,7 +248,8 @@ namespace SO2RAccess
 
             StartGuidance(playerPos, target, item.ArrivalLabel ?? item.Label, item.LiveTransform,
                 _currentCategoryIndex, item.IsCounterNpc, unverified, onWorldmap,
-                startMessage ?? Loc.Get(unverified ? "nav_guide_unverified_start" : "nav_guide_start", item.Label));
+                startMessage ?? Loc.Get(unverified ? "nav_guide_unverified_start" : "nav_guide_start", item.Label),
+                item.Crossing);
             if (item.IsFishing) WarnIfNoFishingSkill();
         }
 
@@ -287,7 +300,7 @@ namespace SO2RAccess
         /// </summary>
         private void StartGuidance(Vector3 playerPos, Vector3 target, string label,
             Transform liveTransform, int categoryIndex, bool isCounter, bool unverified,
-            bool onWorldmap, string startMessage)
+            bool onWorldmap, string startMessage, CrossingKind crossing = CrossingKind.None)
         {
             _guideActive        = true;
             _guideTarget        = target;
@@ -295,6 +308,9 @@ namespace SO2RAccess
             _guideTransform     = liveTransform;
             _guideCategoryIndex = categoryIndex;
             _guideIsCounter     = isCounter;
+            _guideCrossing      = crossing;
+            _guideStillPos      = playerPos;
+            _guideStillSince    = Time.time;
             _guideRepathAt      = Time.time + GuideRepathInterval;
             _guideRouteLost     = false;
             _guideUnverified    = unverified;
@@ -751,17 +767,22 @@ namespace SO2RAccess
         #region Helpers
 
         /// <summary>
-        /// True when the player is at the destination, using the same radii and
-        /// vertical tolerance as auto-walk's arrival test so both aids agree on
-        /// what "arrived" means.
+        /// True when the player is at the destination, using the same radii
+        /// (<see cref="ApproachRadius"/>) and vertical tolerance as auto-walk. A person
+        /// behind furniture may be out of that radius for good, so standing still
+        /// within <see cref="AutoWalkArrivalRadius"/> of them counts as well.
         /// </summary>
         private bool IsAtGuideTarget(Vector3 playerPos)
         {
-            bool isInteractable = _guideCategoryIndex == CAT_CHEST
-                || _guideCategoryIndex == CAT_SAVE
-                || _guideCategoryIndex == CAT_INTERACTABLE;
-            float radius = isInteractable
-                ? InteractableArrivalRadius : AutoWalkArrivalRadius;
+            if (FlatDistance(playerPos, _guideStillPos) > 0.2f)
+            {
+                _guideStillPos   = playerPos;
+                _guideStillSince = Time.time;
+            }
+
+            float radius = ApproachRadius(_guideCategoryIndex, _guideCrossing);
+            if (radius == NpcApproachRadius && Time.time - _guideStillSince >= GuideStillSeconds)
+                radius = AutoWalkArrivalRadius;
 
             return FlatDistance(playerPos, _guideTarget) <= radius
                 && Mathf.Abs(_guideTarget.y - playerPos.y) <= ArrivalVerticalTolerance

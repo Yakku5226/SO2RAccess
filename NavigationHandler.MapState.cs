@@ -228,6 +228,7 @@ namespace SO2RAccess
 
                 FieldmapID previous = _lastFieldmapID;
                 _lastFieldmapID = current;
+                _chestBoxesReadAt = float.MinValue; // other map, other chests
 
                 // The background nav list belongs to the old map — drop it so
                 // the next modeless key rebuilds for this one (belt-and-braces
@@ -298,7 +299,13 @@ namespace SO2RAccess
             if (destId == FieldmapID.EXPEL) return Loc.Get("wm_name_expel");
             if (destId == FieldmapID.NEDE) return Loc.Get("wm_name_nede");
 
-            // 2. Check cache
+            // 2. Check cache; it holds names in one language only
+            int language = LanguageHandler.TryReadGameLanguage();
+            if (language != _mapNameLanguage)
+            {
+                _mapNameCache.Clear();
+                _mapNameLanguage = language;
+            }
             if (_mapNameCache.TryGetValue(destCode, out string cached))
                 return cached;
 

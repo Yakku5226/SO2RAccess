@@ -359,7 +359,7 @@ namespace SO2RAccess
                 if (!OpeningReady(count > 0)) return;
                 int idx = selector.selectChoiceIndex;
                 _lastIndex = idx;
-                string title = ReadText(selector.cookChoicePresenter?.title);
+                string title = TextUtil.ReadText(selector.cookChoicePresenter?.title);
                 if (title.Length == 0) title = Loc.Get("cook_pick_heading");
                 ScreenReader.Say(title + " " + DescribeChoice(choices, idx, count));
                 DebugLogger.LogState($"Cooking: picker opened (state={selector.selectState}, choices={count}, index={idx}).");
@@ -407,7 +407,7 @@ namespace SO2RAccess
                 _wasSelectingCount = selectingCount;
                 if (selectingCount)
                 {
-                    string count = ReadText(selector.actionPresenter?.createCount);
+                    string count = TextUtil.ReadText(selector.actionPresenter?.createCount);
                     ScreenReader.Say(count.Length > 0 ? Loc.Get("cook_count_prompt", count) : Loc.Get("cook_count_prompt_plain"));
                     return;
                 }
@@ -512,7 +512,7 @@ namespace SO2RAccess
         /// <summary>Seconds left from the "mm:ss" clock text, -1 when unreadable.</summary>
         private static int TimerSeconds()
         {
-            string text = ReadText(_window?.informationSelector?.timerPresenter?.timerText);
+            string text = TextUtil.ReadText(_window?.informationSelector?.timerPresenter?.timerText);
             var parts = text.Split(':');
             if (parts.Length != 2 || !int.TryParse(parts[0], out int m) || !int.TryParse(parts[1], out int s)) return -1;
             return m * 60 + s;
@@ -541,7 +541,7 @@ namespace SO2RAccess
             var info = _window.informationSelector;
             var parts = new List<string>();
 
-            string time = ReadText(info?.timerPresenter?.timerText);
+            string time = TextUtil.ReadText(info?.timerPresenter?.timerText);
             if (time.Length > 0) parts.Add(Loc.Get("cook_status_time", time));
 
             int mine = info?.playerScorePresenter?.currentScore ?? -1;
@@ -564,29 +564,10 @@ namespace SO2RAccess
                 DebugLogger.LogState($"Cooking: pressure status unreadable: {ex.Message}");
             }
 
-            string basket = ReadText(info?.basketPresenter?.basketText);
+            string basket = TextUtil.ReadText(info?.basketPresenter?.basketText);
             if (basket.Length > 0) parts.Add(Loc.Get("cook_status_basket", basket.Replace("/", " " + Loc.Get("cook_of") + " ")));
 
             ScreenReader.Say(parts.Count > 0 ? TextUtil.JoinSentences(parts) : Loc.Get("cook_status_unavailable"));
-        }
-
-        #endregion
-
-        #region Helpers
-
-        /// <summary>Visible text of a GameText with rich-text tags stripped, "" when absent.</summary>
-        private static string ReadText(GameText gt)
-        {
-            if (gt == null) return "";
-            try
-            {
-                string raw = ((Il2CppTMPro.TMP_Text)gt)?.text;
-                return TextUtil.StripTags(raw ?? "") ?? "";
-            }
-            catch
-            {
-                return "";
-            }
         }
 
         #endregion

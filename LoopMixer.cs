@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using MelonLoader;
 
 namespace SO2RAccess
@@ -10,100 +9,54 @@ namespace SO2RAccess
     /// pan and muffle: the four wall tones, the object beacons, the enemy-proximity
     /// loop and the menu previews all share it.
     ///
-    /// Uses the Windows waveOut API (winmm.dll) on its own device handle, so it never
-    /// conflicts with <see cref="AudioCuePlayer"/>'s PlaySound one-shots. Cues come
-    /// from <see cref="SoundBank"/>; each active <see cref="MixerVoice"/> is summed in
-    /// float and clipped to 16-bit stereo, refilled in 25 ms blocks from the waveOut
-    /// callback thread.
+    /// Cues come from <see cref="SoundBank"/>; each active <see cref="MixerVoice"/> is
+    /// summed in float and clipped to 16-bit stereo in 25 ms blocks. A
+    /// <see cref="WaveOutDevice"/> fetches the blocks on its own thread. It opens when
+    /// the first voice starts and closes after <see cref="IdleCloseSeconds"/> with
+    /// nothing playing.
     ///
-    /// The device opens when the first voice starts and closes after
-    /// <see cref="IdleCloseSeconds"/> with nothing playing; <see cref="Update"/> (called
-    /// every frame) does that housekeeping on the game thread, because closing from
-    /// inside the callback is not allowed. Stop/close follow the same deadlock-safe
-    /// order as the previous single-voice player: the playing flag is cleared BEFORE
-    /// taking the lock, so callbacks fired by waveOutReset exit immediately.
+    /// Rule: the game thread never calls Windows sound functions and never waits for a
+    /// thread that does. <see cref="_lock"/> therefore only guards the voice list and
+    /// the mixing, which is pure arithmetic. A device that is lost (unplugged headset)
+    /// is replaced by <see cref="Update"/>, and the voices carry on.
     /// </summary>
     public static class LoopMixer
     {
-        #region P/Invoke
-
-        private delegate void WaveOutCallback(IntPtr hwo, uint uMsg, IntPtr dwInstance,
-            IntPtr dwParam1, IntPtr dwParam2);
-
-        [DllImport("winmm.dll")]
-        private static extern uint waveOutOpen(out IntPtr phwo, uint uDeviceID,
-            ref WaveFormatEx pwfx, WaveOutCallback dwCallback, IntPtr dwInstance, uint fdwOpen);
-
-        [DllImport("winmm.dll")]
-        private static extern uint waveOutClose(IntPtr hwo);
-
-        [DllImport("winmm.dll")]
-        private static extern uint waveOutWrite(IntPtr hwo, IntPtr pwh, uint cbwh);
-
-        [DllImport("winmm.dll")]
-        private static extern uint waveOutReset(IntPtr hwo);
-
-        [DllImport("winmm.dll")]
-        private static extern uint waveOutPrepareHeader(IntPtr hwo, IntPtr pwh, uint cbwh);
-
-        [DllImport("winmm.dll")]
-        private static extern uint waveOutUnprepareHeader(IntPtr hwo, IntPtr pwh, uint cbwh);
-
-        private const uint WAVE_MAPPER = 0xFFFFFFFF;
-        private const uint CALLBACK_FUNCTION = 0x00030000;
-        private const uint MMSYSERR_NOERROR = 0;
-        private const uint WOM_DONE = 0x3BD;
-        private const uint WHDR_DONE = 0x00000001;
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct WaveFormatEx
-        {
-            public ushort wFormatTag;
-            public ushort nChannels;
-            public uint nSamplesPerSec;
-            public uint nAvgBytesPerSec;
-            public ushort nBlockAlign;
-            public ushort wBitsPerSample;
-            public ushort cbSize;
-        }
-
-        // WAVEHDR layout on x64: lpData(0,8) dwBufferLength(8,4) dwBytesRecorded(12,4)
-        // dwUser(16,8) dwFlags(24,4) dwLoops(28,4) lpNext(32,8) reserved(40,8) = 48 bytes.
-        private const int WAVEHDR_SIZE = 48;
-        private const int WAVEHDR_LPDATA = 0;
-        private const int WAVEHDR_BUFFERLENGTH = 8;
-        private const int WAVEHDR_FLAGS = 24;
-
-        #endregion
-
         #region Tuning
 
         private const int BufferMs = 25;
-        private const int BufferCount = 4;
         private const int FramesPerBuffer = SoundBank.SampleRate * BufferMs / 1000;
-        private const int BytesPerBuffer = FramesPerBuffer * 4; // stereo 16-bit
 
         /// <summary>Seconds with no active voice before the device is closed.</summary>
         private const float IdleCloseSeconds = 10f;
+
+        /// <summary>
+        /// Milliseconds before a lost device is replaced. Doubles with every failure in
+        /// a row up to <see cref="MaxRetryMs"/>, because a blocked thread cannot be ended.
+        /// </summary>
+        private const long FirstRetryMs = 1000;
+        private const long MaxRetryMs = 30000;
 
         #endregion
 
         #region Fields
 
-        private static bool _playing;
-        private static IntPtr _hWaveOut;
-        private static IntPtr[] _bufferData;
-        private static IntPtr[] _bufferHeaders;
-        private static WaveOutCallback _callbackDelegate; // kept alive for the GC
         private static readonly object _lock = new object();
-
         private static readonly List<MixerVoice> _voices = new List<MixerVoice>();
         private static readonly float[] _mixL = new float[FramesPerBuffer];
         private static readonly float[] _mixR = new float[FramesPerBuffer];
-        private static readonly short[] _interleaved = new short[FramesPerBuffer * 2];
-
-        private static float _idleSeconds;
         private static readonly Random _random = new Random();
+
+        /// <summary>Number of the device that may take sound; written by the game thread.</summary>
+        private static volatile int _deviceNumber;
+
+        // Game thread only.
+        private static WaveOutDevice _device;
+        private static bool _openLogged;
+        private static float _idleSeconds;
+        private static float _silentSeconds;
+        private static long _nextOpenMs;
+        private static long _retryMs = FirstRetryMs;
 
         #endregion
 
@@ -114,9 +67,9 @@ namespace SO2RAccess
 
         /// <summary>
         /// Starts a looping voice and returns its handle, or null when the cue is
-        /// missing or the device cannot be opened. Keep calling
-        /// <see cref="MixerVoice.Set"/> on the handle to steer it; call
-        /// <see cref="MixerVoice.Stop"/> to fade it out.
+        /// missing. Keep calling <see cref="MixerVoice.Set"/> on the handle to steer it;
+        /// call <see cref="MixerVoice.Stop"/> to fade it out. Without a working sound
+        /// device the voice runs silently and is heard once there is one.
         /// </summary>
         /// <param name="cue">Cue file name, e.g. "Wall_front.wav".</param>
         /// <param name="gain">Initial volume 0..1.</param>
@@ -139,38 +92,41 @@ namespace SO2RAccess
             int active;
             lock (_lock)
             {
-                if (!_playing && !OpenDevice())
-                    return null;
-
                 _voices.Add(voice);
-                _idleSeconds = 0f;
                 active = _voices.Count;
             }
+            _idleSeconds = 0f;
+            OpenDeviceIfDue();
 
             DebugLogger.LogState($"LoopMixer: voice started ({cue}), {active} active.");
             return voice;
         }
 
         /// <summary>
-        /// Per-frame housekeeping on the game thread: closes the device once nothing
-        /// has played for <see cref="IdleCloseSeconds"/>. Cheap when idle.
+        /// Per-frame housekeeping on the game thread: opens, replaces and closes the
+        /// device. Cheap when idle.
         /// </summary>
         public static void Update(float deltaTime)
         {
-            if (!_playing) return;
-
             int count;
             lock (_lock) { count = _voices.Count; }
 
-            if (count > 0)
+            if (_device != null) CheckDevice();
+
+            if (count == 0)
             {
-                _idleSeconds = 0f;
+                _idleSeconds += deltaTime;
+                if (_device != null && _idleSeconds >= IdleCloseSeconds)
+                {
+                    ReleaseDevice();
+                    DebugLogger.LogState("LoopMixer: device closed.");
+                }
                 return;
             }
 
-            _idleSeconds += deltaTime;
-            if (_idleSeconds >= IdleCloseSeconds)
-                CloseDevice();
+            _idleSeconds = 0f;
+            if (_device == null) OpenDeviceIfDue();
+            if (_device == null || !_device.IsPlaying) RunSilently(deltaTime);
         }
 
         /// <summary>Stops every voice immediately (no fade) and closes the device.</summary>
@@ -181,16 +137,14 @@ namespace SO2RAccess
                 foreach (var v in _voices) v.Stop();
                 _voices.Clear();
             }
-            CloseDevice();
+            ReleaseDevice();
         }
 
-        /// <summary>Releases the device, buffers and cached cues. Call at mod shutdown.</summary>
+        /// <summary>Releases the device and cached cues. Call at mod shutdown.</summary>
         public static void Shutdown()
         {
             StopAll();
-            FreeBuffers();
             SoundBank.Clear();
-            _callbackDelegate = null;
             MelonLogger.Msg("LoopMixer: shutdown.");
         }
 
@@ -198,104 +152,42 @@ namespace SO2RAccess
 
         #region Device
 
-        /// <summary>Opens the device and primes all buffers. Caller holds _lock.</summary>
-        private static bool OpenDevice()
+        private static void OpenDeviceIfDue()
         {
-            try
+            if (_device != null || Environment.TickCount64 < _nextOpenMs) return;
+
+            int number = ++_deviceNumber;
+            _device = new WaveOutDevice(SoundBank.SampleRate, FramesPerBuffer, block => FillBlock(number, block));
+            _openLogged = false;
+            _silentSeconds = 0f;
+        }
+
+        /// <summary>Notes a device that works and gives up one that failed or hangs.</summary>
+        private static void CheckDevice()
+        {
+            if (_device.HasFailed || _device.IsStuck)
             {
-                if (_bufferData == null) AllocateBuffers();
-
-                _callbackDelegate = WaveOutCallbackHandler;
-                var fmt = new WaveFormatEx
-                {
-                    wFormatTag = 1,
-                    nChannels = 2,
-                    nSamplesPerSec = SoundBank.SampleRate,
-                    wBitsPerSample = 16,
-                    nBlockAlign = 4,
-                    nAvgBytesPerSec = SoundBank.SampleRate * 4,
-                    cbSize = 0
-                };
-
-                uint result = waveOutOpen(out _hWaveOut, WAVE_MAPPER, ref fmt,
-                    _callbackDelegate, IntPtr.Zero, CALLBACK_FUNCTION);
-                if (result != MMSYSERR_NOERROR)
-                {
-                    MelonLogger.Warning($"LoopMixer: waveOutOpen failed (error {result}).");
-                    return false;
-                }
-
-                _playing = true;
-                for (int i = 0; i < BufferCount; i++)
-                {
-                    FillBuffer(i);
-                    SubmitBuffer(i);
-                }
-
+                string reason = _device.Failure ?? "Windows does not answer";
+                MelonLogger.Warning($"LoopMixer: sound device lost ({reason}), next attempt in {_retryMs} ms.");
+                ReleaseDevice();
+                _nextOpenMs = Environment.TickCount64 + _retryMs;
+                _retryMs = Math.Min(_retryMs * 2, MaxRetryMs);
+            }
+            else if (_device.IsPlaying && !_openLogged)
+            {
+                _openLogged = true;
+                _retryMs = FirstRetryMs;
                 DebugLogger.LogState("LoopMixer: device opened.");
-                return true;
-            }
-            catch (Exception ex)
-            {
-                MelonLogger.Error($"LoopMixer.OpenDevice failed: {ex.Message}");
-                _playing = false;
-                return false;
             }
         }
 
-        /// <summary>
-        /// Closes the device. _playing is cleared BEFORE locking so the callbacks that
-        /// waveOutReset triggers return at once instead of waiting on the lock.
-        /// </summary>
-        private static void CloseDevice()
+        /// <summary>Lets go of the device; its own thread closes it, however long that takes.</summary>
+        private static void ReleaseDevice()
         {
-            if (!_playing) return;
-            _playing = false;
-
-            lock (_lock) { } // let an in-progress fill finish
-
-            try
-            {
-                waveOutReset(_hWaveOut);
-                for (int i = 0; i < BufferCount; i++)
-                {
-                    if (_bufferHeaders[i] != IntPtr.Zero)
-                        waveOutUnprepareHeader(_hWaveOut, _bufferHeaders[i], (uint)WAVEHDR_SIZE);
-                }
-                waveOutClose(_hWaveOut);
-                _hWaveOut = IntPtr.Zero;
-                _idleSeconds = 0f;
-                DebugLogger.LogState("LoopMixer: device closed.");
-            }
-            catch (Exception ex)
-            {
-                DebugLogger.LogState($"LoopMixer.CloseDevice error: {ex.Message}");
-            }
-        }
-
-        private static void AllocateBuffers()
-        {
-            _bufferData = new IntPtr[BufferCount];
-            _bufferHeaders = new IntPtr[BufferCount];
-            for (int i = 0; i < BufferCount; i++)
-            {
-                _bufferData[i] = Marshal.AllocHGlobal(BytesPerBuffer);
-                _bufferHeaders[i] = Marshal.AllocHGlobal(WAVEHDR_SIZE);
-                for (int b = 0; b < WAVEHDR_SIZE; b++)
-                    Marshal.WriteByte(_bufferHeaders[i], b, 0);
-            }
-        }
-
-        private static void FreeBuffers()
-        {
-            if (_bufferData == null) return;
-            for (int i = 0; i < BufferCount; i++)
-            {
-                if (_bufferData[i] != IntPtr.Zero) Marshal.FreeHGlobal(_bufferData[i]);
-                if (_bufferHeaders[i] != IntPtr.Zero) Marshal.FreeHGlobal(_bufferHeaders[i]);
-            }
-            _bufferData = null;
-            _bufferHeaders = null;
+            _device?.Stop();
+            _device = null;
+            _deviceNumber++; // whatever its thread still asks for is silence
+            _idleSeconds = 0f;
         }
 
         #endregion
@@ -303,10 +195,30 @@ namespace SO2RAccess
         #region Mixing
 
         /// <summary>
-        /// Sums every active voice into one stereo block and writes it to the
-        /// unmanaged buffer. Finished voices are dropped here. Caller holds _lock.
+        /// Writes the next block for device <paramref name="number"/>, on that device's
+        /// thread. A device that has been replaced gets silence, so two threads never
+        /// advance the same voices.
         /// </summary>
-        private static void FillBuffer(int bufferIndex)
+        private static void FillBlock(int number, short[] block)
+        {
+            if (number != _deviceNumber)
+            {
+                Array.Clear(block, 0, block.Length);
+                return;
+            }
+            lock (_lock)
+            {
+                MixVoices();
+                for (int i = 0; i < FramesPerBuffer; i++)
+                {
+                    block[i * 2] = ToPcm16(_mixL[i]);
+                    block[i * 2 + 1] = ToPcm16(_mixR[i]);
+                }
+            }
+        }
+
+        /// <summary>Sums every active voice and drops finished ones. Caller holds _lock.</summary>
+        private static void MixVoices()
         {
             Array.Clear(_mixL, 0, FramesPerBuffer);
             Array.Clear(_mixR, 0, FramesPerBuffer);
@@ -316,14 +228,20 @@ namespace SO2RAccess
                 if (!_voices[v].Mix(_mixL, _mixR, FramesPerBuffer))
                     _voices.RemoveAt(v);
             }
+        }
 
-            for (int i = 0; i < FramesPerBuffer; i++)
+        /// <summary>
+        /// Moves the voices on without a device, so stopped and timed ones still end
+        /// instead of piling up until sound returns.
+        /// </summary>
+        private static void RunSilently(float deltaTime)
+        {
+            _silentSeconds = Math.Min(_silentSeconds + deltaTime, 0.25f);
+            lock (_lock)
             {
-                _interleaved[i * 2] = ToPcm16(_mixL[i]);
-                _interleaved[i * 2 + 1] = ToPcm16(_mixR[i]);
+                for (; _silentSeconds >= BufferMs / 1000f; _silentSeconds -= BufferMs / 1000f)
+                    MixVoices();
             }
-
-            Marshal.Copy(_interleaved, 0, _bufferData[bufferIndex], FramesPerBuffer * 2);
         }
 
         private static short ToPcm16(float sample)
@@ -331,66 +249,6 @@ namespace SO2RAccess
             if (sample >= 1f) return short.MaxValue;
             if (sample <= -1f) return short.MinValue;
             return (short)(sample * 32767f);
-        }
-
-        private static void SubmitBuffer(int bufferIndex)
-        {
-            IntPtr hdr = _bufferHeaders[bufferIndex];
-            Marshal.WriteIntPtr(hdr, WAVEHDR_LPDATA, _bufferData[bufferIndex]);
-            Marshal.WriteInt32(hdr, WAVEHDR_BUFFERLENGTH, BytesPerBuffer);
-            Marshal.WriteInt32(hdr, WAVEHDR_FLAGS, 0);
-            waveOutPrepareHeader(_hWaveOut, hdr, (uint)WAVEHDR_SIZE);
-            waveOutWrite(_hWaveOut, hdr, (uint)WAVEHDR_SIZE);
-        }
-
-        /// <summary>
-        /// Windows calls this when a buffer finishes. Refills and resubmits it.
-        /// Runs on a system thread — must not call Unity APIs.
-        /// </summary>
-        private static void WaveOutCallbackHandler(IntPtr hwo, uint uMsg, IntPtr dwInstance,
-            IntPtr dwParam1, IntPtr dwParam2)
-        {
-            if (uMsg != WOM_DONE) return;
-            if (!_playing) return; // checked before the lock: see CloseDevice
-
-            lock (_lock)
-            {
-                if (!_playing) return;
-                try
-                {
-                    for (int i = 0; i < BufferCount; i++)
-                    {
-                        if (_bufferHeaders[i] == dwParam1)
-                        {
-                            Refill(i);
-                            return;
-                        }
-                    }
-
-                    // Header not matched by identity: fall back to the DONE flag.
-                    for (int i = 0; i < BufferCount; i++)
-                    {
-                        int flags = Marshal.ReadInt32(_bufferHeaders[i], WAVEHDR_FLAGS);
-                        if ((flags & (int)WHDR_DONE) != 0)
-                        {
-                            Refill(i);
-                            return;
-                        }
-                    }
-                }
-                catch
-                {
-                    // Never let an exception escape the audio callback; the game must
-                    // keep running even if audio stops.
-                }
-            }
-        }
-
-        private static void Refill(int bufferIndex)
-        {
-            waveOutUnprepareHeader(_hWaveOut, _bufferHeaders[bufferIndex], (uint)WAVEHDR_SIZE);
-            FillBuffer(bufferIndex);
-            SubmitBuffer(bufferIndex);
         }
 
         #endregion

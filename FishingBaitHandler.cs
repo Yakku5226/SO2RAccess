@@ -291,7 +291,7 @@ namespace SO2RAccess
         /// <summary>The bait the game shows as set right now (header text), "" for none.</summary>
         private static string CurrentBaitName()
         {
-            string name = ReadText(_selector?.baitItemName?.itemName);
+            string name = TextUtil.ReadText(_selector?.baitItemName?.itemName);
             return IsPlaceholder(name) || IsNoneWord(name) ? "" : name;
         }
 
@@ -396,13 +396,13 @@ namespace SO2RAccess
             {
                 parts.Add(Loc.Get("bait_heading"));
 
-                string place = ReadText(_selector.fishingBaitPresenter?.place);
+                string place = TextUtil.ReadText(_selector.fishingBaitPresenter?.place);
                 if (!string.IsNullOrEmpty(place)) parts.Add(place);
 
                 string current = CurrentBaitName();
                 if (!string.IsNullOrEmpty(current))
                 {
-                    string currentCount = ReadText(_selector.baitItemCount);
+                    string currentCount = TextUtil.ReadText(_selector.baitItemCount);
                     parts.Add(Loc.Get("bait_current",
                         string.IsNullOrEmpty(currentCount) ? current : $"{current} {currentCount}"));
                 }
@@ -479,9 +479,9 @@ namespace SO2RAccess
                 try
                 {
                     if (r.gameObject == null || !r.gameObject.activeInHierarchy) continue;
-                    string name = SpeakableFishName(ReadText(r.itemName?.itemName));
+                    string name = SpeakableFishName(TextUtil.ReadText(r.itemName?.itemName));
                     if (string.IsNullOrEmpty(name)) continue;
-                    string rate = ReadText(r.fishingRate);
+                    string rate = TextUtil.ReadText(r.fishingRate);
                     bool rare = r.rareLabelObj != null && r.rareLabelObj.activeSelf;
                     string entry = string.IsNullOrEmpty(rate) ? name : $"{name} {rate}";
                     if (rare) entry = Loc.Get("bait_target_rare", entry);
@@ -512,13 +512,6 @@ namespace SO2RAccess
 
         private static bool IsPlaceholder(string text) =>
             string.IsNullOrWhiteSpace(text) || text == "-" || text == "—";
-
-        private static string ReadText(GameText text)
-        {
-            if (text == null) return "";
-            try { return TextUtil.StripTags(text.text ?? ""); }
-            catch { return ""; }
-        }
 
         private static int FirstRowItemId()
         {

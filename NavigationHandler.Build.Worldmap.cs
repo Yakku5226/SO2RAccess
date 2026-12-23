@@ -70,7 +70,7 @@ namespace SO2RAccess
             if (string.IsNullOrEmpty(name))
             {
                 name = sym.SymbolName;
-                if (string.IsNullOrEmpty(name)) name = $"Location {index}";
+                if (string.IsNullOrEmpty(name)) name = Loc.Get("nav_location_n", index);
             }
             else
             {
@@ -264,6 +264,7 @@ namespace SO2RAccess
                     var verdict = ResolveLocationReachability(
                         pos, localityID, playerPos, playerRegions, travelMode,
                         out string reachReason);
+                    string plainLabel = label;
                     if (verdict == WmReachability.Unreachable)
                     {
                         label = Loc.Get(
@@ -272,13 +273,16 @@ namespace SO2RAccess
                                 : "nav_wm_unreachable_foot",
                             label);
                     }
-                    _placeNameByLabel[label] = NotificationHandler.StripTagsPublic(name).Trim();
+                    // Walks carry the plain label, the list the marked one: both must be known.
+                    _placeNameByLabel[label] = TextUtil.StripTags(name).Trim();
+                    _placeNameByLabel[plainLabel] = _placeNameByLabel[label];
                     MelonLoader.MelonLogger.Msg(
                         $"[WMReach] {name}: {verdict} ({travelMode}) — " +
                         $"{reachReason}");
 
                     items.Add(new NavItem
                     {
+                        ArrivalLabel = plainLabel,
                         Label         = label,
                         Distance      = dist,
                         Position      = pos,

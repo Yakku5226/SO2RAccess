@@ -185,6 +185,12 @@
   <Target Name="CopyToMods" AfterTargets="Build">
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(GameDir)\Mods\" />
     <Message Text="Copied $(TargetFileName) to Mods folder" Importance="High" />
+    <!-- The game reads translations as loose files; en.json is embedded and written by the mod. -->
+    <ItemGroup>
+      <_Translation Include="$(MSBuildProjectDirectory)\lang\*.json" Exclude="$(MSBuildProjectDirectory)\lang\en.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_Translation)" DestinationFolder="$(GameDir)\UserData\SO2RAccess\lang\" SkipUnchangedFiles="true" />
+    <Message Text="Copied @(_Translation->Count()) translations to UserData" Importance="High" />
   </Target>
 
 </Project>

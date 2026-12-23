@@ -43,6 +43,13 @@ namespace SO2RAccess
             if (focused >= 0 && focused != _icFocusedIdx)
                 SwitchActionFocus(focused, reason);
 
+            // Back from a result or a dialog to a list only this poll reads: the cursor
+            // has not moved, so the row must be read again on purpose.
+            bool onTop = reason == "stack";
+            if (onTop && !_icListWasOnTop && _icRowsPolledOnly)
+                _icActionState.LastIndex = -1;
+            _icListWasOnTop = onTop;
+
             if (_icFocusedIdx < 0 || _icActionListBase == null) return;
 
             _icActiveSelector = _icAllSelectors[_icFocusedIdx];
@@ -716,6 +723,22 @@ namespace SO2RAccess
             _icLastCreateCount = -1;
         }
 
+        /// <summary>
+        /// True while the open skill's rows are read by the poll alone (the creation hook
+        /// reported a skill without creation items: Compounding, Publication, Music…).
+        /// </summary>
+        private static bool _icRowsPolledOnly;
+
+        /// <summary>True when the skill's own list was on top of the selector stack last frame.</summary>
+        private static bool _icListWasOnTop;
+
+        /// <summary>The row name the poll read last.</summary>
+        private static string _icLastRowName;
+
+        /// <summary>
+        /// Reads the row under the cursor of the current skill's action list when the
+        /// creation hook has not done so.
+        /// </summary>
         private void PollActionListFallback()
         {
             if (_icActionListBase == null) return;
@@ -723,14 +746,20 @@ namespace SO2RAccess
             try
             {
                 int idx = _icActionListBase.currentIndex;
-                if (idx == _icActionState.LastIndex) return;
+                bool sameIndex = idx == _icActionState.LastIndex;
+                if (sameIndex && !_icRowsPolledOnly) return;
 
                 var list = _icActionListBase.currentDataList;
                 int count = list?.Count ?? 0;
                 if (count <= 0 || idx < 0 || idx >= count) return;
-                _icActionState.LastIndex = idx;
 
+                // Publication shows authors and then books in the same list, so the same
+                // index can be another row.
                 var item = list[idx]?.TryCast<UISpecialSkillConsumeListItemData>();
+                if (sameIndex && (item == null || item.actionName == _icLastRowName)) return;
+                _icActionState.LastIndex = idx;
+                _icLastRowName = item?.actionName;
+
                 if (item != null)
                 {
                     string name = item.actionName;
@@ -744,11 +773,11 @@ namespace SO2RAccess
                         // item's consumeItemID does NOT point to); fall back to the
                         // item's consumeItemID for skills with no separate display.
                         string need = ReadConsumeRequirementFromDisplay() ?? ReadConsumeRequirement(item);
-                        if (!string.IsNullOrEmpty(need))
+                        if (!string.IsNullOrEmpty(need) && need != Loc.Get("ic_consumes", name))
                             sb.Append(". ").Append(need);
 
                         if (!item.canDecision)
-                            sb.Append(", unavailable");
+                            sb.Append(", ").Append(Loc.Get("ic_action_unavailable"));
 
                         // Books (Writing / Publication): the panel's "Total owned N".
                         string owned = OwnedCountFor(name);

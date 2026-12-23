@@ -61,7 +61,7 @@ namespace SO2RAccess
                 if (!_enterShowing)
                 {
                     _enterShowing = true;
-                    EnterPromptLabel = NotificationHandler.StripTagsPublic(label ?? "").Trim();
+                    EnterPromptLabel = TextUtil.StripTags(label ?? "").Trim();
                     AnnounceEnter(label, operation);
                 }
                 _enterPresenter = __instance;   // always track the live presenter
@@ -129,7 +129,7 @@ namespace SO2RAccess
             if (!ModSettings.PromptSpeechEnabled) return;
 
             string core = SpeechFor(operation ?? "");
-            string cleanLabel = NotificationHandler.StripTagsPublic(label ?? "").Trim();
+            string cleanLabel = TextUtil.StripTags(label ?? "").Trim();
 
             string spoken;
             if (string.IsNullOrEmpty(core))

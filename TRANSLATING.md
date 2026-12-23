@@ -44,7 +44,7 @@ Keys starting with an underscore, like `_section_title_menu`, are section commen
 
 Many strings contain placeholders like `{0}` and `{1}`. The mod fills these with live values — names, numbers, key names — when it speaks. You may move a placeholder to wherever your language's word order needs it, but never delete one, never add one, and never change the number inside the braces. For example, "Walking to {0}." may become "{0} wird angesteuert." — the `{0}` moved, but it is still there.
 
-One string deserves special care: `help`, the F1 help text. It uses sixteen placeholders, `{0}` through `{15}`, each filled with a specific key name. The entry `_section_key_names_are_filled_in_live` directly above it documents which placeholder is which key. Keep all sixteen.
+One string deserves special care: `help`, the F1 help text. It uses eighteen placeholders, `{0}` through `{17}`, each filled with a specific key name. The entry `_section_key_names_are_filled_in_live` directly above it documents which placeholder is which key. Keep all eighteen.
 
 Movie descriptions (keys like `movie_01_line_05`) begin with the movie time at which the line is spoken, for example `0:25 An explosion blooms…`. Keep a time at the start, then one space, then your text. You may move a time a little if your language needs more or less room.
 

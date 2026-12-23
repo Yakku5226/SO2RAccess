@@ -10,7 +10,8 @@ namespace SO2RAccess
     {
         /// <summary>
         /// One WAV cue held in memory: parsed once, re-scaled into unmanaged memory only
-        /// when the requested volume changes, played through winmm PlaySound.
+        /// when the requested volume changes, played through winmm PlaySound on the
+        /// <see cref="CueThread"/>.
         /// </summary>
         private sealed class MemoryCue
         {
@@ -31,23 +32,31 @@ namespace SO2RAccess
                 _all.Add(this);
             }
 
-            /// <summary>Stops the running cue and releases every cue. For mod shutdown.</summary>
-            public static void FreeAll()
+            /// <summary>
+            /// Forgets every unmanaged copy without freeing it: a cue thread that hangs in
+            /// Windows may still be using them. Costs the size of the cues, once per hang.
+            /// </summary>
+            public static void AbandonCopies()
             {
-                foreach (var cue in _all) cue.Free();
+                foreach (var cue in _all)
+                {
+                    cue._ptr = IntPtr.Zero;
+                    cue._cachedVolume = -1f;
+                }
             }
 
             /// <summary>
             /// Windows reads the unmanaged copy while it plays, so playback is stopped
-            /// before that memory is freed.
+            /// before that memory is freed. Cue thread only.
             /// </summary>
             private void ReleasePlaybackCopy()
             {
-                if (_ptr == IntPtr.Zero) return;
-                PlaySoundPtr(IntPtr.Zero, IntPtr.Zero, 0);
-                Marshal.FreeHGlobal(_ptr);
+                IntPtr old = _ptr;
+                if (old == IntPtr.Zero) return;
                 _ptr = IntPtr.Zero;
                 _cachedVolume = -1f;
+                PlaySoundPtr(IntPtr.Zero, IntPtr.Zero, 0);
+                Marshal.FreeHGlobal(old);
             }
 
             /// <summary>True once a valid WAV has been loaded.</summary>
@@ -79,7 +88,15 @@ namespace SO2RAccess
             public void Play(float volume)
             {
                 if (_rawWav == null || volume < 0.001f) return;
+                CueThread.Request(this, volume);
+            }
 
+            /// <summary>
+            /// The playing itself, on the cue thread. <paramref name="isCurrent"/> turns
+            /// false when that thread was replaced while Windows held it up.
+            /// </summary>
+            public void PlayNow(float volume, Func<bool> isCurrent)
+            {
                 try
                 {
                     if (Math.Abs(volume - _cachedVolume) > 0.001f)
@@ -88,6 +105,7 @@ namespace SO2RAccess
                         ScalePcmSamples(adjusted, _dataOffset, _dataLength, _bitsPerSample, volume);
 
                         ReleasePlaybackCopy();
+                        if (!isCurrent()) return;
                         _ptr = Marshal.AllocHGlobal(adjusted.Length);
                         Marshal.Copy(adjusted, 0, _ptr, adjusted.Length);
                         _cachedVolume = volume;
@@ -99,13 +117,6 @@ namespace SO2RAccess
                 {
                     DebugLogger.LogState($"AudioCuePlayer: playing the {_label} sound failed: {ex.Message}");
                 }
-            }
-
-            /// <summary>Releases the WAV data and the unmanaged copy.</summary>
-            public void Free()
-            {
-                _rawWav = null;
-                ReleasePlaybackCopy();
             }
         }
     }

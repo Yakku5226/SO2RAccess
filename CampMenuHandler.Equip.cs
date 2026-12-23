@@ -46,11 +46,14 @@ namespace SO2RAccess
             "camp_equip_slot_accessory1", "camp_equip_slot_accessory2"
         };
 
+        /// <summary>Number of equipment slots that have a name of their own.</summary>
+        internal static int EquipSlotCount => _equipSlotCategoryKeys.Length;
+
         /// <summary>
         /// Localized name for an equipment slot. Resolved through Loc on every call
         /// so a live language switch is picked up immediately (no cached strings).
         /// </summary>
-        private static string GetEquipSlotCategory(int idx)
+        internal static string GetEquipSlotCategory(int idx)
         {
             if (idx >= 0 && idx < _equipSlotCategoryKeys.Length)
                 return Loc.Get(_equipSlotCategoryKeys[idx]);
@@ -239,16 +242,6 @@ namespace SO2RAccess
             }
         }
 
-        // Element names by index position in the elemental data list.
-        // Order matches ElementID enum (starting from EARTH=1): Earth, Water, Fire, Wind,
-        // Lightning, Star, Negative, Light, Dark.
-        private static readonly string[] _elementNameKeys =
-        {
-            "element_earth", "element_water", "element_fire", "element_wind",
-            "element_lightning", "element_star", "element_negative",
-            "element_light", "element_dark"
-        };
-
         /// <summary>
         /// Formats elemental resistance entries from the game data list into localized
         /// strings. Shared by both equip and status screen contexts.
@@ -267,9 +260,7 @@ namespace SO2RAccess
                 if (entry == null) continue;
                 if (entry.type == ElementResistanceType.INVALID) continue;
 
-                string elemName = (i < _elementNameKeys.Length)
-                    ? Loc.Get(_elementNameKeys[i])
-                    : $"Element {i + 1}";
+                string elemName = ElementNames.ForPanelEntry(i, dataList.Count);
 
                 string key = entry.type switch
                 {

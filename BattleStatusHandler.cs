@@ -384,7 +384,7 @@ namespace SO2RAccess
             }
             catch { }
 
-            return "Ally";
+            return Loc.Get("battle_ally");
         }
 
         /// <summary>
