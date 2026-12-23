@@ -35,3 +35,5 @@ Start: all tours (label start) match the baseline, except one enemy line in batt
 
 ## Block 4
 - `ItemCreationMenu`: only moves and names. All five camp tours: same. Results of a creation and skill learning are on the test list.
+- The spoken texts of battle skills moved to `CampMenuHandler.BattleSkillText.cs` (same class, second file). Left alone: the picture books (crash rule), the party and status screens (they lean on the camp menu's own state).
+- `docs/navigation-structure.md`: which class does what, and where the old files went. `docs/game-api.md` and `docs/worldmap-pathfinding.md` name the new files.

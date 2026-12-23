@@ -211,10 +211,10 @@ map location symbols and objects are physically larger than field NPCs/chests.
 
 ## 8. Files
 
-- `NavigationHandler.Worldmap.cs` — CalcHeight reachability, pathfinder cache, stuck detection
-- `NavigationHandler.cs` — World map constants, ScanAndOpenList branching, per-frame auto-walk
-- `NavigationHandler.Build.cs` — BuildWorldmapLocations, distance caps in BuildChests/BuildEnemies
-- `NavigationHandler.AutoWalk.cs` — IsExitCategory includes CAT_LOCATION, IsReachable delegates to CalcHeight
+- `WorldmapWalker.*.cs` — CalcHeight reachability, pathfinder cache, stuck detection
+- `NavigationHandler.cs` — ScanAndOpenList branching, start of the per-frame auto-walk
+- `NavigationListBuilder.*.cs` — BuildWorldmapLocations, distance caps in BuildChests/BuildEnemies
+- `NavCategory.cs` — IsExitCategory includes CAT_LOCATION; `FieldRoutePlanner.cs` — IsReachable delegates to CalcHeight
 - `Loc.cs` — `nav_location_dungeon` string
 
 ## 9. Game API Paths (verified in decompiled code)
