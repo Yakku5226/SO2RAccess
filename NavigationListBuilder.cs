@@ -92,7 +92,7 @@ namespace SO2RAccess
                     BuildEnemies(playerPos);
                     BuildMarkers(fm.FieldLocationPointList, playerPos);
                     BuildFishingSpots(playerPos);
-                    _ctx.Nav.BuildParkedPsynard(playerPos); // NavigationHandler.Psynard.cs
+                    _ctx.Flight.BuildParkedPsynard(playerPos); // PsynardFlight.cs
                     LogWorldmapObjectSurvey(fm);
                 }
                 else

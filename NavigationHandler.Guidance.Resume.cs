@@ -75,7 +75,7 @@ namespace SO2RAccess
         }
 
         /// <summary>Drops a pending directions resume.</summary>
-        private void ClearGuideResume()
+        internal void ClearGuideResume()
         {
             _guideResumePending    = false;
             _guideResumeBattleSeen = false;

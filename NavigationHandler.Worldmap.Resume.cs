@@ -85,7 +85,7 @@ namespace SO2RAccess
         }
 
         /// <summary>Drops a pending world map resume.</summary>
-        private void ClearWorldmapResume()
+        internal void ClearWorldmapResume()
         {
             _wmResumeActive = false;
             _wmResumeBattleSeen = false;

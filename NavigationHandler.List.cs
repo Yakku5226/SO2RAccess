@@ -82,9 +82,9 @@ namespace SO2RAccess
                 CancelGuidanceSpoken();
                 return true;
             }
-            if (_flyActive)
+            if (_ctx.Flight._flyActive)
             {
-                CancelAutoFlySpoken();
+                _ctx.Flight.CancelAutoFlySpoken();
                 return true;
             }
             if (_ctx.IsAutoWalking)
@@ -298,11 +298,11 @@ namespace SO2RAccess
         {
             DebugLogger.LogState("GamepadOpenNav called.");
 
-            if (_flyActive)
+            if (_ctx.Flight._flyActive)
             {
                 // Same side effect as for a walk: say that the flight ended.
                 DebugLogger.LogState("GamepadOpenNav: cancelling auto-fly first.");
-                CancelAutoFlySpoken();
+                _ctx.Flight.CancelAutoFlySpoken();
             }
             else if (_ctx.IsAutoWalking)
             {
@@ -542,7 +542,7 @@ namespace SO2RAccess
             }
         }
 
-        private bool IsFieldFree() => FieldState.IsFieldFree();
+        internal bool IsFieldFree() => FieldState.IsFieldFree();
 
         private int FirstNonEmptyCategoryFrom(int startIndex)
         {

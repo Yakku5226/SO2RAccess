@@ -271,7 +271,7 @@ namespace SO2RAccess
         /// Whether the player is currently being auto-walked (or, mounted on the
         /// psynard, auto-flown) to a target. Main uses it for the cancel gestures.
         /// </summary>
-        public bool IsAutoWalking => _ctx.IsAutoWalking || _flyActive;
+        public bool IsAutoWalking => _ctx.IsAutoWalking || _ctx.Flight._flyActive;
 
         /// <summary>F11: compares the scanned floor grid with the recorded breadcrumbs.</summary>
         public void RunFloorGridAudit(Vector3 playerPos) => _ctx.Audits.RunFloorGridAudit(playerPos);
@@ -304,6 +304,7 @@ namespace SO2RAccess
             _ctx.Doors = new DoorNetwork(_ctx);
             _ctx.Flowers = new FlowerPuzzle(_ctx);
             _ctx.Planner = new FieldRoutePlanner(_ctx);
+            _ctx.Flight = new PsynardFlight(_ctx);
             _bridgePath = new NavMeshPath();
             _ctx.Traversal.BridgeVerifier = VerifyBreadcrumbBridge;
         }
@@ -434,8 +435,8 @@ namespace SO2RAccess
             if (_guideActive && !_ctx.IsAutoWalking)
                 GuidanceTick();
 
-            // Psynard flight (NavigationHandler.Psynard.cs) — separate from walking.
-            UpdateAutoFly();
+            // Psynard flight (PsynardFlight.cs) — separate from walking.
+            _ctx.Flight.UpdateAutoFly();
 
             if (!_ctx.IsAutoWalking) return;
 

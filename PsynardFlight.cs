@@ -9,22 +9,30 @@ using static SO2RAccess.NavCategory;
 namespace SO2RAccess
 {
     /// <summary>
-    /// Psynard (flying mount) navigation, kept apart from walking on purpose:
-    /// auto-fly while mounted, and a list row for the parked mount on foot.
-    ///
-    /// Auto-fly drives the game's own controls the way a sighted player does:
-    /// the left stick sets the heading (camera-relative, like walking) and the
-    /// boost button (L1 / Left Shift, held) provides the forward motion, since
-    /// the psynard hovers in place without it. The mod never moves the mount
-    /// itself, so barriers, the world edge and the altitude limits behave as
-    /// they do for everyone. Altitude and landing stay manual.
-    ///
-    /// The flight reads GetLeftStick (measured 2026-09-27, see the steering
-    /// notes below); the commanded bearing is logged against the mount's real
-    /// heading once a second.
+    /// Flying on the Psynard: auto-fly to a place, finding a landing spot, and the parked mount in the list.
+    /// The flight controls themselves are injected by the stick hooks in NavigationHandler.Patches.cs.
     /// </summary>
-    public partial class NavigationHandler
+    internal sealed class PsynardFlight
     {
+        private readonly NavigationContext _ctx;
+
+        /// <summary>Works on the shared navigation state in <paramref name="ctx"/>.</summary>
+        public PsynardFlight(NavigationContext ctx) => _ctx = ctx;
+
+        // Psynard (flying mount) navigation, kept apart from walking on purpose:
+        // auto-fly while mounted, and a list row for the parked mount on foot.
+        //
+        // Auto-fly drives the game's own controls the way a sighted player does:
+        // the left stick sets the heading (camera-relative, like walking) and the
+        // boost button (L1 / Left Shift, held) provides the forward motion, since
+        // the psynard hovers in place without it. The mod never moves the mount
+        // itself, so barriers, the world edge and the altitude limits behave as
+        // they do for everyone. Altitude and landing stay manual.
+        //
+        // The flight reads GetLeftStick (measured 2026-09-27, see the steering
+        // notes below); the commanded bearing is logged against the mount's real
+        // heading once a second.
+
         /// <summary>Horizontal arrival distance for a flight (the mount is large and fast).</summary>
         private const float FlyArrivalRadius = 12f;
         /// <summary>Closest approach not improving by FlyProgressMeters for this long ends the flight as blocked.</summary>
@@ -56,7 +64,7 @@ namespace SO2RAccess
         /// <summary>On foot, the walk target sits this far in front of the parked mount.</summary>
         private const float PsynardApproachOffset = 3f;
 
-        private bool    _flyActive;
+        internal bool    _flyActive;
         private Vector3 _flyTarget;
         private string  _flyLabel;
         private float   _flyDiagTimer;
@@ -70,19 +78,19 @@ namespace SO2RAccess
         private string  _flyPhase;
 
         /// <summary>True while a mounted flight is being driven; set for the input patches.</summary>
-        private static bool _staticIsAutoFlying;
+        internal static bool _staticIsAutoFlying;
         /// <summary>True while the flight wants the boost button held (input prefix answers it).</summary>
-        private static bool _staticFlyBoost;
+        internal static bool _staticFlyBoost;
         // --------------------------------------------------------------------
         // Auto-fly
         // --------------------------------------------------------------------
 
         /// <summary>
-        /// Starts a flight to the selected item. Called from <see cref="AutoWalkTo"/>
+        /// Starts a flight to the selected item. Called from <see cref="NavigationHandler.AutoWalkTo"/>
         /// when the party is mounted on the world map. Towns aim at their
         /// designated psynard landing spot when the map data has one.
         /// </summary>
-        private void StartAutoFly(NavItem item, Vector3 mountPos)
+        internal void StartAutoFly(NavItem item, Vector3 mountPos)
         {
             Vector3 target = item.Position;
             if (item.LiveTransform != null)
@@ -100,9 +108,9 @@ namespace SO2RAccess
             }
 
             // One navigation aid at a time.
-            StopGuidance("auto-fly started");
-            ClearGuideResume();
-            ClearWorldmapResume();
+            _ctx.Nav.StopGuidance("auto-fly started");
+            _ctx.Nav.ClearGuideResume();
+            _ctx.Nav.ClearWorldmapResume();
             CloseListForFlight();
 
             _flyActive      = true;
@@ -116,8 +124,8 @@ namespace SO2RAccess
             _flyPhase       = null;
             _staticIsAutoFlying = true;
             _staticFlyBoost = false;
-            _staticIsAutoWalking = true;   // the stick postfixes inject only while this is set
-            _staticCameraStickX  = 0f;     // the mount's camera task follows on its own
+            NavigationHandler._staticIsAutoWalking = true;   // the stick postfixes inject only while this is set
+            NavigationHandler._staticCameraStickX  = 0f;     // the mount's camera task follows on its own
 
             float dist = HorizontalDistance(mountPos, target);
             // Flight milestones are always-on log lines (like [WMReach]); the
@@ -131,14 +139,14 @@ namespace SO2RAccess
         /// <summary>Closes the overlay the way a walk start does, without touching walk state.</summary>
         private void CloseListForFlight()
         {
-            if (_ctx.IsListOpen) GamepadCloseNav();
+            if (_ctx.IsListOpen) _ctx.Nav.GamepadCloseNav();
         }
 
         /// <summary>
         /// Per-frame flight driver. Runs before the walking update and returns
         /// early when no flight is active, so walking code never sees a flight.
         /// </summary>
-        private void UpdateAutoFly()
+        internal void UpdateAutoFly()
         {
             if (!_flyActive) return;
 
@@ -151,7 +159,7 @@ namespace SO2RAccess
 
             // Menus and events end the flight; brief flickers are tolerated
             // exactly like the world map walk (terrain zone transitions).
-            if (!IsFieldFree())
+            if (!_ctx.Nav.IsFieldFree())
             {
                 if (++_flyFieldFreeFailCount > 10)
                 {
@@ -159,7 +167,7 @@ namespace SO2RAccess
                     CancelAutoFly();
                     return;
                 }
-                _staticAutoWalkStickDir = Vector2.zero;
+                NavigationHandler._staticAutoWalkStickDir = Vector2.zero;
                 return;
             }
             _flyFieldFreeFailCount = 0;
@@ -253,7 +261,7 @@ namespace SO2RAccess
             }
             else if (absError <= FlyAlignedDegrees)
             {
-                stick = WorldDirToCameraStick(worldDir);
+                stick = NavigationHandler.WorldDirToCameraStick(worldDir);
                 if (stick.y < 0.5f) stick = new Vector2(0f, 1f); // camera lag guard
                 phase = "straight";
                 if (dist <= FlyFinalRadius) boost = false; // final run at stick speed
@@ -279,7 +287,7 @@ namespace SO2RAccess
                 else
                 {
                     // Inside the minimum circle: hold the heading and make room.
-                    stick = WorldDirToCameraStick(fwd);
+                    stick = NavigationHandler.WorldDirToCameraStick(fwd);
                     if (stick.y < 0.5f) stick = new Vector2(0f, 1f); // camera lag guard
                     phase = "standoff";
                 }
@@ -293,7 +301,7 @@ namespace SO2RAccess
                     (phase == "standoff" ? ", target inside the turning circle" : "") + ").");
                 _flyPhase = phase;
             }
-            _staticAutoWalkStickDir = stick;
+            NavigationHandler._staticAutoWalkStickDir = stick;
             _staticFlyBoost = boost;
 
             // Blocked: the closest approach so far stops improving (robust to the
@@ -350,13 +358,13 @@ namespace SO2RAccess
             _flyLabel  = null;
             _staticIsAutoFlying = false;
             _staticFlyBoost = false;
-            _staticIsAutoWalking = false;
-            _staticAutoWalkStickDir = Vector2.zero;
-            _staticCameraStickX = 0f;
+            NavigationHandler._staticIsAutoWalking = false;
+            NavigationHandler._staticAutoWalkStickDir = Vector2.zero;
+            NavigationHandler._staticCameraStickX = 0f;
         }
 
         /// <summary>Spoken cancel for the deliberate paths (walk key, menu open).</summary>
-        private void CancelAutoFlySpoken()
+        internal void CancelAutoFlySpoken()
         {
             string label = _flyLabel;
             MelonLoader.MelonLogger.Msg($"[Psynard] FLY cancelled by the player ('{label}').");

@@ -27,3 +27,4 @@ Start: all tours (label start) match the baseline, except one enemy line in batt
 - Step 4d, `DoorNetwork`: only moves. Tours dungeon, town same; flower: "Meat, none gained, already holding 20", a pickup with a full bag. Phynal is not covered by a tour, on the test list.
 - Step 4e, `FlowerPuzzle`: only moves. Tours dungeon, town same; flower: one enemy at another spot and a pickup with a full bag, everything about bridges, barriers and routes same.
 - Step 5, `FieldRoutePlanner`: only moves. Tours dungeon, flower, town: same.
+- Step 6a, `PsynardFlight`: only moves. Tours worldmap, town: same. The flight itself is in no tour, on the test list.

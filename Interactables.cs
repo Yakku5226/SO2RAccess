@@ -38,7 +38,7 @@ namespace SO2RAccess
         FloorPanel,
         /// <summary>Any other gimmick that waits for a button press. The generic, fair label.</summary>
         Mechanism,
-        /// <summary>The parked psynard on the world map (NavigationHandler.Psynard.cs). Not a gimmick class.</summary>
+        /// <summary>The parked psynard on the world map (PsynardFlight.cs). Not a gimmick class.</summary>
         Psynard
     }
 

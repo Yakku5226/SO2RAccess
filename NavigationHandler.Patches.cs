@@ -11,21 +11,21 @@ namespace SO2RAccess
         /// True while auto-walk input injection is active. Static for Harmony postfix access.
         /// Set true at auto-walk start, false at cancel/arrival.
         /// </summary>
-        private static bool _staticIsAutoWalking;
+        internal static bool _staticIsAutoWalking;
 
         /// <summary>
         /// Synthetic left stick direction injected into GetLeftStick() during auto-walk.
         /// Camera-relative Vector2: X = right/left, Y = forward/back.
         /// Magnitude 1.0 = full run speed.
         /// </summary>
-        private static Vector2 _staticAutoWalkStickDir;
+        internal static Vector2 _staticAutoWalkStickDir;
 
         /// <summary>
         /// Synthetic camera stick X injected into GetFieldCameraRightStick() during auto-walk.
         /// Positive = rotate camera right, negative = rotate camera left.
         /// Keeps the camera facing the walking direction so the player stays oriented.
         /// </summary>
-        private static float _staticCameraStickX;
+        internal static float _staticCameraStickX;
 
         /// <summary>
         /// Harmony postfix for GameInputManager.GetLeftStick().
@@ -146,10 +146,10 @@ namespace SO2RAccess
             // Auto-fly holds the boost for the player while the mount points near
             // the bearing: the psynard hovers without it (L1 / Left Shift,
             // hold-to-fly — user-confirmed 2026-09-27) and does ~85 m/s with it.
-            if (_staticIsAutoFlying
+            if (PsynardFlight._staticIsAutoFlying
                 && inputAction == GameInputManager.InputAction.FieldPsynardHighSpeedAdvance)
             {
-                __result = _staticFlyBoost;
+                __result = PsynardFlight._staticFlyBoost;
                 return false;
             }
 

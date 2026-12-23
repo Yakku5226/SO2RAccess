@@ -81,7 +81,7 @@ namespace SO2RAccess
             _ctx.AutoWalkAllowExit = IsExitCategory(_ctx.CategoryIndex);
 
             // Flying is kept apart from walking: a mounted party gets the flight
-            // driver (NavigationHandler.Psynard.cs), never the route planner or
+            // driver (PsynardFlight.cs), never the route planner or
             // the walking stick injection.
             if (_ctx.IsWorldmap && FieldState.IsRidingPsynard())
             {
@@ -90,7 +90,7 @@ namespace SO2RAccess
                     ScreenReader.Say(Loc.Get("nav_not_in_field"));
                     return;
                 }
-                StartAutoFly(item, mountPos);
+                _ctx.Flight.StartAutoFly(item, mountPos);
                 return;
             }
 
@@ -254,7 +254,7 @@ namespace SO2RAccess
         {
             // The movement-key / stick / scene-change cancel gestures reach a
             // flight through here too (Main sees one IsAutoWalking).
-            CancelAutoFly();
+            _ctx.Flight.CancelAutoFly();
             // Before the early return: a new map must never inherit holes.
             _carverPool.DeactivateAll();
             if (!_ctx.IsAutoWalking) return;
@@ -504,7 +504,7 @@ namespace SO2RAccess
         /// Projects the world direction onto the camera's XZ-plane forward/right axes,
         /// then returns a normalized Vector2 (magnitude 1.0 = full run speed).
         /// </summary>
-        private static Vector2 WorldDirToCameraStick(Vector3 worldDir)
+        internal static Vector2 WorldDirToCameraStick(Vector3 worldDir)
         {
             var cam = Camera.main;
             if (cam == null)
