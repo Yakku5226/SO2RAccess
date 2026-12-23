@@ -115,7 +115,7 @@ namespace SO2RAccess
             foreach (var barrier in PuzzleBarriers())
             {
                 if (!barrier.Closed || !barrier.HasBox) continue;
-                if (!NavigationHandler.RouteTouches(corners, p => InsideBarrier(barrier, p))) continue;
+                if (!FieldRoutePlanner.RouteTouches(corners, p => InsideBarrier(barrier, p))) continue;
                 barrierName = barrier.Name;
                 return true;
             }
@@ -145,7 +145,7 @@ namespace SO2RAccess
             };
             sides.Sort((a, b) => HorizontalDistance(a, playerPos).CompareTo(HorizontalDistance(b, playerPos)));
             foreach (var side in sides)
-                if (_ctx.Nav.IsReachable(playerPos, side)) return side;
+                if (_ctx.Planner.IsReachable(playerPos, side)) return side;
 
             // Behind other locked doors: the side with fewer of them before it,
             // so the row never names this door as an obstacle to itself.

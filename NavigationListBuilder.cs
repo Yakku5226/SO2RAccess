@@ -185,7 +185,7 @@ namespace SO2RAccess
         /// Sorts items by distance and removes those unreachable via NavMesh.
         /// Items with IsCounterNpc=true are never removed (they are behind
         /// counters but the game still allows interaction); they are only marked
-        /// "no path" when <see cref="NavigationHandler.IsCounterInReach"/> says the partial path
+        /// "no path" when <see cref="FieldRoutePlanner.IsCounterInReach"/> says the partial path
         /// ends far from them.
         /// If ALL items would be filtered out, the NavMesh is likely broken at the
         /// player's position (disconnected island / gap). In that case, keep
@@ -222,19 +222,19 @@ namespace SO2RAccess
                     // the counter), but one whose partial path ends far from
                     // it is on another island: say "no path" instead of
                     // letting auto-walk promise an arrival.
-                    if (!_ctx.Nav.IsCounterInReach(playerPos, items[i].Position, out float gap))
+                    if (!_ctx.Planner.IsCounterInReach(playerPos, items[i].Position, out float gap))
                     {
                         var counter = items[i];
                         DebugLogger.LogState(
                             $"NAV: counter '{counter.Label}' out of reach — partial path ends " +
-                            $"{gap:F1} m from it (limit {NavigationHandler.CounterReachRadius} m) — kept, marked.");
+                            $"{gap:F1} m from it (limit {FieldRoutePlanner.CounterReachRadius} m) — kept, marked.");
                         MarkUnreachable(ref counter, playerPos);
                         items[i] = counter;
                     }
                     continue;
                 }
 
-                if (!_ctx.Nav.IsReachable(playerPos, items[i].Position))
+                if (!_ctx.Planner.IsReachable(playerPos, items[i].Position))
                     unreachableIndices.Add(i);
             }
 
@@ -335,7 +335,7 @@ namespace SO2RAccess
 
         /// <summary>
         /// Appends "(above)" or "(below)" to item labels when the target is on a
-        /// different floor (see <see cref="NavigationHandler.IsOnTargetLevel"/>).
+        /// different floor (see <see cref="FieldRoutePlanner.IsOnTargetLevel"/>).
         /// Helps the user understand vertical positioning before attempting auto-walk.
         /// </summary>
         private void LabelFloorDifferences(List<NavItem> items, Vector3 playerPos)
@@ -343,7 +343,7 @@ namespace SO2RAccess
             for (int i = 0; i < items.Count; i++)
             {
                 float yDiff = items[i].Position.y - playerPos.y;
-                if (!_ctx.Nav.IsOnTargetLevel(playerPos.y, items[i].Position))
+                if (!_ctx.Planner.IsOnTargetLevel(playerPos.y, items[i].Position))
                 {
                     var item = items[i];
                     item.ArrivalLabel ??= item.Label;

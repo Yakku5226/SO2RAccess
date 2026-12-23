@@ -1,5 +1,4 @@
 using Il2CppGame;
-using MelonLoader;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -272,7 +271,7 @@ namespace SO2RAccess
         /// either side keeps the target (fail open); psynard reaches
         /// everything.
         /// </summary>
-        private bool WorldmapModeRegionReachable(Vector3 playerPos,
+        internal bool WorldmapModeRegionReachable(Vector3 playerPos,
             Vector3 targetPos)
         {
             try

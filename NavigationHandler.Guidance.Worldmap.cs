@@ -1,9 +1,10 @@
 using Il2CppGame;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
-using static SO2RAccess.FlatGeometry;
 using static SO2RAccess.Compass;
+using static SO2RAccess.FlatGeometry;
 using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess

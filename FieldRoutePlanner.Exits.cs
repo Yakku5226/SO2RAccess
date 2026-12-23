@@ -1,16 +1,16 @@
 using Il2CppGame;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
+using UnityEngine.AI;
 using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
-    /// <summary>
-    /// The map-exit barrier (no walk to a non-exit target may leave the area) and
-    /// the breadcrumb fallback for a NavMesh route that the barrier refused.
-    /// </summary>
-    public partial class NavigationHandler
+    // The map-exit barrier (no walk to a non-exit target may leave the area) and
+    // the breadcrumb fallback for a NavMesh route that the barrier refused.
+    internal sealed partial class FieldRoutePlanner
     {
         #region Map-exit barrier
 
@@ -245,7 +245,7 @@ namespace SO2RAccess
         /// planned, and afterwards only for a walk that started that way, so its own
         /// recalculations (stuck, detour) do not end in the refusal again.
         /// </summary>
-        private bool _breadcrumbsAfterExitRefusal;
+        internal bool _breadcrumbsAfterExitRefusal;
 
         /// <summary>True when the last stored path came from this fallback.</summary>
         private bool _lastPathFromExitFallback;
@@ -254,7 +254,7 @@ namespace SO2RAccess
         /// Plans the first route of a field walk (start or battle resume):
         /// the normal calculation, plus the breadcrumb fallback.
         /// </summary>
-        private bool PlanFieldWalk(Vector3 playerPos, Vector3 target, bool isCounter)
+        internal bool PlanFieldWalk(Vector3 playerPos, Vector3 target, bool isCounter)
         {
             bool ok = false;
             _lastPathFromExitFallback = false;

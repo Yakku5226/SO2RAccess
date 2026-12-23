@@ -189,7 +189,7 @@ namespace SO2RAccess
         /// within 6 m and adds a straight line to the target; on Phynal 6F
         /// (2026-12-22) that line ran 3.4 m through the barrier around chest 1,
         /// so the chest was listed as reachable. A target that was really walked
-        /// up to has a breadcrumb within <see cref="NavigationHandler.MaxProvenGap"/> and no wall
+        /// up to has a breadcrumb within <see cref="FieldRoutePlanner.MaxProvenGap"/> and no wall
         /// after it, and stays reachable whatever the room map says.
         /// </summary>
         internal bool BreadcrumbsEndBehindLockedDoor(Vector3[] route, Vector3 playerPos, Vector3 targetPos)
@@ -197,7 +197,7 @@ namespace SO2RAccess
             if (!HasColourDoors || route.Length < 2) return false;
             Vector3 last = route[route.Length - 2];
             float gap = HorizontalDistance(last, targetPos);
-            if (gap <= NavigationHandler.MaxProvenGap && !WallBetween(last, targetPos)) return false;
+            if (gap <= FieldRoutePlanner.MaxProvenGap && !WallBetween(last, targetPos)) return false;
             var doors = LockedDoorsTo(playerPos, targetPos);
             if (doors == null || doors.Count == 0) return false;
             DebugLogger.LogState(

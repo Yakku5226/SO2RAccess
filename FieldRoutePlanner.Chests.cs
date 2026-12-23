@@ -1,7 +1,8 @@
+using Il2CppGame;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using Il2CppGame;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
 using Flat = System.Numerics.Vector2;
@@ -9,14 +10,12 @@ using Point = System.Numerics.Vector3;
 
 namespace SO2RAccess
 {
-    /// <summary>
-    /// Routes around treasure chests. The game's NavMesh does not know its chests, so a
-    /// route between closely placed ones ran straight into them (Maze of Tribulations B4,
-    /// 2026-12-23: 6 of 24 walks). A finished NavMesh route is bent around them here; the
-    /// geometry is in <see cref="ObstacleDetour"/>. When there is no way around, or the way
-    /// breaks a rule, the old route stays, so no target becomes unreachable.
-    /// </summary>
-    public partial class NavigationHandler
+    // Routes around treasure chests. The game's NavMesh does not know its chests, so a
+    // route between closely placed ones ran straight into them (Maze of Tribulations B4,
+    // 2026-12-23: 6 of 24 walks). A finished NavMesh route is bent around them here; the
+    // geometry is in <see cref="ObstacleDetour"/>. When there is no way around, or the way
+    // breaks a rule, the old route stays, so no target becomes unreachable.
+    internal sealed partial class FieldRoutePlanner
     {
         /// <summary>How long the measured chests are kept (s). The field is rebuilt after every battle.</summary>
         private const float ChestBoxLifetime = 5f;
@@ -35,10 +34,10 @@ namespace SO2RAccess
         /// Distance at which a waypoint of a bent route counts as reached (m). The usual
         /// 0.8 m cuts the corner and scrapes the chest.
         /// </summary>
-        private const float ChestWaypointThreshold = 0.35f;
+        internal const float ChestWaypointThreshold = 0.35f;
 
         /// <summary>True when the current route was bent around chests.</summary>
-        private bool _pathBentAroundChests;
+        internal bool _pathBentAroundChests;
 
         private struct ChestBox
         {
@@ -47,7 +46,7 @@ namespace SO2RAccess
         }
 
         private readonly List<ChestBox> _chestBoxes = new List<ChestBox>();
-        private float _chestBoxesReadAt = float.MinValue;
+        internal float _chestBoxesReadAt = float.MinValue;
 
         /// <summary>
         /// The route bent around the chests in its way, or the route itself when none is in

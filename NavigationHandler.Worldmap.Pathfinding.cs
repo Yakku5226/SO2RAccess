@@ -1,6 +1,7 @@
 using Il2CppGame;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using static SO2RAccess.FlatGeometry;
 
@@ -348,7 +349,7 @@ namespace SO2RAccess
         /// Plans a world map route with the grid pathfinder and stores it. Falls back
         /// to a single-waypoint straight line if pathfinding fails.
         /// </summary>
-        private bool WorldmapCalculateAndStorePath(Vector3 playerPos, Vector3 targetPos,
+        internal bool WorldmapCalculateAndStorePath(Vector3 playerPos, Vector3 targetPos,
             bool keepBlockedPositions = false, bool skipComfortTier = false)
         {
             _wmPathGoal = targetPos;

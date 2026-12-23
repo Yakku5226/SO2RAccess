@@ -1,6 +1,7 @@
 using Il2CppGame;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using static SO2RAccess.FlatGeometry;
 using static SO2RAccess.NavCategory;
@@ -683,7 +684,7 @@ namespace SO2RAccess
             _wmSweepWholeRoute = item.IsFishing && item.FishingFallback.HasValue;
             // A proven stand whose proof swept nothing gets its goal zone swept now.
             _wmSweepGoalZoneStrict = item.IsFishing && !_wmSweepWholeRoute && item.FishingGridOnlyProof;
-            bool planned = CalculateAndStorePath(playerPos, walkTarget,
+            bool planned = _ctx.Planner.CalculateAndStorePath(playerPos, walkTarget,
                 allowPartial: true, isCounter: item.IsCounterNpc);
             _wmSweepWholeRoute = false;
             _wmSweepGoalZoneStrict = false;
@@ -705,7 +706,7 @@ namespace SO2RAccess
             item.FishingGridOnlyProof = item.FishingFallbackGridOnly;
             walkTarget = fallback;
             _wmSweepGoalZoneStrict = item.FishingFallbackGridOnly;
-            bool fallbackPlanned = CalculateAndStorePath(playerPos, walkTarget,
+            bool fallbackPlanned = _ctx.Planner.CalculateAndStorePath(playerPos, walkTarget,
                 allowPartial: true, isCounter: item.IsCounterNpc);
             _wmSweepGoalZoneStrict = false;
             return fallbackPlanned;

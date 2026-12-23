@@ -219,12 +219,12 @@ namespace SO2RAccess
         /// <summary>
         /// Route to a chosen active panel: to its reachable edge, then one
         /// straight step onto the centre (the only crossing allowed). Leaves the
-        /// route in <see cref="NavigationContext.PathCorners"/> like <see cref="NavigationHandler.CalculateAndStorePathCore"/>.
+        /// route in <see cref="NavigationContext.PathCorners"/> like <see cref="FieldRoutePlanner.CalculateAndStorePathCore"/>.
         /// </summary>
         internal bool RouteOntoWarpPanel(Vector3 playerPos, Vector3 centre, bool allowPartial)
         {
             WarpApproachPoint(playerPos, centre, out Vector3 approach);
-            if (!_ctx.Nav.StoreRouteVia(playerPos, approach, centre, allowPartial)) return false;
+            if (!_ctx.Planner.StoreRouteVia(playerPos, approach, centre, allowPartial)) return false;
             DebugLogger.LogState(
                 $"NAV:WARP route onto the panel at ({centre.x:F1},{centre.z:F1}) via its edge ({approach.x:F1},{approach.z:F1}).");
             return true;

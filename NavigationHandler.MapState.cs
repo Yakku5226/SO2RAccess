@@ -1,8 +1,6 @@
-using HarmonyLib;
 using Il2CppGame;
 using MelonLoader;
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -228,7 +226,7 @@ namespace SO2RAccess
 
                 FieldmapID previous = _ctx.FieldmapID;
                 _ctx.FieldmapID = current;
-                _chestBoxesReadAt = float.MinValue; // other map, other chests
+                _ctx.Planner._chestBoxesReadAt = float.MinValue; // other map, other chests
 
                 // The background nav list belongs to the old map — drop it so
                 // the next modeless key rebuilds for this one (belt-and-braces
@@ -239,7 +237,7 @@ namespace SO2RAccess
                 // route is meaningless here — drop it silently (the map-name
                 // announcement below is the feedback the player needs).
                 StopGuidance("map change");
-                InvalidateFloorGrid();
+                _ctx.Planner.InvalidateFloorGrid();
                 _ctx.WorldmapTrail.Clear();
 
                 // Skip INVALID transitions.

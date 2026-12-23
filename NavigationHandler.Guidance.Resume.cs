@@ -170,7 +170,7 @@ namespace SO2RAccess
                 if (!ResumeWorldmapGuidance(playerPos, target, label, transform, category, wmResume))
                 {
                     DebugLogger.LogState($"NAV guidance resume: no world map route to '{label}' after battle, discarding.");
-                    ScreenReader.Say(Loc.Get(PathFailKey(true), label));
+                    ScreenReader.Say(Loc.Get(_ctx.Planner.PathFailKey(true), label));
                 }
                 return;
             }
@@ -178,7 +178,7 @@ namespace SO2RAccess
             if (!TryRouteForGuidance(playerPos, target, category, isCounter, out bool unverified))
             {
                 DebugLogger.LogState($"NAV guidance resume: no route to '{label}' after battle, discarding.");
-                ScreenReader.Say(Loc.Get(PathFailKey(false), label));
+                ScreenReader.Say(Loc.Get(_ctx.Planner.PathFailKey(false), label));
                 return;
             }
             StartGuidance(playerPos, target, label, transform, category, isCounter, unverified,

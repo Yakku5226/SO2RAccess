@@ -90,7 +90,7 @@ namespace SO2RAccess
             var roads = new List<int>();
             if (corners == null || !HasFlowerPuzzle) return roads;
             foreach (var bridge in _flowerBridges)
-                if (NavigationHandler.RouteTouches(corners, p => InsideBridgeSpan(bridge, p)))
+                if (FieldRoutePlanner.RouteTouches(corners, p => InsideBridgeSpan(bridge, p)))
                     roads.Add(bridge.Road);
             return roads;
         }
@@ -349,7 +349,7 @@ namespace SO2RAccess
                 return true;
             }
 
-            if (!_ctx.Nav.StoreRouteVia(playerPos, near, far, allowPartial)) return false;
+            if (!_ctx.Planner.StoreRouteVia(playerPos, near, far, allowPartial)) return false;
             DebugLogger.LogState(
                 $"NAV:FLOWER route over the bridge from ({near.x:F1},{near.z:F1}) to ({far.x:F1},{far.z:F1}).");
             return true;
@@ -379,7 +379,7 @@ namespace SO2RAccess
 
                 DebugLogger.LogState(
                     $"NAV:FLOWER on bridge road {bridge.Road} during a recalculation — finishing the crossing to ({exit.x:F1},{exit.z:F1}).");
-                if (HorizontalDistance(exit, targetPos) < 0.5f || !_ctx.Nav.CalculateAndStorePathCore(exit, targetPos, allowPartial))
+                if (HorizontalDistance(exit, targetPos) < 0.5f || !_ctx.Planner.CalculateAndStorePathCore(exit, targetPos, allowPartial))
                 {
                     StoreStraightRoute(playerPos, exit);
                     return true;
@@ -402,7 +402,7 @@ namespace SO2RAccess
             _ctx.PathRecalcTimer  = 0f;
             _ctx.PathTargetAtCalc = to;
             _ctx.LastPathFromTraversal = false;
-            NavigationHandler.LogPath(straight);
+            FieldRoutePlanner.LogPath(straight);
         }
 
         /// <summary>

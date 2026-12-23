@@ -1,15 +1,13 @@
 using Il2CppGame;
 using System;
 using UnityEngine;
-using static SO2RAccess.FlatGeometry;
 using static SO2RAccess.Compass;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    internal sealed partial class FieldRoutePlanner
     {
-        #region Floor-grid routes (spoken only; auto-walk uses NavigationHandler.ScannedRoute.cs)
-
         /// <summary>
         /// The floor grid for the current field map, built on first use and kept
         /// until the map changes. Null when no map is loaded or the build failed.
@@ -23,7 +21,7 @@ namespace SO2RAccess
         private bool _floorGridBuildFailed;
 
         /// <summary>Drops the cached grid (map change).</summary>
-        private void InvalidateFloorGrid()
+        internal void InvalidateFloorGrid()
         {
             _floorGrid = null;
             _floorGridMapId = null;
@@ -65,7 +63,7 @@ namespace SO2RAccess
         /// NavMesh have no answer. Sets <see cref="NavigationContext.LastPathBlockedByExit"/> when
         /// the only grid route would leave the map.
         /// </summary>
-        private bool TryFloorGridRoute(Vector3 playerPos, Vector3 target,
+        internal bool TryFloorGridRoute(Vector3 playerPos, Vector3 target,
             out Vector3[] corners, out float length)
         {
             corners = null;
@@ -96,7 +94,7 @@ namespace SO2RAccess
         /// along it the climb (or descent) begins. Empty when the grid has no
         /// route — the message then stays exactly as before.
         /// </summary>
-        private string FloorGridRouteHint(Vector3 playerPos, Vector3 target, bool targetAbove)
+        internal string FloorGridRouteHint(Vector3 playerPos, Vector3 target, bool targetAbove)
         {
             try
             {
@@ -128,7 +126,5 @@ namespace SO2RAccess
                 return "";
             }
         }
-
-        #endregion
     }
 }

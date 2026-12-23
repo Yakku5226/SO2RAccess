@@ -1,14 +1,13 @@
 using System;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
 using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    internal sealed partial class FieldRoutePlanner
     {
-        #region Scanned stretches — the missing end of a route, walked as "unverified"
-
         // Maze of Tribulations B1 (log 2026-12-23_lever_door_full.log): the stairs
         // to B2 have no NavMesh and nobody had walked them, so auto-walk stopped on
         // the ledge above the exit. User decision 2026-12-23: auto-walk may follow
@@ -49,18 +48,18 @@ namespace SO2RAccess
         private int _unverifiedFromCorner;
 
         /// <summary>This walk has already said that its route is unverified.</summary>
-        private bool _unverifiedSpoken;
+        internal bool _unverifiedSpoken;
 
         private Vector3[] _scannedStretch;
         private Vector3 _scannedTarget;
         private float _scannedAt = float.NegativeInfinity;
 
         /// <summary>True while auto-walk is on the part of its route nobody has walked yet.</summary>
-        private bool OnUnverifiedStretch =>
+        internal bool OnUnverifiedStretch =>
             _ctx.LastPathUnverified && _ctx.PathCorners != null && _ctx.PathCornerIndex >= _unverifiedFromCorner;
 
         /// <summary>Forgets the scanned stretch (map change, or it proved to be blocked).</summary>
-        private void ClearScannedStretch()
+        internal void ClearScannedStretch()
         {
             _scannedStretch = null;
             _scannedAt = float.NegativeInfinity;
@@ -85,7 +84,7 @@ namespace SO2RAccess
             if (corners == null || corners.Length == 0) return true;
             Vector3 end = corners[corners.Length - 1];
             return !IsOnTargetLevel(end.y, target)
-                || HorizontalDistance(end, target) > GuidePartialShortMeters;
+                || HorizontalDistance(end, target) > NavigationHandler.GuidePartialShortMeters;
         }
 
         /// <summary>
@@ -123,7 +122,7 @@ namespace SO2RAccess
                 return ScannedRouteAllowed(corners, target);
 
             float age = Time.unscaledTime - _scannedAt;
-            if ((_ctx.IsAutoWalking || _guideActive) && age < (sameTarget ? ScannedRetryDelay : ScannedMovedDelay))
+            if ((_ctx.IsAutoWalking || _ctx.Nav._guideActive) && age < (sameTarget ? ScannedRetryDelay : ScannedMovedDelay))
                 return false;
 
             _scannedTarget = target;
@@ -269,22 +268,5 @@ namespace SO2RAccess
             }
             return true;
         }
-
-        /// <summary>
-        /// Ends a walk that got stuck on its scanned stretch: nothing vouches for
-        /// that way, so it is given up at once and not offered again.
-        /// </summary>
-        private void GiveUpUnverifiedWalk(Vector3 playerPos)
-        {
-            DebugLogger.LogState(
-                $"NAV scanned route: stuck on the unverified stretch, corner {_ctx.PathCornerIndex} of {_ctx.PathCorners.Length}. Stopping.");
-            LogStuckBlocker(playerPos, _ctx.PathCorners[Mathf.Min(_ctx.PathCornerIndex, _ctx.PathCorners.Length - 1)]);
-            LogBlockerProbe(playerPos);
-            ScreenReader.Say(Loc.Get("nav_autowalk_unverified_stuck", _ctx.AutoWalkLabel));
-            ClearScannedStretch();
-            CancelAutoWalk();
-        }
-
-        #endregion
     }
 }

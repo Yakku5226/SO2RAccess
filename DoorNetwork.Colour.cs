@@ -464,7 +464,7 @@ namespace SO2RAccess
             if (_ctx.Paths.HasCompleteNavMeshPath(playerPos, targetPos)
                 && !_ctx.Walls.PathCrossesClosedBarrier(NavMeshPaths.CopyCorners(_ctx.NavPath), out _))
                 return true;
-            return _ctx.Nav.UseTraversal() && _ctx.Traversal.FindPath(playerPos, targetPos, out var route)
+            return _ctx.Planner.UseTraversal() && _ctx.Traversal.FindPath(playerPos, targetPos, out var route)
                 && route != null && !_ctx.Walls.PathCrossesClosedBarrier(route, out _)
                 && !BreadcrumbsEndBehindLockedDoor(route, playerPos, targetPos);
         }

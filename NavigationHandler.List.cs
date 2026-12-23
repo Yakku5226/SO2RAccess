@@ -1,10 +1,7 @@
-using HarmonyLib;
 using Il2CppGame;
-using MelonLoader;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.AI;
 using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess

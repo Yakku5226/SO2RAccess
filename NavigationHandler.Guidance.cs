@@ -1,9 +1,10 @@
-using Il2CppGame;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
-using static SO2RAccess.FlatGeometry;
 using static SO2RAccess.Compass;
+using static SO2RAccess.FlatGeometry;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -108,7 +109,7 @@ namespace SO2RAccess
         #region State
 
         /// <summary>True while spoken directions are running.</summary>
-        private bool _guideActive;
+        internal bool _guideActive;
 
         /// <summary>Final destination (refreshed from the live transform each frame).</summary>
         private Vector3 _guideTarget;
@@ -239,7 +240,7 @@ namespace SO2RAccess
                     item.IsCounterNpc, out unverified);
             if (!routed)
             {
-                ScreenReader.Say(Loc.Get(PathFailKey(onWorldmap), item.Label));
+                ScreenReader.Say(Loc.Get(_ctx.Planner.PathFailKey(onWorldmap), item.Label));
                 return;
             }
 
@@ -272,7 +273,7 @@ namespace SO2RAccess
             bool routed;
             try
             {
-                routed = CalculateAndStorePath(playerPos, target,
+                routed = _ctx.Planner.CalculateAndStorePath(playerPos, target,
                     allowPartial: true, isCounter: isCounter);
             }
             catch (Exception ex)
@@ -283,7 +284,7 @@ namespace SO2RAccess
             unverified = routed && _ctx.LastPathUnverified;
 
             if ((!routed || GuideRouteFallsShort(target)) && !_ctx.LastPathBlockedByExit
-                && TryFloorGridRoute(playerPos, target, out var gridCorners, out _)
+                && _ctx.Planner.TryFloorGridRoute(playerPos, target, out var gridCorners, out _)
                 && !_ctx.Flowers.PathCrossesPuzzleWall(gridCorners, target))
             {
                 _ctx.PathCorners     = gridCorners;
@@ -385,12 +386,12 @@ namespace SO2RAccess
             if (!_ctx.LastPathWasPartial || _ctx.PathCorners == null || _ctx.PathCorners.Length == 0)
                 return false;
             Vector3 end = _ctx.PathCorners[_ctx.PathCorners.Length - 1];
-            return !IsOnTargetLevel(end.y, target)
+            return !_ctx.Planner.IsOnTargetLevel(end.y, target)
                 || HorizontalDistance(end, target) > GuidePartialShortMeters;
         }
 
         /// <summary>A partial route ending farther than this from the target (m) "falls short".</summary>
-        private const float GuidePartialShortMeters = 5f;
+        internal const float GuidePartialShortMeters = 5f;
 
         /// <summary>Clears the "what was last spoken" memory so the next tick announces.</summary>
         private void ResetGuideSpeech()
@@ -504,7 +505,7 @@ namespace SO2RAccess
             bool routed;
             try
             {
-                routed = CalculateAndStorePath(playerPos, _guideTarget,
+                routed = _ctx.Planner.CalculateAndStorePath(playerPos, _guideTarget,
                     allowPartial: true, isCounter: _guideIsCounter);
             }
             catch (Exception ex)
@@ -538,7 +539,7 @@ namespace SO2RAccess
             // Floor-grid fallback (see GuideTo). Announced once on the switch
             // from a verified route; silent while it simply continues.
             if (!_ctx.LastPathBlockedByExit
-                && TryFloorGridRoute(playerPos, _guideTarget, out var gridCorners, out _)
+                && _ctx.Planner.TryFloorGridRoute(playerPos, _guideTarget, out var gridCorners, out _)
                 && !_ctx.Flowers.PathCrossesPuzzleWall(gridCorners, _guideTarget))
             {
                 _ctx.PathCorners     = gridCorners;
@@ -788,7 +789,7 @@ namespace SO2RAccess
 
             return HorizontalDistance(playerPos, _guideTarget) <= radius
                 && Mathf.Abs(_guideTarget.y - playerPos.y) <= ArrivalVerticalTolerance
-                && IsOnTargetLevel(playerPos.y, _guideTarget);
+                && _ctx.Planner.IsOnTargetLevel(playerPos.y, _guideTarget);
         }
 
         /// <summary>

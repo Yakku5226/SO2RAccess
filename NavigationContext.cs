@@ -194,6 +194,9 @@ namespace SO2RAccess
         /// <summary>The bridges of the Field of Love</summary>
         public FlowerPuzzle Flowers { get; set; }
 
+        /// <summary>Finds the way on field maps</summary>
+        public FieldRoutePlanner Planner { get; set; }
+
         /// <summary>Starts with an empty list and no map.</summary>
         public NavigationContext(NavigationHandler nav)
         {

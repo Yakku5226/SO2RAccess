@@ -63,14 +63,6 @@ namespace SO2RAccess
         private const float InteractableArrivalRadius = 1.3f;
 
         /// <summary>
-        /// Max horizontal distance from a counter NPC at which the end of its
-        /// partial path still counts as "in reach" (the game lets the player talk
-        /// across the counter). Farther means the path ended somewhere else,
-        /// e.g. on a disconnected island, and must not be announced as arrival.
-        /// </summary>
-        internal const float CounterReachRadius = 4.0f;
-
-        /// <summary>
         /// Approach radius for NPCs — how close the walk TRIES to get before
         /// stopping. 1.2m: the one logged successful talk fired at 1.0m while
         /// stops at 1.74–1.80m left the action button dead for 10s of following
@@ -86,7 +78,7 @@ namespace SO2RAccess
         /// the target's level. Larger gaps mean the target is on a floor above or
         /// below, so arrival must NOT be announced.
         /// </summary>
-        private const float ArrivalVerticalTolerance = 2.0f;
+        internal const float ArrivalVerticalTolerance = 2.0f;
 
         /// <summary>Seconds between path recalculations when following a moving NPC.</summary>
         private const float PathRecalcInterval = 1.5f;
@@ -209,19 +201,6 @@ namespace SO2RAccess
         private int _avoidanceAttempt;
 
         /// <summary>
-        /// Set when a walk got stuck on a NavMesh path: from then on this walk
-        /// computes its route from the recorded breadcrumbs first and falls back
-        /// to the NavMesh only when the breadcrumbs have no route. Event copies
-        /// of a map (MF_0019_30C, Bowman's house) ship a NavMesh that does not
-        /// match their walls, so "path found" walks into a counter there while
-        /// the player's own recorded walk goes round it. Cleared on walk start,
-        /// resume and cancel.
-        /// </summary>
-        private bool _preferTraversalRoute;
-        /// <summary>Margin (m) added to map-exit collider bounds for the hard barrier.</summary>
-        private const float MapExitBarrierMargin = 0.5f;
-
-        /// <summary>
         /// True while the gamepad nav overlay (held L2 modifier) is active. Static so
         /// Harmony prefixes can read it to suppress game input (D-pad, L2 actions).
         /// </summary>
@@ -238,7 +217,7 @@ namespace SO2RAccess
         // nearby standing NPCs so NavMesh.CalculatePath routes AROUND them (the game's
         // own A* does the work — no custom steering). See NavMeshCarverPool.cs.
         // CarveOnlyStationary=false → immediate carve, matching the proven F7 POC.
-        private readonly NavMeshCarverPool _carverPool =
+        internal readonly NavMeshCarverPool _carverPool =
             new NavMeshCarverPool(CarverCap) { CarveOnlyStationary = false };
         private float _carveRefreshTimer;
         // One-shot timestamp: recompute the path once after carvers have had time to
@@ -285,19 +264,6 @@ namespace SO2RAccess
         private float _traversalSaveTimer;
         /// <summary>Scratch path for <see cref="VerifyBreadcrumbBridge"/> (never shares _ctx.NavPath).</summary>
         private NavMeshPath _bridgePath;
-        /// <summary>
-        /// True when recorded traversals can drive reachability/pathfinding for
-        /// the current target (field/dungeon map with breadcrumb data).
-        /// </summary>
-        internal bool UseTraversal() =>
-            !_ctx.IsWorldmap && _ctx.Traversal != null && _ctx.Traversal.HasData
-            // A trail walked over a then-inactive warp panel would later lead
-            // straight across it while it is active (WarpMaze.Routing.cs).
-            && !_ctx.Warps._warpTwoColour
-            // Recorded trails cross flower bridges and once-open barriers; the
-            // island routes replace them there (FlowerPuzzle.Routes.cs).
-            && !_ctx.Flowers.HasFlowerPuzzle;
-
         /// <summary>Whether the navigation list is currently open.</summary>
         public bool IsListOpen => _ctx.IsListOpen;
 
@@ -337,6 +303,7 @@ namespace SO2RAccess
             _ctx.Walls = new PuzzleWalls(_ctx);
             _ctx.Doors = new DoorNetwork(_ctx);
             _ctx.Flowers = new FlowerPuzzle(_ctx);
+            _ctx.Planner = new FieldRoutePlanner(_ctx);
             _bridgePath = new NavMeshPath();
             _ctx.Traversal.BridgeVerifier = VerifyBreadcrumbBridge;
         }
@@ -546,7 +513,7 @@ namespace SO2RAccess
                     _carveForceRecalcAt = 0f;
                     if (_carverPool.ActiveCount > 0 && !_isAvoidingObstacle
                         && !_carveSuppressedForBlock
-                        && CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget,
+                        && _ctx.Planner.CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget,
                                 allowPartial: true, isCounter: _autoWalkIsCounter))
                     {
                         DebugLogger.LogState(
@@ -567,7 +534,7 @@ namespace SO2RAccess
                     if (_carvePeriodicTimer >= CarvePeriodicInterval)
                     {
                         _carvePeriodicTimer = 0f;
-                        if (CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget,
+                        if (_ctx.Planner.CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget,
                                 allowPartial: true, isCounter: _autoWalkIsCounter))
                         {
                             DebugLogger.LogState(
@@ -590,7 +557,7 @@ namespace SO2RAccess
                 // immediately. Without this, climbing stairs near a target causes
                 // premature arrival (Y crosses threshold while XZ is already close).
                 if (_autoWalkDifferentFloor &&
-                    IsOnTargetLevel(playerPos.y, _ctx.AutoWalkTarget))
+                    _ctx.Planner.IsOnTargetLevel(playerPos.y, _ctx.AutoWalkTarget))
                 {
                     float guardDx = _ctx.AutoWalkTarget.x - playerPos.x;
                     float guardDz = _ctx.AutoWalkTarget.z - playerPos.z;
@@ -623,7 +590,7 @@ namespace SO2RAccess
                 // while standing on a different floor than the target.
                 bool atTarget = targetDist <= arrivalRadius
                     && Mathf.Abs(_ctx.AutoWalkTarget.y - playerPos.y) <= ArrivalVerticalTolerance
-                    && IsOnTargetLevel(playerPos.y, _ctx.AutoWalkTarget);
+                    && _ctx.Planner.IsOnTargetLevel(playerPos.y, _ctx.AutoWalkTarget);
                 if (atTarget)
                 {
                     // Face toward FacePosition if set (e.g. water center), else target.
@@ -746,7 +713,7 @@ namespace SO2RAccess
                         _fieldStuckRecalcAttempted = false;
 
                         bool allowPartial = _autoWalkIsCounter || _autoWalkDifferentFloor;
-                        if (CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget, allowPartial,
+                        if (_ctx.Planner.CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget, allowPartial,
                                 isCounter: _autoWalkIsCounter))
                         {
                             DebugLogger.LogState(
@@ -795,7 +762,7 @@ namespace SO2RAccess
                     bool carveActive = ModSettings.NpcAwarePathfindingEnabled
                         && _carverPool.ActiveCount > 0;
                     if (carveActive && _carveWedgeRecalcs < MaxCarveWedgeRecalcs
-                        && CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget,
+                        && _ctx.Planner.CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget,
                                allowPartial: true, isCounter: _autoWalkIsCounter))
                     {
                         _carveWedgeRecalcs++;
@@ -834,7 +801,7 @@ namespace SO2RAccess
 
                     if (movedSq < FieldStuckMinMove * FieldStuckMinMove)
                     {
-                        if (OnUnverifiedStretch)
+                        if (_ctx.Planner.OnUnverifiedStretch)
                         {
                             GiveUpUnverifiedWalk(playerPos);
                             return;
@@ -852,16 +819,16 @@ namespace SO2RAccess
                             // A NavMesh path that walks into a wall is a NavMesh that
                             // lies about this map. The breadcrumbs were really walked,
                             // so the rest of this walk trusts them first.
-                            if (!_ctx.LastPathFromTraversal && !_preferTraversalRoute
-                                && !_autoWalkIsCounter && UseTraversal())
+                            if (!_ctx.LastPathFromTraversal && !_ctx.Planner._preferTraversalRoute
+                                && !_autoWalkIsCounter && _ctx.Planner.UseTraversal())
                             {
-                                _preferTraversalRoute = true;
+                                _ctx.Planner._preferTraversalRoute = true;
                                 DebugLogger.LogState(
                                     "NAV field stuck on a NavMesh path: retrying on the recorded breadcrumb route.");
                             }
 
                             bool allowPartial = _autoWalkIsCounter || _autoWalkDifferentFloor;
-                            if (CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget, allowPartial,
+                            if (_ctx.Planner.CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget, allowPartial,
                                     isCounter: _autoWalkIsCounter))
                             {
                                 DebugLogger.LogState(
@@ -950,7 +917,7 @@ namespace SO2RAccess
 
                         if (endDist > PathRecalcDistanceThreshold)
                         {
-                            if (CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget,
+                            if (_ctx.Planner.CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget,
                                     allowPartial: true, isCounter: _autoWalkIsCounter))
                             {
                                 DebugLogger.LogState(
@@ -990,7 +957,7 @@ namespace SO2RAccess
                         bool rescued = false;
                         try
                         {
-                            rescued = CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget,
+                            rescued = _ctx.Planner.CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget,
                                 allowPartial: true, isCounter: _autoWalkIsCounter);
                         }
                         catch (Exception ex)
@@ -1061,9 +1028,9 @@ namespace SO2RAccess
                 float wpDist = Mathf.Sqrt(wpDx * wpDx + wpDz * wpDz);
 
                 // Advance to the next waypoint if close enough to the current one.
-                // Between chests each corner is really walked to, not cut (ChestDetour.cs).
-                bool exactCorner = _pathBentAroundChests && _ctx.PathCornerIndex < _ctx.PathCorners.Length - 1;
-                if (wpDist <= (exactCorner ? ChestWaypointThreshold : WaypointArrivalThreshold))
+                // Between chests each corner is really walked to, not cut (FieldRoutePlanner.Chests.cs).
+                bool exactCorner = _ctx.Planner._pathBentAroundChests && _ctx.PathCornerIndex < _ctx.PathCorners.Length - 1;
+                if (wpDist <= (exactCorner ? FieldRoutePlanner.ChestWaypointThreshold : WaypointArrivalThreshold))
                 {
                     _ctx.PathCornerIndex++;
                     if (_ctx.PathCornerIndex >= _ctx.PathCorners.Length)
@@ -1085,7 +1052,7 @@ namespace SO2RAccess
 
                             float counterVert = _ctx.AutoWalkTarget.y - playerPos.y;
                             float counterHoriz = toNpc.magnitude;
-                            bool inReach = counterHoriz <= CounterReachRadius
+                            bool inReach = counterHoriz <= FieldRoutePlanner.CounterReachRadius
                                 && Mathf.Abs(counterVert) <= ArrivalVerticalTolerance;
                             AnnounceArrival(inReach
                                 ? Loc.Get("nav_autowalk_arrived_npc", _ctx.AutoWalkLabel)
@@ -1093,7 +1060,7 @@ namespace SO2RAccess
                             DebugLogger.LogState(
                                 $"NAV auto-walk counter path ended for '{_ctx.AutoWalkLabel}': " +
                                 $"inReach={inReach} horiz={counterHoriz:F1}m vert={counterVert:F1}m " +
-                                $"(reach radius {CounterReachRadius}m).");
+                                $"(reach radius {FieldRoutePlanner.CounterReachRadius}m).");
                             return;
                         }
 
@@ -1121,7 +1088,7 @@ namespace SO2RAccess
                                     : "nav_autowalk_cannot_reach_below";
                                 // Floor-grid hint: does the map's floor shape
                                 // offer a route, and where does it start climbing?
-                                string hint = FloorGridRouteHint(playerPos, _ctx.AutoWalkTarget, dfVert > 0f);
+                                string hint = _ctx.Planner.FloorGridRouteHint(playerPos, _ctx.AutoWalkTarget, dfVert > 0f);
                                 string message = Loc.Get(key, _ctx.AutoWalkLabel, meters.ToString(), compass);
                                 AnnounceArrival(hint.Length > 0 ? message + " " + hint : message);
                             }
@@ -1245,7 +1212,7 @@ namespace SO2RAccess
 
             return horizDist <= radius
                 && Mathf.Abs(vertGap) <= ArrivalVerticalTolerance
-                && IsOnTargetLevel(playerPos.y, real);
+                && _ctx.Planner.IsOnTargetLevel(playerPos.y, real);
         }
 
         /// <summary>

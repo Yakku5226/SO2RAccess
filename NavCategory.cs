@@ -24,5 +24,14 @@ namespace SO2RAccess
             { "nav_cat_npcs", "nav_cat_chests", "nav_cat_exits", "nav_cat_markers", "nav_cat_events",
               "nav_cat_save_points", "nav_cat_enemies", "nav_cat_stairs", "nav_cat_doors",
               "nav_cat_warp_points", "nav_cat_interactables", "nav_cat_locations" };
+
+        /// <summary>
+        /// Returns true if the given category index is an exit-type target
+        /// (exits, stairs, doors, warps) where a compass direction hint is useful.
+        /// </summary>
+        public static bool IsExitCategory(int categoryIndex) =>
+            categoryIndex == CAT_EXIT     || categoryIndex == CAT_STAIRS ||
+            categoryIndex == CAT_DOOR     || categoryIndex == CAT_WARP   ||
+            categoryIndex == CAT_LOCATION;
     }
 }

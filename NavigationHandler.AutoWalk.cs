@@ -1,11 +1,9 @@
-using HarmonyLib;
 using Il2CppGame;
-using MelonLoader;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
-using static SO2RAccess.FlatGeometry;
 using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
@@ -141,7 +139,7 @@ namespace SO2RAccess
             {
                 pathFound = _ctx.IsWorldmap
                     ? PlanWorldmapRoute(ref item, playerPos, _ctx.CategoryIndex, ref walkTarget)
-                    : PlanFieldWalk(playerPos, walkTarget, item.IsCounterNpc);
+                    : _ctx.Planner.PlanFieldWalk(playerPos, walkTarget, item.IsCounterNpc);
             }
             catch (Exception ex)
             {
@@ -153,7 +151,7 @@ namespace SO2RAccess
 
             if (!pathFound)
             {
-                ScreenReader.Say(Loc.Get(PathFailKey(_ctx.IsWorldmap), item.Label));
+                ScreenReader.Say(Loc.Get(_ctx.Planner.PathFailKey(_ctx.IsWorldmap), item.Label));
                 return;
             }
 
@@ -169,7 +167,7 @@ namespace SO2RAccess
             _ctx.AutoWalkFacePosition   = item.FacePosition;
             _ctx.AutoWalkIsFishing      = item.IsFishing;
             _ctx.AutoWalkCrossing       = item.Crossing;
-            _autoWalkDifferentFloor = !IsOnTargetLevel(playerPos.y, item.Position);
+            _autoWalkDifferentFloor = !_ctx.Planner.IsOnTargetLevel(playerPos.y, item.Position);
             _ctx.AutoWalkCategoryIndex = _ctx.CategoryIndex;
             ActivateWalk();
 
@@ -206,9 +204,9 @@ namespace SO2RAccess
             // Fresh carve-oscillation (livelock) state for this walk.
             ResetLivelockState();
 
-            _unverifiedSpoken = !_ctx.IsWorldmap && _ctx.LastPathUnverified;
+            _ctx.Planner._unverifiedSpoken = !_ctx.IsWorldmap && _ctx.LastPathUnverified;
             _walkStartMessage = Loc.Get(
-                _unverifiedSpoken ? "nav_autowalk_start_unverified" : "nav_autowalk_start", item.Label);
+                _ctx.Planner._unverifiedSpoken ? "nav_autowalk_start_unverified" : "nav_autowalk_start", item.Label);
             ScreenReader.Say(_walkStartMessage);
             if (item.IsFishing) WarnIfNoFishingSkill();
             DebugLogger.LogState(
@@ -284,7 +282,7 @@ namespace SO2RAccess
             _carveRefreshTimer          = 0f;
             _carvePeriodicTimer         = 0f;
             _carveWedgeRecalcs          = 0;
-            _breadcrumbsAfterExitRefusal = false;
+            _ctx.Planner._breadcrumbsAfterExitRefusal = false;
             // Clear livelock state + lift carve suppression so the next walk carves again.
             ResetLivelockState();
             DebugLogger.LogState("NAV auto-walk cancelled.");
@@ -429,7 +427,7 @@ namespace SO2RAccess
             bool pathFound;
             try
             {
-                pathFound = PlanFieldWalk(playerPos, target, _fieldResumeIsCounter);
+                pathFound = _ctx.Planner.PlanFieldWalk(playerPos, target, _fieldResumeIsCounter);
             }
             catch (Exception ex)
             {
@@ -443,7 +441,7 @@ namespace SO2RAccess
             {
                 DebugLogger.LogState("NAV field resume: no path after battle, discarding.");
                 // The player expects the walk to go on: say why it does not.
-                ScreenReader.Say(Loc.Get(PathFailKey(false), _fieldResumeLabel));
+                ScreenReader.Say(Loc.Get(_ctx.Planner.PathFailKey(false), _fieldResumeLabel));
                 ClearFieldResume();
                 return;
             }
@@ -455,7 +453,7 @@ namespace SO2RAccess
             _ctx.AutoWalkFacePosition   = _fieldResumeFacePosition;
             _ctx.AutoWalkIsFishing      = _fieldResumeIsFishing;
             _ctx.AutoWalkCrossing       = _fieldResumeCrossing;
-            _autoWalkDifferentFloor = !IsOnTargetLevel(playerPos.y, target);
+            _autoWalkDifferentFloor = !_ctx.Planner.IsOnTargetLevel(playerPos.y, target);
             _ctx.AutoWalkCategoryIndex  = _fieldResumeCategoryIndex;
             _ctx.IsWorldmap             = false;
             ActivateWalk();
@@ -498,15 +496,6 @@ namespace SO2RAccess
                 ScreenReader.Say(arrivalText);
             }
         }
-
-        /// <summary>
-        /// Returns true if the given category index is an exit-type target
-        /// (exits, stairs, doors, warps) where a compass direction hint is useful.
-        /// </summary>
-        private static bool IsExitCategory(int categoryIndex) =>
-            categoryIndex == CAT_EXIT     || categoryIndex == CAT_STAIRS ||
-            categoryIndex == CAT_DOOR     || categoryIndex == CAT_WARP   ||
-            categoryIndex == CAT_LOCATION;
 
         /// <summary>
         /// Converts a world-space direction vector into a camera-relative stick Vector2.
@@ -556,415 +545,11 @@ namespace SO2RAccess
             _wmFishCreepActive   = false;
             _isAvoidingObstacle  = false;
             _ctx.PathCorners         = null;
-            _breadcrumbsAfterExitRefusal = false;
+            _ctx.Planner._breadcrumbsAfterExitRefusal = false;
             // The holes around people serve a running walk only; left behind they
             // make targets look unreachable.
             _carverPool.DeactivateAll();
             _spatialSensor.Reset();
-        }
-
-        /// <summary>
-        /// Longest allowed gap between the player and the first breadcrumb, and
-        /// between the last breadcrumb and the target, for a recorded route to
-        /// count as proven. Breadcrumbs lie about 1.5 m apart, so anything longer
-        /// is a stretch nobody walked.
-        /// </summary>
-        internal const float MaxProvenGap = 2.0f;
-
-        /// <summary>
-        /// A recorded route that may replace a COMPLETE NavMesh path. The graph
-        /// snaps both ends to the nearest breadcrumb within 6 m and appends the
-        /// exact target, so with few crumbs the "route" is one crumb plus a
-        /// straight line (North City shops and library, 2026-09-27: walked into
-        /// a display case for 30 s). Proven means: at least two distinct crumbs,
-        /// both synthetic gaps short, and no wall across any leg.
-        /// </summary>
-        private bool TryProvenTraversalRoute(Vector3 playerPos, Vector3 targetPos,
-            out Vector3[] corners)
-        {
-            corners = null;
-            if (!_ctx.Traversal.FindPath(playerPos, targetPos, out var route) || route == null)
-                return false;
-
-            string reason = null;
-            if (route.Length < 3)
-                reason = "start and goal snap to the same breadcrumb";
-            else if (HorizontalDistance(playerPos, route[0]) > MaxProvenGap)
-                reason = $"first breadcrumb {HorizontalDistance(playerPos, route[0]):F1} m from the player";
-            else if (HorizontalDistance(route[route.Length - 2], targetPos) > MaxProvenGap)
-                reason = $"last breadcrumb {HorizontalDistance(route[route.Length - 2], targetPos):F1} m from the target";
-            else
-            {
-                // Probe the walk as it will be driven: player → crumbs → target.
-                var walked = new Vector3[route.Length + 1];
-                walked[0] = playerPos;
-                Array.Copy(route, 0, walked, 1, route.Length);
-                if (NavMeshPaths.NavMeshPathCrossesWall(walked, out string blocker))
-                    reason = $"it crosses {blocker}";
-            }
-
-            if (reason != null)
-            {
-                DebugLogger.LogState($"NAV: breadcrumb route not proven — {reason}.");
-                return false;
-            }
-            corners = route;
-            return true;
-        }
-
-        internal bool IsReachable(Vector3 playerPos, Vector3 targetPos)
-        {
-            // World map: connected-region compare for the current travel
-            // mode (replaces the old straight-line CalcHeight ocean check,
-            // which false-hid chests behind lake fingers).
-            if (_ctx.IsWorldmap)
-                return WorldmapModeRegionReachable(playerPos, targetPos);
-
-            // Two-colour warp maps: active panels are walls (WarpMaze.Routing.cs).
-            if (_ctx.Warps._warpTwoColour)
-                return _ctx.Warps.IsReachableAroundWarps(playerPos, targetPos);
-
-            // Flower-bridge map: closed barriers are walls (FlowerPuzzle.Objects.cs).
-            if (_ctx.Flowers.HasFlowerPuzzle)
-                return _ctx.Flowers.IsReachableAroundBarriers(playerPos, targetPos);
-
-            // Colour-locked doors are walls (DoorNetwork.Colour.cs).
-            if (_ctx.Doors.HasColourDoors)
-                return _ctx.Doors.IsReachableAroundColourDoors(playerPos, targetPos);
-
-            // Reliable, in priority order: a complete NavMesh path (towns and
-            // connected areas), then a recorded traversal route (dungeons the
-            // player has actually walked).
-            if (_ctx.Paths.HasCompleteNavMeshPath(playerPos, targetPos))
-                return true;
-            if (UseTraversal() && _ctx.Traversal.IsReachable(playerPos, targetPos))
-                return true;
-            return false;
-        }
-
-        /// <summary>
-        /// The Loc key explaining why the last route calculation failed:
-        /// it would leave the area, step on an active warp panel, needs a
-        /// crossing over water (world map), or simply found no way.
-        /// </summary>
-        private string PathFailKey(bool onWorldmap)
-        {
-            if (onWorldmap && WorldmapPathfinder.LastGridMissing) return "nav_wm_grid_missing";
-            if (_ctx.LastPathBlockedByExit) return "nav_autowalk_route_exits";
-            if (_ctx.LastPathBlockedByWarp) return "nav_autowalk_route_warp";
-            if (!onWorldmap && _ctx.Doors.AnyColourDoorLocked)
-                return _ctx.Doors.OnlyClosedDoorsShut ? "nav_autowalk_route_closed_door" : "nav_autowalk_route_locked_door";
-            if (_ctx.LastPathBlockedByBarrier) return "nav_autowalk_route_barrier";
-            if (onWorldmap && WorldmapPathfinder.LastNoPathWasDisconnected) return "nav_autowalk_no_land_route";
-            return "nav_autowalk_unreachable";
-        }
-
-        /// <summary>
-        /// Counter NPCs stand behind a counter, so their own position is off the
-        /// NavMesh and a complete path is not expected. They count as reachable
-        /// when the partial NavMesh path ends within <see cref="CounterReachRadius"/>
-        /// of them (the auto-walk arrival uses the same radius). A partial path
-        /// that ends far away means the NPC is on another island — e.g. the
-        /// Field of Wisdom switches, only reachable through warp panels.
-        /// </summary>
-        internal bool IsCounterInReach(Vector3 playerPos, Vector3 npcPos, out float endGap)
-        {
-            endGap = -1f;
-            if (_ctx.IsWorldmap || IsReachable(playerPos, npcPos)) return true;
-            try
-            {
-                if (!_ctx.Paths.SampleNavMeshFloorAware(playerPos, out NavMeshHit playerHit)
-                    || !_ctx.Paths.SampleNavMeshFloorAware(npcPos, out NavMeshHit npcHit))
-                    return true; // cannot judge — keep the old behaviour
-                var path = new NavMeshPath();
-                NavMesh.CalculatePath(playerHit.position, npcHit.position,
-                    NavMesh.AllAreas, path);
-                if (path.status == NavMeshPathStatus.PathInvalid) return false;
-                var corners = path.corners;
-                if (corners.Length == 0) return false;
-                Vector3 end = corners[corners.Length - 1];
-                endGap = HorizontalDistance(end, npcPos);
-                return endGap <= CounterReachRadius
-                    && Mathf.Abs(end.y - npcPos.y) <= ArrivalVerticalTolerance;
-            }
-            catch (Exception ex)
-            {
-                DebugLogger.LogState($"NAV: IsCounterInReach error: {ex.Message}");
-                return true;
-            }
-        }
-
-        /// <summary>
-        /// Calculates a NavMesh path from the player to the target and populates
-        /// <see cref="NavigationContext.PathCorners"/> and <see cref="NavigationContext.PathCornerIndex"/>.
-        /// Returns true if a usable path was found.
-        /// When <paramref name="allowPartial"/> is true, a partial path is accepted
-        /// — the player walks as close as the NavMesh allows (e.g. to a counter).
-        /// When <paramref name="isCounter"/> is true the recorded-traversal route is
-        /// skipped: a counter NPC must use the partial NavMesh path that stops right
-        /// in front of the counter, not a breadcrumb route that won't line up there.
-        /// <paramref name="skipComfortTier"/> (world map only) skips the comfort-
-        /// clearance pathfinder pass — valid ONLY when a previous computation for
-        /// the SAME goal already fell back to the floor tier (see
-        /// WorldmapPathfinder.FindPath).
-        /// </summary>
-        private bool CalculateAndStorePath(Vector3 playerPos, Vector3 targetPos,
-            bool allowPartial = false, bool isCounter = false,
-            bool skipComfortTier = false)
-        {
-            if (TryStayOnStretch(playerPos, targetPos)) return true; // ScannedRoute.cs
-            _ctx.LastPathUnverified = false;
-            _ctx.LastPathEndsOverLedge = false;
-            bool ok = CalculateAndStorePathCore(playerPos, targetPos, allowPartial,
-                isCounter, skipComfortTier);
-            if (ok)
-            {
-                // A walk that only now has to leave the proven way says so.
-                if (_ctx.LastPathUnverified && _ctx.IsAutoWalking && !_unverifiedSpoken)
-                {
-                    _unverifiedSpoken = true;
-                    ScreenReader.Say(Loc.Get("nav_guide_unverified_switch"), interrupt: false);
-                }
-                return true;
-            }
-
-            // Disconnection safety net: if carving markers are active and no path was
-            // found, the carved holes may have sealed the only lane. Retry once on the
-            // un-carved mesh so NPC-aware pathing can never make a reachable target
-            // unreachable — worst case equals the pre-carving behavior.
-            if (!_ctx.IsWorldmap && _carverPool.ActiveCount > 0 && !_carverPool.Suppressed)
-            {
-                _carverPool.Suppress(true);
-                try
-                {
-                    if (CalculateAndStorePathCore(playerPos, targetPos, allowPartial, isCounter))
-                    {
-                        DebugLogger.LogState(
-                            "NAV carve: route was blocked by carving — recomputed on the un-carved mesh.");
-                        return true;
-                    }
-                }
-                finally { _carverPool.Suppress(false); }
-            }
-
-            // Last resort for a walk: every NavMesh route leaves the area
-            // (NavigationHandler.ExitBarrier.cs).
-            if (!_ctx.IsWorldmap && _breadcrumbsAfterExitRefusal && _ctx.LastPathBlockedByExit)
-                return TryBreadcrumbsAfterExitRefusal(playerPos, targetPos, isCounter);
-            return false;
-        }
-
-        /// <summary>
-        /// Core NavMesh/traversal path computation (unchanged behavior). Wrapped by
-        /// <see cref="CalculateAndStorePath"/> which adds the carving disconnection fallback.
-        /// </summary>
-        internal bool CalculateAndStorePathCore(Vector3 playerPos, Vector3 targetPos,
-            bool allowPartial = false, bool isCounter = false,
-            bool skipComfortTier = false)
-        {
-            // World map has no NavMesh — use the game's A* pathfinder instead.
-            if (_ctx.IsWorldmap)
-                return WorldmapCalculateAndStorePath(playerPos, targetPos,
-                    skipComfortTier: skipComfortTier);
-
-            // A chosen active warp panel: route to its edge, then onto it
-            // (WarpMaze.Routing.cs).
-            if (_ctx.Warps._warpTwoColour && _ctx.Warps.ActiveWarpPanelAt(targetPos, out Vector3 warpCentre))
-                return _ctx.Warps.RouteOntoWarpPanel(playerPos, warpCentre, allowPartial);
-
-            // A chosen flower bridge: to its near end, then straight across
-            // (FlowerPuzzle.Objects.cs).
-            if (_ctx.Flowers.IsBridgeCrossing(targetPos, out Vector3 bridgeNear))
-                return _ctx.Flowers.RouteAcrossBridge(playerPos, targetPos, bridgeNear, allowPartial);
-
-            // Standing on a bridge span mid-route: finish crossing, never turn back.
-            if (_ctx.Flowers.TryFinishCrossing(playerPos, targetPos, allowPartial))
-                return true;
-
-            Vector3[] corners;
-            bool fromTraversal = false;
-            int unverifiedFrom = -1;
-            _ctx.LastPathBlockedByExit = false;
-            _ctx.LastPathBlockedByWarp = false;
-            _ctx.LastPathBlockedByBarrier = false;
-            _pathBentAroundChests = false;
-            _ctx.LastPathWasPartial = false;
-            _ctx.LastPathFromTraversal = false;
-
-            // Flower-bridge map, target on another island: over the fewest
-            // bridges (FlowerPuzzle.Routes.cs). Same island: the NavMesh below, which
-            // has every bridge carved out.
-            if (_ctx.Flowers.HasFlowerPuzzle && _ctx.Flowers.TryIslandRoute(playerPos, targetPos, out var islandCorners))
-            {
-                corners = islandCorners;
-            }
-            // A chosen puzzle room next door, when the shortest way would cut
-            // through a third room (RoomPuzzle.cs).
-            else if (!isCounter && _ctx.Rooms.TryRoomRoute(playerPos, targetPos, out var roomCorners))
-            {
-                corners = roomCorners;
-            }
-            // 0. After a stuck on a NavMesh path: the recorded route first, when
-            //    there is a proven one (see _preferTraversalRoute).
-            else if (_preferTraversalRoute && !isCounter && UseTraversal() &&
-                TryProvenTraversalRoute(playerPos, targetPos, out var tcPreferred))
-            {
-                corners = tcPreferred;
-                fromTraversal = true;
-            }
-            // 1. A COMPLETE NavMesh path (towns / connected areas) — smooth and
-            //    reliable. Probe around the player to beat NavMesh fragmentation.
-            else if (_ctx.Paths.TryFindCompletePath(playerPos, targetPos, _ctx.NavPath))
-            {
-                corners = NavMeshPaths.CopyCorners(_ctx.NavPath);
-                // 1b. A complete NavMesh path that runs through a wall face is a
-                //     NavMesh that lies about this map (Krosse event copy,
-                //     2026-09-23: its only link to the inn went through a closed
-                //     door). When a recorded route exists, take that instead: it
-                //     was really walked, so this can only swap to a proven route.
-                if (!isCounter && UseTraversal() && NavMeshPaths.NavMeshPathCrossesWall(corners, out string blocker)
-                    && TryProvenTraversalRoute(playerPos, targetPos, out var tcWall))
-                {
-                    DebugLogger.LogState(
-                        $"NAV: NavMesh path crosses {blocker} - taking the recorded breadcrumb route instead.");
-                    corners = tcWall;
-                    fromTraversal = true;
-                }
-                // 1c. It ends on the floor under (or over) the target: an exit up
-                //     a stairway without NavMesh was pinned to the ground below it
-                //     (Maze of Tribulations B2, 2026-12-23).
-                else if (!isCounter && corners.Length > 0
-                    && !IsOnTargetLevel(corners[corners.Length - 1].y, targetPos)
-                    && TryRightFloorRoute(playerPos, targetPos, corners[corners.Length - 1].y,
-                        out var rightFloor, out bool walked, out unverifiedFrom))
-                {
-                    corners = rightFloor;
-                    fromTraversal = walked;
-                    _ctx.LastPathUnverified = !walked;
-                }
-            }
-            // 2. A recorded traversal route (dungeons the player has walked). The
-            //    waypoints are real walked positions, so the route is walkable.
-            //    Skipped for counter NPCs: in a town with breadcrumbs a counter would
-            //    otherwise route over recorded paths that don't stop at the counter
-            //    front — it must use the partial NavMesh path below instead.
-            else if (!isCounter && UseTraversal() &&
-                     _ctx.Traversal.FindPath(playerPos, targetPos, out var tc) && tc != null
-                     && !_ctx.Doors.BreadcrumbsEndBehindLockedDoor(tc, playerPos, targetPos))
-            {
-                corners = tc;
-                fromTraversal = true;
-                // 2b. It only ends above the target: not a way there. The old
-                //     route stays when the scan finds nothing better.
-                if (EndsOverLedge(tc))
-                {
-                    _ctx.LastPathEndsOverLedge = true;
-                    DebugLogger.LogState("NAV: the breadcrumb route ends on a ledge above the target.");
-                    if (TryScannedRoute(playerPos, targetPos, out var overLedge, out unverifiedFrom))
-                    {
-                        corners = overLedge;
-                        fromTraversal = false;
-                        _ctx.LastPathEndsOverLedge = false;
-                        _ctx.LastPathUnverified = true;
-                    }
-                }
-            }
-            // 3. Partial NavMesh path, only when allowed (e.g. counter NPCs).
-            else
-            {
-                if (!allowPartial) return false;
-                corners = null;
-                if (_ctx.Paths.SampleNavMeshFloorAware(playerPos, out NavMeshHit playerHit)
-                    && _ctx.Paths.SampleNavMeshFloorAware(targetPos, out NavMeshHit targetHit))
-                {
-                    NavMesh.CalculatePath(playerHit.position, targetHit.position,
-                        NavMesh.AllAreas, _ctx.NavPath);
-                    if (_ctx.NavPath.status != NavMeshPathStatus.PathInvalid)
-                    {
-                        corners = NavMeshPaths.CopyCorners(_ctx.NavPath);
-                        _ctx.LastPathWasPartial = _ctx.NavPath.status == NavMeshPathStatus.PathPartial;
-                    }
-                }
-                // 4. No proven way at all: a scanned stretch may fill the gap.
-                if (!isCounter && EndsShortOf(corners, targetPos)
-                    && TryScannedRoute(playerPos, targetPos, out var scanned, out unverifiedFrom))
-                {
-                    corners = scanned;
-                    _ctx.LastPathWasPartial = false;
-                    _ctx.LastPathUnverified = true;
-                }
-                if (corners == null) return false;
-            }
-
-            // The NavMesh does not know the chests (ChestDetour.cs). Recorded routes
-            // were walked with the chests in place.
-            if (!fromTraversal && !_ctx.LastPathUnverified)
-                corners = AroundChests(corners, targetPos);
-
-            // Hard map-exit barrier. NavMesh paths are tested whole; recorded
-            // routes only on their unwalked final leg to the target.
-            if (!_ctx.AutoWalkAllowExit && (fromTraversal
-                    ? TraversalEndCrossesMapExit(corners, playerPos)
-                    : PathCrossesMapExit(corners)))
-            {
-                _ctx.LastPathBlockedByExit = true;
-                DebugLogger.LogState(
-                    "NAV: path rejected — it would cross a map exit.");
-                return false;
-            }
-
-            // Hard active-warp-panel barrier: stepping on one warps the player away.
-            if (_ctx.Warps.PathCrossesActiveWarp(corners, targetPos, out Vector3 warpPanel))
-            {
-                _ctx.LastPathBlockedByWarp = true;
-                DebugLogger.LogState(
-                    $"NAV: path rejected — it would step on the active warp panel at " +
-                    $"({warpPanel.x:F1},{warpPanel.z:F1}).");
-                return false;
-            }
-
-            // Hard closed-barrier check: the NavMesh does not know the barriers,
-            // and a recorded route may have been walked while one stood open.
-            if (_ctx.Walls.PathCrossesClosedBarrier(corners, out string barrierName))
-            {
-                _ctx.LastPathBlockedByBarrier = true;
-                DebugLogger.LogState(
-                    $"NAV: path rejected — it would run through the closed barrier '{barrierName}'.");
-                return false;
-            }
-            if (_ctx.Flowers.HasFlowerPuzzle) _ctx.Flowers.AnnounceBridgeCrossings(corners, targetPos);
-
-            _unverifiedFromCorner = unverifiedFrom;
-            StorePath(corners, targetPos, fromTraversal);
-            return true;
-        }
-
-        /// <summary>
-        /// Stores the normal route to <paramref name="via"/> plus one straight last step to
-        /// <paramref name="end"/>: onto a warp panel, across a flower bridge.
-        /// </summary>
-        internal bool StoreRouteVia(Vector3 playerPos, Vector3 via, Vector3 end, bool allowPartial)
-        {
-            if (!CalculateAndStorePathCore(playerPos, via, allowPartial)) return false;
-            var corners = new Vector3[_ctx.PathCorners.Length + 1];
-            Array.Copy(_ctx.PathCorners, corners, _ctx.PathCorners.Length);
-            corners[corners.Length - 1] = end;
-            _ctx.PathCorners = corners;
-            _ctx.PathTargetAtCalc = end;
-            return true;
-        }
-
-        /// <summary>Makes an accepted field route the current path.</summary>
-        private void StorePath(Vector3[] corners, Vector3 targetPos, bool fromTraversal)
-        {
-            _ctx.PathCorners = corners;
-            _ctx.PathCornerIndex = corners.Length > 1 ? 1 : 0;
-            _ctx.PathRecalcTimer = 0f;
-            _ctx.PathTargetAtCalc = targetPos;
-            _ctx.LastPathFromTraversal = fromTraversal;
-
-            TrackPathStability(corners);
-            LogPath(corners);
         }
 
         /// <summary>
@@ -980,7 +565,7 @@ namespace SO2RAccess
             _walkBestApproach        = float.MaxValue;
             _carveSuppressedForBlock = false;
             _blockCommitDeadline     = 0f;
-            _preferTraversalRoute    = false;
+            _ctx.Planner._preferTraversalRoute    = false;
             _carverPool.Suppress(false);
         }
 
@@ -992,7 +577,7 @@ namespace SO2RAccess
         /// Every accepted path funnels through CalculateAndStorePathCore, so this single
         /// instrument covers every recalc site. See <see cref="HandleCarveLivelock"/>.
         /// </summary>
-        private void TrackPathStability(Vector3[] corners)
+        internal void TrackPathStability(Vector3[] corners)
         {
             if (_ctx.IsWorldmap) return;
 
@@ -1199,17 +784,6 @@ namespace SO2RAccess
             return false;
         }
 
-        /// <summary>Logs the accepted path details.</summary>
-        internal static void LogPath(Vector3[] corners)
-        {
-            if (!DebugLogger.Enabled) return;
-            var sb = new System.Text.StringBuilder();
-            sb.Append($"NAV path: {corners.Length} waypoints");
-            for (int i = 0; i < corners.Length; i++)
-                sb.Append($" [{i}]=({corners[i].x:F1},{corners[i].y:F1},{corners[i].z:F1})");
-            DebugLogger.LogState(sb.ToString());
-        }
-
         #region NPC-aware carving
 
         private readonly List<Vector3> _carveScratch = new List<Vector3>(CarverCap);
@@ -1293,7 +867,7 @@ namespace SO2RAccess
         private bool TryStartObstacleAvoidance(Vector3 playerPos)
         {
             // Detours lead over the NavMesh, away from a scanned stretch.
-            if (OnUnverifiedStretch) return false;
+            if (_ctx.Planner.OnUnverifiedStretch) return false;
 
             // Determine the direction we were heading toward.
             Vector3 headingDir;
@@ -1453,6 +1027,21 @@ namespace SO2RAccess
                 DebugLogger.LogState(
                     $"NAV:STUCK blocker at {hits[i].distance:F1} m, layer {col.gameObject.layer}: {string.Join(" < ", chain)}");
             }
+        }
+
+        /// <summary>
+        /// Ends a walk that got stuck on its scanned stretch: nothing vouches for
+        /// that way, so it is given up at once and not offered again.
+        /// </summary>
+        private void GiveUpUnverifiedWalk(Vector3 playerPos)
+        {
+            DebugLogger.LogState(
+                $"NAV scanned route: stuck on the unverified stretch, corner {_ctx.PathCornerIndex} of {_ctx.PathCorners.Length}. Stopping.");
+            LogStuckBlocker(playerPos, _ctx.PathCorners[Mathf.Min(_ctx.PathCornerIndex, _ctx.PathCorners.Length - 1)]);
+            LogBlockerProbe(playerPos);
+            ScreenReader.Say(Loc.Get("nav_autowalk_unverified_stuck", _ctx.AutoWalkLabel));
+            _ctx.Planner.ClearScannedStretch();
+            CancelAutoWalk();
         }
     }
 }

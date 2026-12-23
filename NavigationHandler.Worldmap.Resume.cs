@@ -203,7 +203,7 @@ namespace SO2RAccess
             {
                 // Post-battle position has no route to the target (e.g. pushed
                 // into a sealed pocket). Announce instead of walking blind.
-                ScreenReader.Say(Loc.Get(PathFailKey(true), _ctx.AutoWalkLabel));
+                ScreenReader.Say(Loc.Get(_ctx.Planner.PathFailKey(true), _ctx.AutoWalkLabel));
                 DebugLogger.LogState(
                     $"NAV resume: no path to '{_ctx.AutoWalkLabel}' after battle — resume abandoned.");
                 return;
