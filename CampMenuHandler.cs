@@ -144,7 +144,7 @@ namespace SO2RAccess
             UpdateBattleSkillSettingSelector();
             UpdateFormationSelector();
             UpdateSkillSelector();
-            SyncFormationSiblingScreen();
+            PollSelectorStack();
             UpdatePartyFormationSelector();
             UpdateAssistSettingSelector();
             UpdateTacticsSelector();
@@ -199,7 +199,17 @@ namespace SO2RAccess
 
                 int idx = _menuSelector.currentIndex;
                 if (idx == _lastIndex) return;
+
+                // The first open of a session fills the rows about 100 ms late. Leave the
+                // index unremembered until then, or the first row is never spoken.
+                var list = _menuSelector.currentDataList;
+                if (list == null) return;
+                int total = list.Count;
+                if (total == 0 || idx < 0 || idx >= total) return;
                 _lastIndex = idx;
+
+                // The root cursor only moves while no sub-screen is in front.
+                _formationScreenInFront = false;
 
                 // Root menu index changed — user returned from a sub-screen or navigated.
                 // Reset status screen state so next open announces the heading again.
@@ -208,11 +218,6 @@ namespace SO2RAccess
                     ResetStatusScreen();
                     DebugLogger.LogState("CampStatus: closed (root menu index changed).");
                 }
-
-                var list = _menuSelector.currentDataList;
-                if (list == null) return;
-                int total = list.Count;
-                if (total == 0 || idx < 0 || idx >= total) return;
 
                 var item = list[idx].TryCast<UICampMenuItemData>();
                 if (item == null) return;
@@ -229,6 +234,9 @@ namespace SO2RAccess
 
                 DebugLogger.LogGameValue("CampMenu.item",
                     $"{name} spoken='{spokenName}' available={available} ({idx + 1}/{total})");
+
+                // The item creation shortcut opens past this menu: its row is not on screen.
+                if (_isFieldShortcutIC) return;
 
                 if (available)
                     ScreenReader.Say(Loc.Get("camp_menu_item", spokenName, idx + 1, total));
@@ -263,6 +271,8 @@ namespace SO2RAccess
             _lastIndex = -1;
             _lastRootMenuItemName = "";
             _lastStackTopPointer = IntPtr.Zero;
+            _partyPickerOpen = false;
+            _formationScreenInFront = false;
             ResetStatusScreen();
         }
 

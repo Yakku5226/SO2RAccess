@@ -204,7 +204,7 @@ namespace SO2RAccess
 
             bool shouldPoll = _slState.CheckEntry(
                 isActive,
-                () => ScreenReader.Say(Loc.Get("ss_screen")),
+                () => ScreenReader.SayHeading(Loc.Get("ss_screen")),
                 "CampSL",
                 onHidden: () => { });
 

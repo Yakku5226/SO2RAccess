@@ -37,6 +37,7 @@ namespace SO2RAccess
             _campMissionWindow = __result;
             _missionSelector = __result.missionListSelector;
             _missionListBase = null;
+            _missionState.Reopen();
             DebugLogger.LogState("CampMission: captured UIMissionWindow from hook.");
         }
 
@@ -67,8 +68,9 @@ namespace SO2RAccess
 
                 bool isActive = _missionSelector.gameObject.activeInHierarchy;
                 if (!_missionState.CheckEntry(isActive,
-                    () => ScreenReader.Say(Loc.Get("mission_screen")),
-                    "CampMission"))
+                    () => ScreenReader.SayHeading(Loc.Get("mission_screen")),
+                    "CampMission",
+                    onHidden: () => _lastIndex = -1)) // back on the menu: read its row
                     return;
 
                 // Announce category changes (Beginner, Expert, Specialist, Legend)
@@ -79,18 +81,17 @@ namespace SO2RAccess
                     string catName = MissionReadout.GetCategoryName(cat);
                     if (_missionState.LastIndex >= 0) // Don't announce on first open
                     {
-                        ScreenReader.Say(Loc.Get("mission_category", catName));
+                        ScreenReader.SayHeading(Loc.Get("mission_category", catName));
                         _missionState.LastIndex = -1; // Force re-announce of current item
                     }
                 }
 
                 int idx = _missionListBase.currentIndex;
                 if (idx == _missionState.LastIndex) return;
-                _missionState.LastIndex = idx;
-
                 string announcement = MissionReadout.BuildItemAnnouncement(
                     _missionSelector, _missionListBase, idx, out string name, out string status);
-                if (announcement == null) return;
+                if (announcement == null) return; // rows not there yet: try again next frame
+                _missionState.LastIndex = idx;
 
                 ScreenReader.Say(announcement);
 

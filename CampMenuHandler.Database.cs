@@ -73,7 +73,7 @@ namespace SO2RAccess
 
                 bool isActive = _tutorialSelector.gameObject.activeInHierarchy;
                 if (!_tutorialState.CheckEntry(isActive,
-                    () => ScreenReader.Say(Loc.Get("db_tutorial_screen")),
+                    () => ScreenReader.SayHeading(Loc.Get("db_tutorial_screen")),
                     "CampTutorial"))
                     return;
 
@@ -83,12 +83,11 @@ namespace SO2RAccess
                     CheckTutorialDetailPress(idx);
                     return;
                 }
-                _tutorialState.LastIndex = idx;
-
                 var list = _tutorialListBase.currentDataList;
                 if (list == null) return;
                 int total = list.Count;
                 if (total == 0 || idx < 0 || idx >= total) return;
+                _tutorialState.LastIndex = idx;
 
                 var item = list[idx].TryCast<UICampTutorialListItemData>();
                 if (item == null)
@@ -202,7 +201,7 @@ namespace SO2RAccess
 
                 bool isActive = _enemyPBSelector.gameObject.activeInHierarchy;
                 if (!_enemyPBState.CheckEntry(isActive,
-                    () => ScreenReader.Say(Loc.Get("db_enemy_screen")),
+                    () => ScreenReader.SayHeading(Loc.Get("db_enemy_screen")),
                     "CampEnemyPB"))
                     return;
 
@@ -212,12 +211,11 @@ namespace SO2RAccess
                     CheckEnemyDetailPress(idx);
                     return;
                 }
-                _enemyPBState.LastIndex = idx;
-
                 var list = _enemyPBListBase.currentDataList;
                 if (list == null) return;
                 int total = list.Count;
                 if (total == 0 || idx < 0 || idx >= total) return;
+                _enemyPBState.LastIndex = idx;
 
                 var item = list[idx].TryCast<UICampEnemyPictureBookListItemData>();
                 if (item == null) return;
@@ -324,7 +322,7 @@ namespace SO2RAccess
 
                 bool isActive = _itemPBSelector.gameObject.activeInHierarchy;
                 if (!_itemPBState.CheckEntry(isActive,
-                    () => ScreenReader.Say(Loc.Get("db_item_screen")),
+                    () => ScreenReader.SayHeading(Loc.Get("db_item_screen")),
                     "CampItemPB"))
                     return;
 
@@ -334,12 +332,11 @@ namespace SO2RAccess
                     CheckItemPBDetailPress(idx);
                     return;
                 }
-                _itemPBState.LastIndex = idx;
-
                 var list = _itemPBListBase.currentDataList;
                 if (list == null) return;
                 int total = list.Count;
                 if (total == 0 || idx < 0 || idx >= total) return;
+                _itemPBState.LastIndex = idx;
 
                 var item = list[idx].TryCast<UIItemListItemData>();
                 if (item == null) return;
@@ -423,7 +420,7 @@ namespace SO2RAccess
 
                 bool isActive = _fishPBSelector.gameObject.activeInHierarchy;
                 if (!_fishPBState.CheckEntry(isActive,
-                    () => ScreenReader.Say(Loc.Get("db_fish_screen")),
+                    () => ScreenReader.SayHeading(Loc.Get("db_fish_screen")),
                     "CampFishPB"))
                     return;
 
@@ -433,12 +430,11 @@ namespace SO2RAccess
                     CheckFishDetailPress(idx);
                     return;
                 }
-                _fishPBState.LastIndex = idx;
-
                 var list = _fishPBListBase.currentDataList;
                 if (list == null) return;
                 int total = list.Count;
                 if (total == 0 || idx < 0 || idx >= total) return;
+                _fishPBState.LastIndex = idx;
 
                 var item = list[idx].TryCast<UICampFishPictureBookListItemData>();
                 if (item == null) return;
@@ -537,7 +533,7 @@ namespace SO2RAccess
 
                 bool isActive = _locationPBSelector.gameObject.activeInHierarchy;
                 if (!_locationPBState.CheckEntry(isActive,
-                    () => ScreenReader.Say(Loc.Get("db_location_screen")),
+                    () => ScreenReader.SayHeading(Loc.Get("db_location_screen")),
                     "CampLocationPB"))
                     return;
 
@@ -547,12 +543,11 @@ namespace SO2RAccess
                     CheckLocationDetailPress(idx);
                     return;
                 }
-                _locationPBState.LastIndex = idx;
-
                 var list = _locationPBListBase.currentDataList;
                 if (list == null) return;
                 int total = list.Count;
                 if (total == 0 || idx < 0 || idx >= total) return;
+                _locationPBState.LastIndex = idx;
 
                 var item = list[idx].TryCast<UICampLocationPictureBookListItemData>();
                 if (item == null) return;
@@ -634,26 +629,18 @@ namespace SO2RAccess
             if (_lastRootMenuItemName != "PlayerData") return;
             if (_playerDataSelector == null || _playerDataPresenter == null) return;
 
+            // The selector is active while its menu row is only highlighted; without this
+            // the virtual cursor moves, and reads empty stats, from the menu.
+            if (!IsSelector(_playerDataSelector, _lastStackTopPointer)) return;
+
             try
             {
                 bool isActive = _playerDataSelector.gameObject.activeInHierarchy;
                 if (!_playerDataState.CheckEntry(isActive,
                     () =>
                     {
-                        // Build total from presenter lists
-                        _playerDataTotal = GetPlayerDataTotal();
                         _playerDataIndex = 0;
-                        if (_playerDataTotal > 0)
-                        {
-                            string category = GetPlayerDataCategoryName(0);
-                            string stat = GetPlayerDataStat(0);
-                            ScreenReader.Say(Loc.Get("db_playerdata_category_stat",
-                                Loc.Get("db_playerdata_screen"), category, stat));
-                        }
-                        else
-                        {
-                            ScreenReader.Say(Loc.Get("db_playerdata_screen"));
-                        }
+                        ScreenReader.SayHeading(Loc.Get("db_playerdata_screen"));
                     },
                     "CampPlayerData"))
                     return;
@@ -661,6 +648,16 @@ namespace SO2RAccess
                 // Refresh total each frame in case it changed
                 _playerDataTotal = GetPlayerDataTotal();
                 if (_playerDataTotal == 0) return;
+
+                // First stat after the heading, as soon as the game has filled it in.
+                if (_playerDataState.LastIndex < 0)
+                {
+                    if (string.IsNullOrEmpty(GetPlayerDataItem(0)?.label?.text)) return;
+                    _playerDataState.LastIndex = 0;
+                    ScreenReader.Say(Loc.Get("db_playerdata_category_stat",
+                        GetPlayerDataCategoryName(0), GetPlayerDataStat(0)));
+                    return;
+                }
 
                 var gim = GameInputManager.Instance;
                 if (gim == null) return;

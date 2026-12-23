@@ -51,6 +51,13 @@ namespace SO2RAccess
         private static UIListSelectorBase _itemListBase = null;
         private static int _itemLastIndex = -1;
 
+        // Identity of the row last read. The index alone is not enough: after a sell-out
+        // or a tab change another item sits under the same index.
+        private static int _itemLastID = -1;
+        private static int _itemLastTotal = -1;
+        private static bool _itemListFocused = false;
+        private static UIItemListSelectorBase.Category _lastCategory;
+
         // Quantity tracking
         private static int _lastSelectCount = -1;
         private static bool _wasSelectingCount = false;
@@ -203,7 +210,8 @@ namespace SO2RAccess
 
                     // The item list is permanently activeInHierarchy — it never goes
                     // inactive. Pre-seed state so no stale announcement fires on open.
-                    // Items will announce when the user genuinely navigates (index change).
+                    // Items announce once the list is in front.
+                    _itemListFocused = false;
                     if (_itemListBase != null)
                     {
                         _itemLastIndex = _itemListBase.currentIndex;
@@ -218,11 +226,12 @@ namespace SO2RAccess
                     try
                     {
                         _lastItemListState = _itemListSelector.currentState;
+                        _lastCategory = _itemListSelector.currentCategory;
                         DebugLogger.LogState($"Shop: initial item state={_lastItemListState}.");
                     }
                     catch { }
 
-                    ScreenReader.Say(Loc.Get("shop_screen"));
+                    ScreenReader.SayHeading(Loc.Get("shop_screen"));
                     DebugLogger.LogState("Shop: opened.");
                 }
                 else if (!isOpen && _shopOpen)
@@ -306,12 +315,10 @@ namespace SO2RAccess
         /// Polls the UIShopItemListSelector and announces the focused item
         /// with name, price, and position.
         ///
-        /// The item list is permanently activeInHierarchy (never goes inactive), so we
-        /// cannot use activation transitions to detect sub-screen entry. Instead:
-        ///   - On shop open, index and state are pre-seeded (stale-seed) to prevent
-        ///     announcing the stale first item.
-        ///   - Headings ("Buy."/"Sell.") are announced on state CHANGE, not on first activation.
-        ///   - Items announce on genuine index change (user navigation).
+        /// The item list is permanently activeInHierarchy (never goes inactive), so entry
+        /// is read from the window's selector stack (<see cref="IsItemListInFront"/>).
+        /// Entering speaks "Buy."/"Sell." and the first row; after that a row is read
+        /// when the cursor, the item under it or the list length changes.
         /// </summary>
         private void UpdateItemList()
         {
@@ -319,48 +326,67 @@ namespace SO2RAccess
 
             try
             {
-                // Announce heading when the item list mode changes (Buy↔Sell).
-                // This replaces the old activation-based heading which fired on stale state.
                 var currentState = _itemListSelector.currentState;
-                if (currentState != _lastItemListState)
+                bool focused = IsItemListInFront();
+                bool entered = focused && !_itemListFocused;
+                bool left = !focused && _itemListFocused;
+                _itemListFocused = focused;
+
+                // Behind the menu the list keeps changing (it is reset while closing), so
+                // nothing in it is read. Backing out reads the menu row instead.
+                if (left) _menuLastIndex = -1;
+                if (!focused) return;
+
+                // Heading when the player enters the list, or when it changes between
+                // buying and selling.
+                if (entered || currentState != _lastItemListState)
                 {
                     _lastItemListState = currentState;
-                    bool isBuying = currentState == UIShopItemListSelector.State.Buy
-                                 || currentState == UIShopItemListSelector.State.PublishingBuy;
-                    string heading = isBuying
-                        ? Loc.Get("shop_buy_heading")
-                        : Loc.Get("shop_sell_heading");
-                    ScreenReader.Say(heading);
-
-                    // Reset index so the first item in the new mode is announced.
+                    _lastCategory = _itemListSelector.currentCategory;
+                    ScreenReader.SayHeading(Loc.Get(IsBuying(currentState)
+                        ? "shop_buy_heading" : "shop_sell_heading"));
                     _itemLastIndex = -1;
+                    DebugLogger.LogState($"Shop: item list {currentState}, focused={focused}.");
+                }
 
+                // Category tab (L1/R1): name the tab, then read the row now under the cursor.
+                var category = _itemListSelector.currentCategory;
+                if (category != _lastCategory)
+                {
+                    _lastCategory = category;
+                    ScreenReader.SayHeading(
+                        CampMenuHandler.ResolveItemCategoryName(_itemListSelector, category));
+                    _itemLastIndex = -1;
                 }
 
                 // Don't announce items while in quantity selection mode — that's
                 // handled by UpdateQuantitySelection().
-                if (_itemListSelector.isSelectItemCount) return;
+                // The frame it ends, the row is left to that method too: it asks for a
+                // re-read, and reading here as well would say a changed row twice.
+                if (_itemListSelector.isSelectItemCount || _wasSelectingCount) return;
 
                 int idx = _itemListBase.currentIndex;
-                if (idx == _itemLastIndex) return;
-                _itemLastIndex = idx;
-
                 var list = _itemListBase.currentDataList;
                 if (list == null) return;
                 int total = list.Count;
                 if (total == 0 || idx < 0 || idx >= total) return;
 
-                var rawItem = list[idx];
-                var shopItem = rawItem?.TryCast<UIShopItemListItemData>();
+                var shopItem = list[idx]?.TryCast<UIShopItemListItemData>();
                 if (shopItem == null) return;
-
                 var itemData = shopItem.TryCast<UIItemListItemData>();
+
+                int itemID = itemData?.itemID ?? -1;
+                bool changed = idx != _itemLastIndex
+                    || itemID != _itemLastID || total != _itemLastTotal;
+                if (!changed) return;
+                _itemLastIndex = idx;
+                _itemLastID = itemID;
+                _itemLastTotal = total;
+
                 string name = itemData?.itemName ?? "";
                 int haveCount = shopItem.haveCount;
 
-                var state2 = _itemListSelector.currentState;
-                bool buying = state2 == UIShopItemListSelector.State.Buy
-                           || state2 == UIShopItemListSelector.State.PublishingBuy;
+                bool buying = IsBuying(currentState);
 
                 int price = buying ? shopItem.buyPrice : shopItem.sellPrice;
                 string details = BuildItemDetails(itemData, shopItem);
@@ -370,7 +396,7 @@ namespace SO2RAccess
 
                 if (buying)
                 {
-                    ScreenReader.Say(Loc.Get("shop_item_buy", name, price, details, idx + 1, total));
+                    ScreenReader.Say(Loc.Get("shop_item_buy", name, price, details, idx + 1, total, haveCount));
                 }
                 else
                 {
@@ -380,6 +406,30 @@ namespace SO2RAccess
             catch (Exception ex)
             {
                 MelonLogger.Warning($"ShopHandler.UpdateItemList: {ex.Message}");
+            }
+        }
+
+        private static bool IsBuying(UIShopItemListSelector.State state) =>
+            state == UIShopItemListSelector.State.Buy
+            || state == UIShopItemListSelector.State.PublishingBuy;
+
+        /// <summary>
+        /// True when the item list, not the Buy/Sell menu, receives input: it is the top
+        /// of the shop window's selector stack.
+        /// </summary>
+        private static bool IsItemListInFront()
+        {
+            try
+            {
+                var stack = _shopWindow?.selectorStack;
+                if (stack == null || stack.Count == 0) return false;
+                var top = stack.Peek();
+                return top != null && top.Pointer == _itemListSelector.Pointer;
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.LogState($"Shop: selector stack read failed: {ex.Message}");
+                return false;
             }
         }
 
@@ -402,6 +452,7 @@ namespace SO2RAccess
                     {
                         _wasSelectingCount = false;
                         _lastSelectCount = -1;
+                        _itemLastIndex = -1; // read the row again: count and owned may differ
                         DebugLogger.LogState("Shop: quantity selection ended.");
                     }
                     return;
@@ -428,8 +479,7 @@ namespace SO2RAccess
                 _lastSelectCount = selectCount;
 
                 var state = _itemListSelector.currentState;
-                bool buying = state == UIShopItemListSelector.State.Buy
-                           || state == UIShopItemListSelector.State.PublishingBuy;
+                bool buying = IsBuying(state);
                 int unitPrice = buying ? shopItem.buyPrice : shopItem.sellPrice;
                 int totalCost = unitPrice * selectCount;
 

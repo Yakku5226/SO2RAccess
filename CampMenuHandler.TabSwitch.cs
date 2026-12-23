@@ -171,6 +171,9 @@ namespace SO2RAccess
         private static readonly TabSwitchAnnouncer _battleSkillSettingCharTab =
             new TabSwitchAnnouncer("CampBattleSkillSetting", "camp_character_prefix");
 
+        private static readonly TabSwitchAnnouncer _icCharTab =
+            new TabSwitchAnnouncer("CampIC", "camp_character_prefix");
+
         // Item category tabs (L1/R1) on the Items screen.
         private static readonly TabSwitchAnnouncer _itemCategoryTab =
             new TabSwitchAnnouncer("CampItem", "camp_item_category_prefix");
@@ -185,6 +188,7 @@ namespace SO2RAccess
             _battleSkillCharTab.FlushIfStale();
             _battleSkillSettingCharTab.FlushIfStale();
             _itemCategoryTab.FlushIfStale();
+            _icCharTab.FlushIfStale();
         }
 
         /// <summary>

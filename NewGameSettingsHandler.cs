@@ -111,7 +111,7 @@ namespace SO2RAccess
             _instance._showComplete = false;
             _instance._lastMenuIndex = -1;
 
-            ScreenReader.Say(Loc.Get("newgame_screen"));
+            ScreenReader.SayHeading(Loc.Get("newgame_screen"));
             _instance.AnnounceCurrentItem(__instance);
 
             // Mark initialization complete so UpdateCurrentPresenter postfix fires for user input.

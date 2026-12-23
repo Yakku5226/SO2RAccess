@@ -81,7 +81,7 @@ namespace SO2RAccess
                 _wasActive = true;
                 _lastIndex = -1;
                 // Announce heading on open.
-                ScreenReader.Say(Loc.Get("pickpocket_heading"));
+                ScreenReader.SayHeading(Loc.Get("pickpocket_heading"));
                 DebugLogger.LogState("Pickpocket: menu opened.");
                 return; // Skip first frame.
             }

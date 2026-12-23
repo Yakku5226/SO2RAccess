@@ -79,7 +79,7 @@ namespace SO2RAccess
                     isActive,
                     () =>
                     {
-                        ScreenReader.Say(Loc.Get("camp_equip_screen"));
+                        ScreenReader.SayHeading(Loc.Get("camp_equip_screen"));
                         _equipSlotLastIndex = -1;
                     },
                     "CampEquip",
@@ -204,12 +204,11 @@ namespace SO2RAccess
 
                 int idx = _equipSlotListBase.currentIndex;
                 if (idx == _equipSlotLastIndex) return;
-                _equipSlotLastIndex = idx;
-
                 var list = _equipSlotListBase.currentDataList;
                 if (list == null) return;
                 int total = list.Count;
                 if (total == 0 || idx < 0 || idx >= total) return;
+                _equipSlotLastIndex = idx;
 
                 var item = list[idx].TryCast<UIEquipListItemData>();
                 if (item == null) return;

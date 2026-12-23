@@ -64,6 +64,15 @@ namespace SO2RAccess
         /// <summary>Seconds a high-priority announcement is protected from interruption.</summary>
         private const float ProtectWindowSeconds = 1.5f;
 
+        /// <summary>
+        /// Unscaled time until which the message after a heading queues behind it.
+        /// One-shot: the first message uses it up. See <see cref="SayHeading"/>.
+        /// </summary>
+        private static float _headingUntil = -1f;
+
+        /// <summary>How long a heading waits for the row that belongs to it (seconds).</summary>
+        private const float HeadingWindowSeconds = 0.5f;
+
         #endregion
 
         #region Priority
@@ -136,6 +145,11 @@ namespace SO2RAccess
 
             DebugLogger.LogScreenReader(text);
 
+            // The row that follows a heading must not cut it off. Unscaled time, because
+            // the battle menus stop the game clock.
+            if (Time.unscaledTime < _headingUntil) interrupt = false;
+            _headingUntil = -1f;
+
             float now = UnityEngine.Time.time;
             bool protectedActive = now < _protectUntil;
 
@@ -177,6 +191,20 @@ namespace SO2RAccess
         public static void SayQueued(string text)
         {
             Say(text, false);
+        }
+
+        /// <summary>
+        /// Speaks a screen heading or tab name whose first row follows at once (same
+        /// frame or a few frames later). The next message queues behind it instead of
+        /// cutting it off; the one after that interrupts as usual, so quick cursor
+        /// moves stay responsive. Headings can be chained (screen, tab, row).
+        /// </summary>
+        /// <param name="text">Heading to speak.</param>
+        public static void SayHeading(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            Say(text);
+            _headingUntil = Time.unscaledTime + HeadingWindowSeconds;
         }
 
         /// <summary>

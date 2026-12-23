@@ -406,7 +406,7 @@ namespace SO2RAccess
 
             bool shouldPoll = _icSkillState.CheckEntry(
                 isActive,
-                () => ScreenReader.Say(Loc.Get("ic_screen")),
+                () => ScreenReader.SayHeading(Loc.Get("ic_screen")),
                 "CampIC_Skill",
                 onHidden: () =>
                 {
@@ -423,7 +423,29 @@ namespace SO2RAccess
 
             if (!shouldPoll) return;
 
-            // Track tab changes.
+            // Leaving resets the tab while the selector stays active; that is no tab change.
+            if (!IsSelector(_icSkillSelector, _lastStackTopPointer)) return;
+
+            AnnounceICTabChange();
+
+            // The hook (SkillInfoPresenter_Set) handles cursor announcements for tabs 0/1.
+            // Tab 2 (super specialty) uses a different info presenter whose Set is native-only,
+            // so we poll and read its GameText fields directly.
+            if (_icLastTab == 2)
+                TryPollSuperSpecialtyTab();
+            else
+                TryPollSkillSelectionFallback();
+        }
+
+        /// <summary>
+        /// Speaks the name of the skill selection tab when it changed. Called by the poll
+        /// and by the row hook, which can run first: the tab name has to precede the row,
+        /// or it cuts the row off.
+        /// </summary>
+        private static void AnnounceICTabChange()
+        {
+            if (_icSkillSelector == null) return;
+
             try
             {
                 int tab = (int)_icSkillSelector.currentTab;
@@ -439,7 +461,7 @@ namespace SO2RAccess
                         2 => Loc.Get("ic_tab_superspecialskill"),
                         _ => $"Tab {tab}"
                     };
-                    ScreenReader.Say(tabName);
+                    ScreenReader.SayHeading(tabName);
                     DebugLogger.LogState($"CampIC: tab changed to {tab} ({tabName})");
                 }
             }
@@ -447,14 +469,6 @@ namespace SO2RAccess
             {
                 DebugLogger.LogState($"CampIC: tab poll error: {ex.Message}");
             }
-
-            // The hook (SkillInfoPresenter_Set) handles cursor announcements for tabs 0/1.
-            // Tab 2 (super specialty) uses a different info presenter whose Set is native-only,
-            // so we poll and read its GameText fields directly.
-            if (_icLastTab == 2)
-                TryPollSuperSpecialtyTab();
-            else
-                TryPollSkillSelectionFallback();
         }
 
         /// <summary>
@@ -522,6 +536,7 @@ namespace SO2RAccess
             if (string.IsNullOrEmpty(skillName)) return;
             if (!IsICActive()) return;
 
+            AnnounceICTabChange();
             _icPendingSkillName = skillName;
 
             var sb = new StringBuilder();
@@ -734,7 +749,8 @@ namespace SO2RAccess
 
             if (sb.Length > 0)
             {
-                ScreenReader.Say(sb.ToString());
+                TrackCharacterTab();
+                ScreenReader.Say(_icCharTab.Decorate(sb.ToString()));
                 DebugLogger.LogState($"CampIC: creation hook: {catName ?? "?"}, creates={data.dataList?.Count ?? 0} items");
             }
         }

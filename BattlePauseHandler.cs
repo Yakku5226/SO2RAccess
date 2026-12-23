@@ -348,7 +348,7 @@ namespace SO2RAccess
 
                     BuildIconCategoryMap();
 
-                    ScreenReader.Say(Loc.Get("battle_pause_heading"));
+                    ScreenReader.SayHeading(Loc.Get("battle_pause_heading"));
                     DebugLogger.LogState("BattlePause: opened.");
 
                     // 1-frame delay to let game finish populating presenters

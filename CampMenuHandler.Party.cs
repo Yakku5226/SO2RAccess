@@ -28,8 +28,6 @@ namespace SO2RAccess
         // SelectAssistCharacter (character picker).
         private static UICampAssistSettingSelector _assistSelector = null;
         private static readonly SubScreenState _assistState = new SubScreenState();
-        private static UIListSelectorBase _assistEquipListBase = null;
-        private static int _assistEquipLastIndex = -1;
         private static UIListSelectorBase _assistCharListBase = null;
         private static int _assistCharLastIndex = -1;
         private static int _assistLastState = -1; // tracks Equip(0) vs SelectAssistCharacter(1)
@@ -62,55 +60,38 @@ namespace SO2RAccess
         // camp navigation, and the two selectors' own Show() calls (Harmony postfix).
         // Either one is enough; both are logged so a failure names the missing path.
 
-        /// <summary>Pointer of the selector on top of the camp window's stack last frame.</summary>
-        private static IntPtr _lastStackTopPointer = IntPtr.Zero;
-
-        /// <summary>
-        /// Polls the camp window's selector stack; when the party or assault
-        /// selector climbs to the top while its sibling is the current sub-screen,
-        /// switches the sub-screen gate to it.
-        /// </summary>
-        private void SyncFormationSiblingScreen()
-        {
-            if (!IsCampOpen || _campWindow == null) return;
-
-            try
-            {
-                var stack = _campWindow.selectorStack;
-                if (stack == null || stack.Count == 0)
-                {
-                    _lastStackTopPointer = IntPtr.Zero;
-                    return;
-                }
-
-                var top = stack.Peek();
-                IntPtr pointer = top != null ? top.Pointer : IntPtr.Zero;
-                if (pointer == _lastStackTopPointer) return;
-                _lastStackTopPointer = pointer;
-
-                DebugLogger.LogState($"CampMenu: selector stack top is now {(top != null ? top.GetIl2CppType().Name : "null")}.");
-
-                if (_assistSelector != null && pointer == _assistSelector.Pointer)
-                    SwitchFormationSibling("AssistFormation", "stack");
-                else if (_selectCharSelector != null && pointer == _selectCharSelector.Pointer)
-                    SwitchFormationSibling("PartyFormation", "stack");
-            }
-            catch (Exception ex)
-            {
-                MelonLogger.Warning($"CampMenuHandler.SyncFormationSiblingScreen: {ex.Message}");
-            }
-        }
-
         /// <summary>Postfix for UICampAssistSettingSelector.Show(): R2 on Party Formation lands here.</summary>
         private static void AssistSettingSelector_Show_Postfix()
         {
-            SwitchFormationSibling("AssistFormation", "Show");
+            OnFormationScreenShown("AssistFormation", "Show");
         }
 
         /// <summary>Postfix for UICampSelectCharacterSelector.Show(): L2 on Assault Formation lands here.</summary>
         private static void SelectCharacterSelector_Show_Postfix()
         {
-            SwitchFormationSibling("PartyFormation", "Show");
+            OnFormationScreenShown("PartyFormation", "Show");
+        }
+
+        /// <summary>
+        /// True while Party or Assault Formation is the screen in front. Highlighting
+        /// their menu rows already opens the name gate, and the game refreshes the party
+        /// slots while closing, so the name alone would read a screen nobody is on.
+        /// </summary>
+        private static bool _formationScreenInFront = false;
+
+        /// <summary>
+        /// Party or Assault Formation came to the front, from the menu or from its
+        /// sibling: announce its heading and first row.
+        /// </summary>
+        private static void OnFormationScreenShown(string screen, string source)
+        {
+            if (!IsCampOpen) return;
+
+            SwitchFormationSibling(screen, source);
+            if (_lastRootMenuItemName != screen) return;
+
+            _formationScreenInFront = true;
+            (screen == "PartyFormation" ? _selectCharState : _assistState).Reopen();
         }
 
         /// <summary>
@@ -130,7 +111,6 @@ namespace SO2RAccess
             _lastRootMenuItemName = target;
             _selectCharState.Reset();
             _assistState.Reset();
-            _assistEquipListBase = null;
             _assistCharListBase = null;
             _assistLastState = -1;
             DebugLogger.LogState($"CampMenu: {sibling} → {target} (via {source}).");
@@ -150,7 +130,7 @@ namespace SO2RAccess
         {
             if (_selectCharSelector == null) return;
 
-            if (_lastRootMenuItemName != "PartyFormation") return;
+            if (_lastRootMenuItemName != "PartyFormation" || !_formationScreenInFront) return;
 
             try
             {
@@ -160,7 +140,7 @@ namespace SO2RAccess
                     isActive,
                     () =>
                     {
-                        ScreenReader.Say(Loc.Get("camp_party_formation_screen"));
+                        ScreenReader.SayHeading(Loc.Get("camp_party_formation_screen"));
                     },
                     "CampPartyFormation");
 
@@ -174,6 +154,10 @@ namespace SO2RAccess
                 var slotList = partyPresenter.partyMemberPresenterList;
                 if (slotList == null || slotList.Count == 0) return;
 
+                // The menu's own party picker knows its selected slot. On the first visit
+                // the cursor still points at an old target, which matches no slot.
+                int nearestIdx = SelectedPartySlot(slotList);
+
                 // Try to get the current target via task objects.
                 UICursorTarget currentTarget = null;
                 var followTask = cursorPresenter.followTask;
@@ -186,9 +170,11 @@ namespace SO2RAccess
                         currentTarget = moveTask.cursorTarget;
                 }
 
-                int nearestIdx = -1;
-
-                if (currentTarget != null)
+                if (nearestIdx >= 0)
+                {
+                    // Known already; the cursor is not needed.
+                }
+                else if (currentTarget != null)
                 {
                     // Pointer comparison: match target to slot's cursorTarget.
                     for (int i = 0; i < slotList.Count; i++)
@@ -285,6 +271,17 @@ namespace SO2RAccess
             }
         }
 
+        /// <summary>Slot selected in the root menu's party picker, or -1 when it names none.</summary>
+        private static int SelectedPartySlot(
+            Il2CppSystem.Collections.Generic.List<UICampPartyMemberSelectItemPresenter> slots)
+        {
+            var selected = _menuSelector?.selectCharacterSelector?.currentSelectedPresenter;
+            if (selected == null) return -1;
+            for (int i = 0; i < slots.Count; i++)
+                if (slots[i] != null && slots[i].Pointer == selected.Pointer) return i;
+            return -1;
+        }
+
         /// <summary>
         /// Re-announces the currently selected character after data changes
         /// (e.g. user toggled battle/reserve or changed leader).
@@ -304,7 +301,7 @@ namespace SO2RAccess
         {
             if (_assistSelector == null) return;
 
-            if (_lastRootMenuItemName != "AssistFormation") return;
+            if (_lastRootMenuItemName != "AssistFormation" || !_formationScreenInFront) return;
 
             try
             {
@@ -314,15 +311,13 @@ namespace SO2RAccess
                     isActive,
                     () =>
                     {
-                        ScreenReader.Say(Loc.Get("camp_assist_screen"));
-                        _assistEquipLastIndex = -1;
+                        ScreenReader.SayHeading(Loc.Get("camp_assist_screen"));
                         _assistCharLastIndex = -1;
                         _assistLastState = -1;
                     },
                     "CampAssist",
                     onHidden: () =>
                     {
-                        _assistEquipListBase = null;
                         _assistCharListBase = null;
                         _assistLastState = -1;
                     });
@@ -337,7 +332,6 @@ namespace SO2RAccess
                     _assistLastState = state;
                     if (state == 0) // Equip
                     {
-                        _assistEquipLastIndex = -1;
                         DebugLogger.LogState("CampAssist: state → Equip.");
                     }
                     else // SelectAssistCharacter
@@ -347,50 +341,10 @@ namespace SO2RAccess
                     }
                 }
 
-                if (state == 0) // Equip — browsing button slots
-                {
-                    if (_assistEquipListBase == null)
-                    {
-                        _assistEquipListBase = _assistSelector.equipListSelector?.TryCast<UIListSelectorBase>();
-                        if (_assistEquipListBase == null) return;
-                    }
-
-                    int idx = _assistEquipListBase.currentIndex;
-                    if (idx == _assistEquipLastIndex) return;
-                    _assistEquipLastIndex = idx;
-
-                    var list = _assistEquipListBase.currentDataList;
-                    if (list == null) return;
-                    int total = list.Count;
-                    if (total == 0 || idx < 0 || idx >= total) return;
-
-                    var item = list[idx]?.TryCast<UICampAssistEquipListItemData>();
-                    if (item == null) return;
-
-                    string button = item.buttonText ?? "";
-                    string charName = item.characterName ?? "";
-                    string assistName = item.assistName ?? "";
-
-                    DebugLogger.LogGameValue("CampAssist.slot",
-                        $"btn='{button}' char='{charName}' assist='{assistName}' type='{item.battleSkillType}' cool={item.coolTime} ({idx + 1}/{total})");
-
-                    var sb = new StringBuilder();
-                    if (string.IsNullOrEmpty(charName))
-                    {
-                        sb.Append(Loc.Get("camp_assist_slot_empty", button));
-                    }
-                    else
-                    {
-                        sb.Append(Loc.Get("camp_assist_slot", button, charName));
-                        string summary = BuildAssistSkillSummary(item.assistID, assistName, item.battleSkillType, item.coolTime)
-                            ?? assistName;
-                        if (!string.IsNullOrEmpty(summary))
-                            sb.Append(' ').Append(summary);
-                    }
-                    TextUtil.AppendPosition(sb, idx, total);
-                    ScreenReader.Say(sb.ToString());
-                }
-                else // SelectAssistCharacter — picking a character
+                // The button overview (state Equip) is left silent on purpose: one press
+                // of a direction opens its character list, which says who is set there.
+                // Reading all buttons was tried and rejected by the user (2026-12-22).
+                if (state != 0) // SelectAssistCharacter — picking a character
                 {
                     if (_assistCharListBase == null)
                     {
@@ -400,12 +354,11 @@ namespace SO2RAccess
 
                     int idx = _assistCharListBase.currentIndex;
                     if (idx == _assistCharLastIndex) return;
-                    _assistCharLastIndex = idx;
-
                     var list = _assistCharListBase.currentDataList;
                     if (list == null) return;
                     int total = list.Count;
                     if (total == 0 || idx < 0 || idx >= total) return;
+                    _assistCharLastIndex = idx;
 
                     var item = list[idx]?.TryCast<UICampAssistSettingCharacterListItemData>();
                     if (item == null) return;
@@ -439,7 +392,6 @@ namespace SO2RAccess
                 MelonLogger.Warning($"CampMenuHandler.UpdateAssistSettingSelector: {ex.Message}");
                 _assistSelector = null;
                 _assistState.Reset();
-                _assistEquipListBase = null;
                 _assistCharListBase = null;
                 _assistLastState = -1;
             }
@@ -567,7 +519,7 @@ namespace SO2RAccess
                     isActive,
                     () =>
                     {
-                        ScreenReader.Say(Loc.Get("camp_tactics_screen"));
+                        ScreenReader.SayHeading(Loc.Get("camp_tactics_screen"));
                         _operationCharLastIndex = -1;
                         _operationSelectLastIndex = -1;
                         _operationLastState = -1;
@@ -608,12 +560,11 @@ namespace SO2RAccess
 
                     int idx = baseSel.currentIndex;
                     if (idx == _operationCharLastIndex) return;
-                    _operationCharLastIndex = idx;
-
                     var list = baseSel.currentDataList;
                     if (list == null) return;
                     int total = list.Count;
                     if (total == 0 || idx < 0 || idx >= total) return;
+                    _operationCharLastIndex = idx;
 
                     var item = list[idx]?.TryCast<UICampOperationCharacterListItemData>();
                     if (item == null) return;

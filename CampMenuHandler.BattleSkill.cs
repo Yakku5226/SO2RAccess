@@ -312,7 +312,7 @@ namespace SO2RAccess
                     isActive,
                     () =>
                     {
-                        ScreenReader.Say(Loc.Get("camp_battleskill_setting_screen"));
+                        ScreenReader.SayHeading(Loc.Get("camp_battleskill_setting_screen"));
                         _battleSkillEquipLastIndex = -1;
                     },
                     "CampBattleSkillSetting",

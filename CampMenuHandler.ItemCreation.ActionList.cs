@@ -58,6 +58,8 @@ namespace SO2RAccess
             if (_icCreationHookFired)
             {
                 _icCreationHookFired = false;
+                // A switch the hook could not see yet: name the character after the row.
+                ScreenReader.SayQueued(_icCharTab.Take());
                 try { _icActionState.LastIndex = _icActionListBase.currentIndex; }
                 catch { /* ignore */ }
                 return;
@@ -122,6 +124,7 @@ namespace SO2RAccess
             // TrackCharacterTab then only speaks on a real L/R tab change.
             try { _icLastCharTab = _icActiveSelector.currentTabIndex; }
             catch { _icLastCharTab = -1; }
+            _icCharTab.Reset();
             ResetCreateModeState();
             _icActionPresenter = null;
             DebugLogger.LogState($"CampIC_Action: focus -> #{focused} ({reason}).");
@@ -179,7 +182,13 @@ namespace SO2RAccess
             return moveIdx >= 0 ? moveIdx : entryIdx;
         }
 
-        private void TrackCharacterTab()
+        /// <summary>
+        /// Detects an L1/R1 character switch on a skill screen. The name is parked for
+        /// the row announcement ("Ernest. Create Card…") and the row is read again,
+        /// since it may differ for the new character. Called by the creation hook, which
+        /// usually runs first, and by the poll.
+        /// </summary>
+        private static void TrackCharacterTab()
         {
             if (_icActiveSelector == null) return;
             try
@@ -202,7 +211,8 @@ namespace SO2RAccess
                 }
                 if (!string.IsNullOrEmpty(charName))
                 {
-                    ScreenReader.Say(charName);
+                    _icCharTab.Park(charName);
+                    _icActionState.LastIndex = -1;
                     DebugLogger.LogState($"CampIC: character tab changed to {tabIdx} ({charName})");
                 }
             }
@@ -703,11 +713,11 @@ namespace SO2RAccess
             {
                 int idx = _icActionListBase.currentIndex;
                 if (idx == _icActionState.LastIndex) return;
-                _icActionState.LastIndex = idx;
 
                 var list = _icActionListBase.currentDataList;
                 int count = list?.Count ?? 0;
                 if (count <= 0 || idx < 0 || idx >= count) return;
+                _icActionState.LastIndex = idx;
 
                 var item = list[idx]?.TryCast<UISpecialSkillConsumeListItemData>();
                 if (item != null)
@@ -735,7 +745,7 @@ namespace SO2RAccess
                             sb.Append(". ").Append(owned);
 
                         TextUtil.AppendPosition(sb, idx, count);
-                        ScreenReader.Say(sb.ToString());
+                        ScreenReader.Say(_icCharTab.Decorate(sb.ToString()));
                         DebugLogger.LogState($"CampIC: action fallback [{idx}] {name}");
                         return;
                     }

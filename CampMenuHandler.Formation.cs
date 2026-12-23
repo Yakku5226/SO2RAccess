@@ -54,7 +54,7 @@ namespace SO2RAccess
 
                 _formationState.CheckEntry(
                     isActive,
-                    () => ScreenReader.Say(Loc.Get("camp_formation_screen")),
+                    () => ScreenReader.SayHeading(Loc.Get("camp_formation_screen")),
                     "CampFormation");
             }
             catch (Exception ex)
@@ -83,7 +83,7 @@ namespace SO2RAccess
 
                 _skillState.CheckEntry(
                     isActive,
-                    () => { _skillPendingText = null; _skillFlushedOnce = false; ScreenReader.Say(Loc.Get("camp_skill_screen")); },
+                    () => { _skillPendingText = null; _skillFlushedOnce = false; ScreenReader.SayHeading(Loc.Get("camp_skill_screen")); },
                     "CampSkill");
 
                 if (!isActive)

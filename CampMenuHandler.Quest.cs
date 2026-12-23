@@ -35,6 +35,7 @@ namespace SO2RAccess
             _questWindow = __result;
             _questSelector = __result.questSelector;
             _questListBase = null;
+            _questState.Reopen();
             DebugLogger.LogState("Quest: captured UIQuestWindow from hook.");
         }
 
@@ -65,8 +66,9 @@ namespace SO2RAccess
 
                 bool isActive = _questSelector.gameObject.activeInHierarchy;
                 if (!_questState.CheckEntry(isActive,
-                    () => ScreenReader.Say(Loc.Get("quest_screen")),
-                    "CampQuest"))
+                    () => ScreenReader.SayHeading(Loc.Get("quest_screen")),
+                    "CampQuest",
+                    onHidden: () => _lastIndex = -1)) // back on the menu: read its row
                     return;
 
                 int idx = _questListBase.currentIndex;
@@ -75,11 +77,10 @@ namespace SO2RAccess
                     CheckQuestDetailPress(idx);
                     return;
                 }
-                _questState.LastIndex = idx;
-
                 string announcement = QuestReadout.BuildItemAnnouncement(
                     _questListBase, idx, out string name, out string status);
-                if (announcement == null) return;
+                if (announcement == null) return; // rows not there yet: try again next frame
+                _questState.LastIndex = idx;
 
                 ScreenReader.Say(announcement);
 

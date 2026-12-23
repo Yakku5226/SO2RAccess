@@ -30,12 +30,12 @@ namespace SO2RAccess
 
             if (_isFieldShortcutIC)
             {
-                ScreenReader.Say(Loc.Get("ic_shortcut_screen"));
+                ScreenReader.SayHeading(Loc.Get("ic_shortcut_screen"));
                 DebugLogger.LogState("CampMenu: field shortcut IC opened.");
             }
             else
             {
-                ScreenReader.Say(Loc.Get("camp_menu_screen"));
+                ScreenReader.SayHeading(Loc.Get("camp_menu_screen"));
                 DebugLogger.LogState("CampMenu: window opened.");
             }
 
@@ -258,8 +258,6 @@ namespace SO2RAccess
             // --- Assist Formation ---
             _assistSelector = __instance.assistSettingSelector;
             _assistState.Reset();
-            _assistEquipListBase = null;
-            _assistEquipLastIndex = -1;
             _assistCharListBase = null;
             _assistCharLastIndex = -1;
             _assistLastState = -1;

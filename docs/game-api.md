@@ -976,6 +976,18 @@ type. `ListSelectionHandler.WasRecentlySelected(typeName, window)` exposes this;
 GuildHandler.PollGuildQuests requires a recent `UIQuestListItemPresenter` selection before
 announcing — the pattern to reuse for any other selector that wakes stale.
 
+### Ending Collection (2026-12-23)
+
+- Camp → Database → `EndingCollection`, and the title menu. Opened by
+  `GameUIManager.OpenEndingCollectionWindow(bool isTitle)` (hooked for the window).
+  `UIEndingCollectionWindow` is NOT on the camp selector stack.
+- `collectionSelector` is a `UISelectItemSelectorBase`: cursor = `currentSelectPresenter` /
+  `GetCurrentIndex()`, data = `itemDataList` of `UIEndingCollectionSelectItemData`
+  (`isCleared`, `name`, `first`, `second`). On-screen title = `endingName`, counter =
+  `endingCount`. Confirm does nothing (the override is an empty shared stub).
+- The data may name endings not seen yet: never speak it for those, only `endingName`.
+- Reader: `EndingCollectionHandler.cs`.
+
 ### Party Formation ↔ Assault Formation swap with R2 / L2 (2026-09-06)
 
 - The two Operations children are sibling screens: on the Party Formation screen
@@ -993,6 +1005,9 @@ announcing — the pattern to reuse for any other selector that wakes stale.
   (parameterless, safe). Both paths log `CampMenu: X → Y (via stack|Show)` so the
   log shows which one fired. The switch only flips between the two siblings; opening
   either from the root menu keeps the normal path.
+- Opening Party Formation from the Tactics menu does NOT change the stack and fires no
+  `Show()`: `UICampMenuSelector` stays on top and its `currentState` becomes
+  `State.SelectCharacter` (log 2026-12-22 21:26:31). `PollPartyPicker` watches that state.
 - Rule: any sub-screen gated on `_lastRootMenuItemName` is blind to in-screen
   shortcuts that swap selectors. When a screen has such a shortcut, watch the
   selector stack top instead of trusting the root cursor.

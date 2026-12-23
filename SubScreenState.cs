@@ -51,6 +51,22 @@ namespace SO2RAccess
         }
 
         /// <summary>
+        /// The player really entered this screen: announce heading and first row on the
+        /// next poll, whatever was suppressed while its menu row was only highlighted.
+        /// Two signals can report the same entry, so a repeat within a moment is ignored.
+        /// </summary>
+        public void Reopen()
+        {
+            float now = UnityEngine.Time.unscaledTime;
+            if (now - _reopenedAt < ReopenRepeatSeconds) return;
+            _reopenedAt = now;
+            Reset();
+        }
+
+        private float _reopenedAt = -1f;
+        private const float ReopenRepeatSeconds = 0.5f;
+
+        /// <summary>
         /// Marks the heading as suppressed and pre-seeds LastIndex with the current
         /// selector index. Use for sub-screens that poll an outer index (e.g. Items).
         /// </summary>

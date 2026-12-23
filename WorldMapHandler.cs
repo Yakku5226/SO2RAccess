@@ -141,7 +141,7 @@ namespace SO2RAccess
                 {
                     _isOpen = true;
                     CacheSelectors();
-                    ScreenReader.Say(Loc.Get("worldmap_open"));
+                    ScreenReader.SayHeading(Loc.Get("worldmap_open"));
                     DebugLogger.LogState("WorldMap: opened.");
                 }
                 else if (!isOpen && _isOpen)
@@ -219,7 +219,7 @@ namespace SO2RAccess
                 string tabName = tab == UIWorldMapLocationSelector.TabType.Dungeon
                     ? Loc.Get("worldmap_tab_dungeon")
                     : Loc.Get("worldmap_tab_city");
-                ScreenReader.Say(tabName);
+                ScreenReader.SayHeading(tabName);
                 DebugLogger.LogState($"WorldMap: tab changed to {tab}.");
 
                 // Reset index so the first item in the new tab announces.

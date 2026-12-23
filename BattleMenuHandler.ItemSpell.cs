@@ -30,7 +30,7 @@ namespace SO2RAccess
                     string tabName = tab == 0
                         ? Loc.Get("battle_menu_items_recovery")
                         : Loc.Get("battle_menu_items_combat");
-                    ScreenReader.Say(tabName);
+                    ScreenReader.SayHeading(tabName);
                     return;
                 }
 
@@ -166,7 +166,7 @@ namespace SO2RAccess
                     ClearInfoCache();
 
                     string charName = ResolveSpellCasterName(tab);
-                    ScreenReader.Say(Loc.Get("battle_menu_spell_heading", charName));
+                    ScreenReader.SayHeading(Loc.Get("battle_menu_spell_heading", charName));
                     return;
                 }
 

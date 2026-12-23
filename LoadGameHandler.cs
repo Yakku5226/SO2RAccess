@@ -78,15 +78,15 @@ namespace SO2RAccess
             {
                 var state = __instance.SaveLoadState;
                 if (state == UIDefine.SaveLoadState.Save)
-                    ScreenReader.Say(Loc.Get("save_game_screen"));
+                    ScreenReader.SayHeading(Loc.Get("save_game_screen"));
                 else
-                    ScreenReader.Say(Loc.Get("load_game_screen"));
+                    ScreenReader.SayHeading(Loc.Get("load_game_screen"));
                 DebugLogger.LogState($"SaveLoad: screen shown, state={state}.");
             }
             catch
             {
                 // Fallback if state read fails.
-                ScreenReader.Say(Loc.Get("load_game_screen"));
+                ScreenReader.SayHeading(Loc.Get("load_game_screen"));
                 DebugLogger.LogState("SaveLoad: screen shown (state read failed).");
             }
         }

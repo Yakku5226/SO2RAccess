@@ -126,7 +126,7 @@ namespace SO2RAccess
                     _selectorBase = _window.gameOverSelector?.TryCast<UIListSelectorBase>();
                     _lastIndex = -1;
 
-                    ScreenReader.Say(Loc.Get("gameover_screen"));
+                    ScreenReader.SayHeading(Loc.Get("gameover_screen"));
                     DebugLogger.LogState("GameOver: opened.");
                 }
                 else if (!isOpen && _isOpen)

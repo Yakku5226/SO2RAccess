@@ -46,7 +46,7 @@ namespace SO2RAccess
 
             bool shouldPoll = _icResultState.CheckEntry(
                 isActive,
-                () => ScreenReader.Say(Loc.Get("ic_result_heading")),
+                () => ScreenReader.SayHeading(Loc.Get("ic_result_heading")),
                 "CampIC_Result");
 
             if (!shouldPoll) return;

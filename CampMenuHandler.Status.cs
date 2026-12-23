@@ -359,7 +359,7 @@ namespace SO2RAccess
                     _statusScreenOpen = true;
                     _statusLastIndex = -1;
                     _statusLastPageIndex = _statusSelector?.pageIndex ?? 0;
-                    ScreenReader.Say(Loc.Get("camp_status_screen"));
+                    ScreenReader.SayHeading(Loc.Get("camp_status_screen"));
                     DebugLogger.LogState("CampStatus: screen opened (hook-driven).");
                 }
 

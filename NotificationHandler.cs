@@ -85,12 +85,15 @@ namespace SO2RAccess
         private const float NotificationFlushDelay = 0.5f;
 
         /// <summary>
-        /// Talents already announced this session, keyed "characterID:talentID".
-        /// OpenSecretTalent can be polled repeatedly; this prevents re-announcing a
-        /// talent the character already discovered.
+        /// When each talent ("characterID:talentID") was last reported. OpenSecretTalent
+        /// can be polled repeatedly, so a repeat within <see cref="TalentRepeatSeconds"/>
+        /// stays silent. Not for the whole session: after loading an older save the same
+        /// talent can be discovered again.
         /// </summary>
-        private static readonly System.Collections.Generic.HashSet<string> _announcedTalents =
-            new System.Collections.Generic.HashSet<string>();
+        private static readonly System.Collections.Generic.Dictionary<string, float> _announcedTalents =
+            new System.Collections.Generic.Dictionary<string, float>();
+
+        private const float TalentRepeatSeconds = 30f;
 
         #endregion
 
@@ -619,7 +622,11 @@ namespace SO2RAccess
 
                 int charId = __instance != null ? __instance.CharacterID : 0;
                 string key = charId + ":" + (int)__result;
-                if (!_announcedTalents.Add(key)) return; // already announced
+                float now = UnityEngine.Time.unscaledTime;
+                bool repeat = _announcedTalents.TryGetValue(key, out float last)
+                    && now - last < TalentRepeatSeconds;
+                _announcedTalents[key] = now;
+                if (repeat) return;
 
                 string talentName = CampMenuHandler.ResolveTalentName(__result);
                 if (string.IsNullOrEmpty(talentName)) return;

@@ -184,7 +184,7 @@ namespace SO2RAccess
                 if (isOpen && !_guildOpen)
                 {
                     _guildOpen = true;
-                    ScreenReader.Say(Loc.Get("guild_screen"));
+                    ScreenReader.SayHeading(Loc.Get("guild_screen"));
                     DebugLogger.LogState("Guild: opened.");
                 }
                 else if (!isOpen && _guildOpen)
@@ -248,7 +248,7 @@ namespace SO2RAccess
                 if (entering)
                 {
                     _questActive = true;
-                    ScreenReader.Say(Loc.Get("guild_missions_screen"));
+                    ScreenReader.SayHeading(Loc.Get("guild_missions_screen"));
                 }
                 else if (idx == _questLast)
                 {

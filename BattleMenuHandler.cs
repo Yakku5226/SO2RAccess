@@ -463,7 +463,7 @@ namespace SO2RAccess
                 case PHASE_MENU:
                     // Only announce heading when menu first opens (not when returning from sub-screen)
                     if (oldPhase < 0)
-                        ScreenReader.Say(Loc.Get("battle_menu_heading"));
+                        ScreenReader.SayHeading(Loc.Get("battle_menu_heading"));
                     _lastMenuIndex = -1;
                     break;
 
@@ -494,12 +494,12 @@ namespace SO2RAccess
                     // the user already heard "Strategy." there and the
                     // per-character announcement follows immediately.
                     if (oldPhase != PHASE_OPERATION)
-                        ScreenReader.Say(Loc.Get("battle_menu_tactics_heading"));
+                        ScreenReader.SayHeading(Loc.Get("battle_menu_tactics_heading"));
                     break;
 
                 case PHASE_OPERATION:
                     _lastOperationIndex = -1;
-                    ScreenReader.Say(Loc.Get("battle_menu_tactics_heading"));
+                    ScreenReader.SayHeading(Loc.Get("battle_menu_tactics_heading"));
                     break;
             }
         }

@@ -73,12 +73,12 @@ namespace SO2RAccess
                         if (prevState == -1)
                         {
                             // First entry — announce heading.
-                            ScreenReader.Say(Loc.Get("ic_material_screen"));
+                            ScreenReader.SayHeading(Loc.Get("ic_material_screen"));
                         }
                         else
                         {
                             // Returning from item list — announce current slot.
-                            ScreenReader.Say(Loc.Get("ic_material_slots"));
+                            ScreenReader.SayHeading(Loc.Get("ic_material_slots"));
                         }
 
                         // Announce factor rate on entry/return.
@@ -88,7 +88,7 @@ namespace SO2RAccess
                     {
                         _icMaterialSelectState.Reset();
                         _icMaterialSelectListBase = null;
-                        ScreenReader.Say(Loc.Get("ic_material_itemlist"));
+                        ScreenReader.SayHeading(Loc.Get("ic_material_itemlist"));
                     }
                 }
 

@@ -78,6 +78,7 @@ namespace SO2RAccess
         private QuickRecoveryHandler _quickRecoveryHandler;
         private FieldPromptHandler _fieldPromptHandler;
         private FishCollectorHandler _fishCollectorHandler;
+        private EndingCollectionHandler _endingCollectionHandler;
         private FishingBaitHandler _fishingBaitHandler;
         private BunnyRaceHandler _bunnyRaceHandler;
         private ColiseumHandler _coliseumHandler;
@@ -172,6 +173,7 @@ namespace SO2RAccess
             _quickRecoveryHandler = new QuickRecoveryHandler();
             _fieldPromptHandler = new FieldPromptHandler();
             _fishCollectorHandler = new FishCollectorHandler();
+            _endingCollectionHandler = new EndingCollectionHandler();
             _fishingBaitHandler = new FishingBaitHandler();
             _bunnyRaceHandler = new BunnyRaceHandler();
             _coliseumHandler = new ColiseumHandler();
@@ -266,6 +268,7 @@ namespace SO2RAccess
             _pickpocketHandler?.OnSceneChanged();
             _quickRecoveryHandler?.OnSceneChanged();
             _fishCollectorHandler?.OnSceneChanged();
+            _endingCollectionHandler?.OnSceneChanged();
             _fishingBaitHandler?.OnSceneChanged();
             _bunnyRaceHandler?.OnSceneChanged();
             _coliseumHandler?.OnSceneChanged();
@@ -288,6 +291,7 @@ namespace SO2RAccess
             _notificationHandler.ApplyPatches(_harmony);
             _navigationHandler.ApplyPatches(_harmony);
             _campMenuHandler.ApplyPatches(_harmony);
+            _endingCollectionHandler.ApplyPatches(_harmony);
             _battleResultHandler.ApplyPatches(_harmony);
             _battleCounterHandler.ApplyPatches(_harmony);
             _shopHandler.ApplyPatches(_harmony);
@@ -763,6 +767,7 @@ namespace SO2RAccess
             _quickRecoveryHandler.Update();
             _fieldPromptHandler.Update();
             _fishCollectorHandler.Update();
+            _endingCollectionHandler.Update();
             _fishingBaitHandler.Update();
             _bunnyRaceHandler.Update();
             _coliseumHandler.Update();

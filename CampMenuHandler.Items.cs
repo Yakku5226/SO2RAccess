@@ -46,7 +46,7 @@ namespace SO2RAccess
 
                 bool shouldPoll = _itemState.CheckEntry(
                     isActive,
-                    () => ScreenReader.Say(Loc.Get("camp_item_screen")),
+                    () => ScreenReader.SayHeading(Loc.Get("camp_item_screen")),
                     "CampItem",
                     onHidden: () =>
                     {
@@ -98,9 +98,8 @@ namespace SO2RAccess
 
                 int idx = _itemListSelectorBase.currentIndex;
                 if (idx == _itemState.LastIndex) return;
-                _itemState.LastIndex = idx;
-
                 if (idx < 0 || idx >= total) return;
+                _itemState.LastIndex = idx;
 
                 var item = list[idx].TryCast<UIItemListItemData>();
                 if (item == null) return;
@@ -192,8 +191,8 @@ namespace SO2RAccess
         /// Falls back to a generic line, logging why, rather than letting a switch pass
         /// in silence or naming the wrong tab.
         /// </summary>
-        private static string ResolveItemCategoryName(
-            UICampItemListSelector listSel, UIItemListSelectorBase.Category category)
+        internal static string ResolveItemCategoryName(
+            UIItemListSelectorBase listSel, UIItemListSelectorBase.Category category)
         {
             try
             {

@@ -565,7 +565,7 @@ namespace SO2RAccess
             if (announce)
             {
                 ResetGuideSpeech();
-                ScreenReader.Say(Loc.Get("nav_guide_wm_rerouting"));
+                ScreenReader.SayHeading(Loc.Get("nav_guide_wm_rerouting"));
                 _guideLastSpeakTime = Time.time;
             }
             return true;
@@ -579,7 +579,7 @@ namespace SO2RAccess
             _guideLegs.Add(_guideTarget);
             _guideLegIndex = 0;
             ResetGuideSpeech();
-            ScreenReader.Say(Loc.Get("nav_guide_wm_blocked", _guideLabel));
+            ScreenReader.SayHeading(Loc.Get("nav_guide_wm_blocked", _guideLabel));
             _guideLastSpeakTime = Time.time;
             DebugLogger.LogState($"NAV WM guidance: giving up the route ({reason}) — straight bearing.");
         }
@@ -606,7 +606,7 @@ namespace SO2RAccess
                 _guideLegs.Add(_guideTarget);
                 _guideLegIndex = 0;
                 ResetGuideSpeech();
-                ScreenReader.Say(Loc.Get("nav_guide_wm_flying", _guideLabel));
+                ScreenReader.SayHeading(Loc.Get("nav_guide_wm_flying", _guideLabel));
                 _guideLastSpeakTime = Time.time;
                 return;
             }
@@ -615,8 +615,9 @@ namespace SO2RAccess
             _guideWmStraight       = false;
             _guideWmStuckReplans   = 0;
             _guideWmLastReplanTime = -100f;
-            ScreenReader.Say(Loc.Get("nav_guide_wm_mode_changed", _guideLabel));
-            ReplanWorldmapGuide(playerPos, "travel mode", null, announce: true);
+            ResetGuideSpeech();
+            ScreenReader.SayHeading(Loc.Get("nav_guide_wm_mode_changed", _guideLabel));
+            ReplanWorldmapGuide(playerPos, "travel mode", null, announce: false);
         }
 
         #endregion

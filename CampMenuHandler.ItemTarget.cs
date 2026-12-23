@@ -70,7 +70,7 @@ namespace SO2RAccess
                 {
                     _itemCharWasActive = true;
                     _itemCharLastIndex = -1;
-                    ScreenReader.Say(Loc.Get("camp_item_target_screen"));
+                    ScreenReader.SayHeading(Loc.Get("camp_item_target_screen"));
                     DebugLogger.LogState(
                         $"CampItemTarget: entered character select, party={sel.playerIDList?.Count ?? 0}.");
                     return;
