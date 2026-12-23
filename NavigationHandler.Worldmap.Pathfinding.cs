@@ -333,7 +333,7 @@ namespace SO2RAccess
         /// symbol). Stuck-recalcs and battle resumes MUST re-plan to this —
         /// re-planning to the centre sends every re-route INTO the town
         /// walls (proven by goal-cell logs, 2026-07-10).</summary>
-        private Vector3 _wmPathGoal;
+        internal Vector3 _wmPathGoal;
 
         /// <summary>
         /// True when the route ACCEPTED by the last successful
@@ -343,7 +343,7 @@ namespace SO2RAccess
         /// (WorldmapPathfinder.LastPathUsedFloorTier reflects only the LAST
         /// FindPath call, which may be a dropped re-plan.)
         /// </summary>
-        private bool _wmLastRouteFloorTier;
+        internal bool _wmLastRouteFloorTier;
 
         /// <summary>
         /// Plans a world map route with the grid pathfinder and stores it. Falls back

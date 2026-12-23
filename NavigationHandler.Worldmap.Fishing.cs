@@ -86,7 +86,7 @@ namespace SO2RAccess
         private const float WmFishWaterCreepStallSeconds = 0.7f;
 
         /// <summary>Flat distance (m) to the stand within which a showing bubble counts as arrival.</summary>
-        private const float WmFishBubbleArrivalMeters = 12f;
+        internal const float WmFishBubbleArrivalMeters = 12f;
 
         /// <summary>
         /// The facing sweep at the water's edge: stick pushes relative to the
@@ -495,7 +495,7 @@ namespace SO2RAccess
         /// the way onto the stand being blocked (<paramref name="standShortMeters"/>
         /// above 0, format argument {1}); else the generic "step toward the water".
         /// </summary>
-        private static string FishingNoPromptKey(float standShortMeters = 0f)
+        internal static string FishingNoPromptKey(float standShortMeters = 0f)
         {
             bool hasSkill = LeaderHasFishingSkill(out string reason);
             DebugLogger.LogState($"NAV fishing: no bubble verdict — {reason}" +
@@ -511,7 +511,7 @@ namespace SO2RAccess
         /// spot when the leader cannot fish: the trip still makes sense (the
         /// player may swap leaders there), but the outcome should not surprise.
         /// </summary>
-        private static void WarnIfNoFishingSkill()
+        internal static void WarnIfNoFishingSkill()
         {
             if (LeaderHasFishingSkill(out string reason)) return;
             DebugLogger.LogState($"NAV fishing: warning at start — {reason}.");
@@ -523,7 +523,7 @@ namespace SO2RAccess
         /// player: painted contact ID, the game's FishingPoint flag, its stand test
         /// from the feet and facing, and the skill verdict.
         /// </summary>
-        private static void LogFishingArrivalDiag(FieldPlayer player, string context)
+        internal static void LogFishingArrivalDiag(FieldPlayer player, string context)
         {
             if (!Main.DebugMode) return;
             try

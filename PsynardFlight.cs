@@ -108,8 +108,8 @@ namespace SO2RAccess
             }
 
             // One navigation aid at a time.
-            _ctx.Nav.StopGuidance("auto-fly started");
-            _ctx.Nav.ClearGuideResume();
+            _ctx.Guide.StopGuidance("auto-fly started");
+            _ctx.Guide.ClearGuideResume();
             _ctx.Nav.ClearWorldmapResume();
             CloseListForFlight();
 

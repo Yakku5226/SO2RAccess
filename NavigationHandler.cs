@@ -54,13 +54,13 @@ namespace SO2RAccess
         /// Horizontal distance in world units at which auto-run considers the target reached.
         /// Set to 1.8 units — close enough to be within typical NPC conversation range.
         /// </summary>
-        private const float AutoWalkArrivalRadius = 1.8f;
+        internal const float AutoWalkArrivalRadius = 1.8f;
 
         /// <summary>
         /// Tighter arrival radius for interactable objects (chests, save points).
         /// These require the player to be closer than NPCs to trigger interaction.
         /// </summary>
-        private const float InteractableArrivalRadius = 1.3f;
+        internal const float InteractableArrivalRadius = 1.3f;
 
         /// <summary>
         /// Approach radius for NPCs — how close the walk TRIES to get before
@@ -71,7 +71,7 @@ namespace SO2RAccess
         /// IsAtRealTarget: when geometry (carve holes, colliders) exhausts the
         /// path between 1.2 and 1.8m, arrival is still honestly reported.
         /// </summary>
-        private const float NpcApproachRadius = 1.2f;
+        internal const float NpcApproachRadius = 1.2f;
 
         /// <summary>
         /// Maximum vertical gap (world units) for the player to count as being on
@@ -204,7 +204,7 @@ namespace SO2RAccess
         /// True while the gamepad nav overlay (held L2 modifier) is active. Static so
         /// Harmony prefixes can read it to suppress game input (D-pad, L2 actions).
         /// </summary>
-        private static bool _gamepadNavActive;
+        internal static bool _gamepadNavActive;
 
         private bool _fieldmapInitialized;
 
@@ -288,6 +288,12 @@ namespace SO2RAccess
         /// <summary>F7 on the world map: plans every route and checks it against the live collision.</summary>
         public void RunWorldmapRouteAudit() => _ctx.Audits.RunWorldmapRouteAudit();
 
+        /// <summary>Starts spoken directions to the selected item (nav menu, gamepad).</summary>
+        public void GuideTo() => _ctx.Guide.GuideTo();
+
+        /// <summary>Scene change: the guidance keeps what it needs to go on after a battle.</summary>
+        public void OnSceneChangeGuidance() => _ctx.Guide.OnSceneChangeGuidance();
+
         #endregion
 
         #region Constructor
@@ -305,6 +311,7 @@ namespace SO2RAccess
             _ctx.Flowers = new FlowerPuzzle(_ctx);
             _ctx.Planner = new FieldRoutePlanner(_ctx);
             _ctx.Flight = new PsynardFlight(_ctx);
+            _ctx.Guide = new SpokenGuidance(_ctx);
             _bridgePath = new NavMeshPath();
             _ctx.Traversal.BridgeVerifier = VerifyBreadcrumbBridge;
         }
@@ -426,14 +433,14 @@ namespace SO2RAccess
                 UpdateFieldResume();
 
             // Directions interrupted by a battle come back on their own.
-            if (_guideResumePending && !_guideActive && !_ctx.IsAutoWalking)
-                UpdateGuideResume();
+            if (_ctx.Guide._guideResumePending && !_ctx.Guide._guideActive && !_ctx.IsAutoWalking)
+                _ctx.Guide.UpdateGuideResume();
 
-            // Spoken directions (NavigationHandler.Guidance.cs). Never moves the
+            // Spoken directions (SpokenGuidance.Field.cs). Never moves the
             // player — it only talks — so it runs alongside everything except an
             // auto-walk, which supersedes it.
-            if (_guideActive && !_ctx.IsAutoWalking)
-                GuidanceTick();
+            if (_ctx.Guide._guideActive && !_ctx.IsAutoWalking)
+                _ctx.Guide.GuidanceTick();
 
             // Psynard flight (PsynardFlight.cs) — separate from walking.
             _ctx.Flight.UpdateAutoFly();
@@ -1177,7 +1184,7 @@ namespace SO2RAccess
         /// and spoken directions: people must be close enough to talk to, and a walk-in
         /// crossing only starts inside its trigger.
         /// </summary>
-        private static float ApproachRadius(int categoryIndex, CrossingKind crossing)
+        internal static float ApproachRadius(int categoryIndex, CrossingKind crossing)
         {
             if (crossing == CrossingKind.Talk) return NpcApproachRadius;
             if (crossing == CrossingKind.WalkIn) return NavigationListBuilder.CrossingArrivalRadius;

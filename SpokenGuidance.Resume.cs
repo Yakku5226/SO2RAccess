@@ -4,19 +4,15 @@ using UnityEngine;
 
 namespace SO2RAccess
 {
-    /// <summary>
-    /// Battle resume for spoken directions. A scene change while directions
-    /// run (a battle scene loading, most of the time) remembers the destination
-    /// so the directions come back on their own once the battle is over. Mirrors
-    /// the auto-walk battle resume — only a battle resumes; anything else
-    /// (a cutscene, a menu) is dropped after a short grace period.
-    /// </summary>
-    public partial class NavigationHandler
+    // Battle resume for spoken directions. A scene change while directions
+    // run (a battle scene loading, most of the time) remembers the destination
+    // so the directions come back on their own once the battle is over. Mirrors
+    // the auto-walk battle resume — only a battle resumes; anything else
+    // (a cutscene, a menu) is dropped after a short grace period.
+    internal sealed partial class SpokenGuidance
     {
-        #region State
-
         /// <summary>True when directions were interrupted by a scene change and may resume.</summary>
-        private bool _guideResumePending;
+        internal bool _guideResumePending;
         /// <summary>True once a battle was detected during the pending window.</summary>
         private bool _guideResumeBattleSeen;
         /// <summary>Seconds the field has been free without a battle having been seen.</summary>
@@ -40,8 +36,6 @@ namespace SO2RAccess
         private bool     _guideResumeWmFishing;
         private LocalityID _guideResumeWmLocality;
         private bool     _guideResumeWmFloorTier;
-
-        #endregion
 
         /// <summary>
         /// Scene change while directions run: remembers the destination so the
@@ -93,16 +87,16 @@ namespace SO2RAccess
         /// seen and the field is free again on the same map; a non-battle
         /// interruption is dropped after a short grace period.
         /// </summary>
-        private void UpdateGuideResume()
+        internal void UpdateGuideResume()
         {
             try
             {
-                if (IsBattleActive())
+                if (NavigationHandler.IsBattleActive())
                 {
                     _guideResumeBattleSeen = true;
                     _guideResumeFreeTimer = 0f;
                 }
-                if (!IsFieldFree())
+                if (!_ctx.Nav.IsFieldFree())
                 {
                     _guideResumeFreeTimer = 0f;
                     return;

@@ -83,13 +83,13 @@ namespace SO2RAccess
         /// cave mouth / rocky pinch). Drives precise + slow waypoint following. Refreshed
         /// by <see cref="UpdateTightTerrain"/> every <see cref="WmTightProbeIntervalFrames"/>.
         /// </summary>
-        private bool _wmTightTerrain;
+        internal bool _wmTightTerrain;
 
         /// <summary>Frame counter throttling the tight-terrain wall probe.</summary>
         private int _wmTightProbeCounter;
 
         /// <summary>Waypoints from CalcHeight-based A* pathfinder.</summary>
-        private Vector3[] _wmPathWaypoints;
+        internal Vector3[] _wmPathWaypoints;
 
         /// <summary>Current index into _wmPathWaypoints.</summary>
         private int _wmPathIndex;
@@ -102,7 +102,7 @@ namespace SO2RAccess
         /// invisible to CalcHeight. Passed to WorldmapPathfinder on recalculation
         /// so the A* routes around these areas.
         /// </summary>
-        private List<Vector3> _wmBlockedPositions = new List<Vector3>();
+        internal List<Vector3> _wmBlockedPositions = new List<Vector3>();
 
         /// <summary>Maximum recalculation attempts before giving up.</summary>
         private const int WmMaxRecalcAttempts = 5;
@@ -533,7 +533,7 @@ namespace SO2RAccess
         /// <see cref="WmTightProbeIntervalFrames"/> frames; keeps the last value on a probe
         /// failure. Logs each enter/leave transition for diagnostics.
         /// </summary>
-        private void UpdateTightTerrain(Vector3 playerPos)
+        internal void UpdateTightTerrain(Vector3 playerPos)
         {
             if (++_wmTightProbeCounter < WmTightProbeIntervalFrames)
                 return;
@@ -626,7 +626,7 @@ namespace SO2RAccess
         /// Containment only counts when the prompt is not the name of a different listed
         /// place, so a prompt worded slightly differently still ends the walk.
         /// </summary>
-        private static bool EnterPromptMatches(string label)
+        internal static bool EnterPromptMatches(string label)
         {
             if (!FieldPromptHandler.EnterPromptShowing) return false;
 
@@ -663,7 +663,7 @@ namespace SO2RAccess
         /// <see cref="_wmPathWaypoints"/> / <see cref="_wmPathGoal"/>. Requires
         /// <see cref="NavigationContext.IsWorldmap"/>.
         /// </summary>
-        private bool PlanWorldmapRoute(ref NavItem item, Vector3 playerPos, int categoryIndex,
+        internal bool PlanWorldmapRoute(ref NavItem item, Vector3 playerPos, int categoryIndex,
             ref Vector3 walkTarget)
         {
             // A long route can freeze the game for a second or two (an A* over ~1M

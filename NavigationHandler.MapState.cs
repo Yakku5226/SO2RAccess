@@ -236,7 +236,7 @@ namespace SO2RAccess
                 // The guidance destination belonged to the old map, and its
                 // route is meaningless here — drop it silently (the map-name
                 // announcement below is the feedback the player needs).
-                StopGuidance("map change");
+                _ctx.Guide.StopGuidance("map change");
                 _ctx.Planner.InvalidateFloorGrid();
                 _ctx.WorldmapTrail.Clear();
 

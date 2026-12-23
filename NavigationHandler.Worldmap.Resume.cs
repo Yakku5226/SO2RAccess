@@ -77,11 +77,11 @@ namespace SO2RAccess
         /// </summary>
         public void DropPendingResumes(string reason)
         {
-            if (!_wmResumeActive && !_fieldResumePending && !_guideResumePending) return;
+            if (!_wmResumeActive && !_fieldResumePending && !_ctx.Guide._guideResumePending) return;
             DebugLogger.LogState($"NAV: pending resumes dropped ({reason}).");
             ClearWorldmapResume();
             ClearFieldResume();
-            ClearGuideResume();
+            _ctx.Guide.ClearGuideResume();
         }
 
         /// <summary>Drops a pending world map resume.</summary>

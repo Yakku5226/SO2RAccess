@@ -77,9 +77,9 @@ namespace SO2RAccess
         /// </summary>
         public bool ModelessAutoWalkToggle()
         {
-            if (_guideActive && !_ctx.IsAutoWalking)
+            if (_ctx.Guide._guideActive && !_ctx.IsAutoWalking)
             {
-                CancelGuidanceSpoken();
+                _ctx.Guide.CancelGuidanceSpoken();
                 return true;
             }
             if (_ctx.Flight._flyActive)
@@ -101,7 +101,7 @@ namespace SO2RAccess
 
         /// <summary>
         /// Keyboard twin of the gamepad "L2 + left stick down" gesture: spoken
-        /// directions to the selected item. Same rules as <see cref="GuideTo"/>:
+        /// directions to the selected item. Same rules as <see cref="SpokenGuidance.GuideTo"/>:
         /// a second press on the same item stops, a press on another item
         /// switches. Returns false (key passes through to the game) when the
         /// field is not free.
@@ -109,7 +109,7 @@ namespace SO2RAccess
         public bool ModelessGuideToggle()
         {
             if (!EnsureListReady(allowRefresh: false)) return false;
-            GuideTo();
+            _ctx.Guide.GuideTo();
             return true;
         }
 
@@ -263,14 +263,14 @@ namespace SO2RAccess
         /// Native object comparison: two fetches of one object can be two managed wrappers.
         /// Works for destroyed objects too, which Unity's own == would call null.
         /// </summary>
-        private static bool IsSameTransform(Transform a, Transform b) =>
+        internal static bool IsSameTransform(Transform a, Transform b) =>
             a is not null && b is not null && a.Pointer == b.Pointer;
 
         /// <summary>
         /// Reads the row under the cursor when it silently replaced the one the player
         /// had chosen. Returns true when it did, and the key press is then used up.
         /// </summary>
-        private bool AnnounceReplacedSelection()
+        internal bool AnnounceReplacedSelection()
         {
             if (!_selectionLost) return false;
             AnnounceCurrentItem();

@@ -84,7 +84,7 @@ namespace SO2RAccess
             if (corners == null || corners.Length == 0) return true;
             Vector3 end = corners[corners.Length - 1];
             return !IsOnTargetLevel(end.y, target)
-                || HorizontalDistance(end, target) > NavigationHandler.GuidePartialShortMeters;
+                || HorizontalDistance(end, target) > SpokenGuidance.GuidePartialShortMeters;
         }
 
         /// <summary>
@@ -122,7 +122,7 @@ namespace SO2RAccess
                 return ScannedRouteAllowed(corners, target);
 
             float age = Time.unscaledTime - _scannedAt;
-            if ((_ctx.IsAutoWalking || _ctx.Nav._guideActive) && age < (sameTarget ? ScannedRetryDelay : ScannedMovedDelay))
+            if ((_ctx.IsAutoWalking || _ctx.Guide._guideActive) && age < (sameTarget ? ScannedRetryDelay : ScannedMovedDelay))
                 return false;
 
             _scannedTarget = target;

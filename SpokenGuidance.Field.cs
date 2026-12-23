@@ -8,34 +8,32 @@ using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
-    /// <summary>
-    /// Spoken turn-by-turn directions to a navigation-list target — the
-    /// hands-on alternative to auto-walk. The player keeps full control of
-    /// the character and is told, leg by leg, which way to push the stick
-    /// and how far to go: "North East, 14 meters." A new instruction is
-    /// spoken whenever the direction to push changes, either because the
-    /// route turns a corner or because the camera has rotated far enough
-    /// that the same corner now needs a different stick direction.
-    ///
-    /// Directions are CAMERA-RELATIVE, matching the rest of the mod:
-    /// "North" means straight up on the left stick. The route comes from
-    /// the same NavMesh/traversal pathfinder auto-walk uses, so anything
-    /// auto-walk can reach can also be described.
-    ///
-    /// Field and dungeon maps route through the NavMesh / breadcrumb / floor-grid
-    /// pathfinders and re-plan every second (this file). The world map (since
-    /// 2026-09-06) routes through the grid A* once and follows that route without
-    /// re-planning unless there is evidence it went wrong — see
-    /// <c>NavigationHandler.Guidance.Worldmap.cs</c>. Battle resume lives in
-    /// <c>NavigationHandler.Guidance.Resume.cs</c>.
-    ///
-    /// TRIGGER (see Main.ProcessGamepad):
-    /// Hold L2 to open the navigation list, highlight a target, then push
-    /// the left stick DOWN. Pushing it down again on the same target stops
-    /// the directions; on a different target it switches destination.
-    /// Auto-walk (L2 + stick up, or the walk key) also takes over.
-    /// </summary>
-    public partial class NavigationHandler
+    // Spoken turn-by-turn directions to a navigation-list target — the
+    // hands-on alternative to auto-walk. The player keeps full control of
+    // the character and is told, leg by leg, which way to push the stick
+    // and how far to go: "North East, 14 meters." A new instruction is
+    // spoken whenever the direction to push changes, either because the
+    // route turns a corner or because the camera has rotated far enough
+    // that the same corner now needs a different stick direction.
+    //
+    // Directions are CAMERA-RELATIVE, matching the rest of the mod:
+    // "North" means straight up on the left stick. The route comes from
+    // the same NavMesh/traversal pathfinder auto-walk uses, so anything
+    // auto-walk can reach can also be described.
+    //
+    // Field and dungeon maps route through the NavMesh / breadcrumb / floor-grid
+    // pathfinders and re-plan every second (this file). The world map (since
+    // 2026-09-06) routes through the grid A* once and follows that route without
+    // re-planning unless there is evidence it went wrong — see
+    // <c>SpokenGuidance.Worldmap.cs</c>. Battle resume lives in
+    // <c>SpokenGuidance.Resume.cs</c>.
+    //
+    // TRIGGER (see Main.ProcessGamepad):
+    // Hold L2 to open the navigation list, highlight a target, then push
+    // the left stick DOWN. Pushing it down again on the same target stops
+    // the directions; on a different target it switches destination.
+    // Auto-walk (L2 + stick up, or the walk key) also takes over.
+    internal sealed partial class SpokenGuidance
     {
         #region Constants
 
@@ -188,7 +186,7 @@ namespace SO2RAccess
         public void GuideTo()
         {
             if (!_ctx.IsListOpen) return;
-            if (AnnounceReplacedSelection()) return;
+            if (_ctx.Nav.AnnounceReplacedSelection()) return;
             var cat = _ctx.Categories[_ctx.CategoryIndex];
             if (cat.Count == 0 || _ctx.ItemIndex >= cat.Count) return;
 
@@ -225,12 +223,12 @@ namespace SO2RAccess
             // Directions supersede an active walk — one navigation aid at a
             // time. Cancelled first, because CancelAutoWalk drops the stored
             // route and would throw away a path computed before it.
-            if (_ctx.IsAutoWalking) CancelAutoWalk();
+            if (_ctx.IsAutoWalking) _ctx.Nav.CancelAutoWalk();
             _ctx.IsWorldmap = onWorldmap; // the world map planner reads it
 
             ClearGuideResume();
-            ClearFieldResume();
-            ClearWorldmapResume();
+            _ctx.Nav.ClearFieldResume();
+            _ctx.Nav.ClearWorldmapResume();
             bool unverified = false;
             string startMessage = null;
             bool routed = onWorldmap
@@ -253,7 +251,7 @@ namespace SO2RAccess
                 _ctx.CategoryIndex, item.IsCounterNpc, unverified, onWorldmap,
                 startMessage ?? Loc.Get(unverified ? "nav_guide_unverified_start" : "nav_guide_start", item.Label),
                 item.Crossing);
-            if (item.IsFishing) WarnIfNoFishingSkill();
+            if (item.IsFishing) NavigationHandler.WarnIfNoFishingSkill();
         }
 
         /// <summary>
@@ -415,7 +413,7 @@ namespace SO2RAccess
         private bool IsSameGuideTarget(NavItem item)
         {
             if (_ctx.CategoryIndex == _guideCategoryIndex
-                && (IsSameTransform(item.LiveTransform, _guideTransform)
+                && (NavigationHandler.IsSameTransform(item.LiveTransform, _guideTransform)
                     || Vector3.Distance(item.Position, _guideTarget) < 0.5f))
                 return true;
             return item.Label == _guideLabel
@@ -435,7 +433,7 @@ namespace SO2RAccess
         /// re-announced once the field is free again so the player is
         /// re-oriented after whatever took over.
         /// </summary>
-        private void GuidanceTick()
+        internal void GuidanceTick()
         {
             if (_guideOnWorldmap)
             {
@@ -449,12 +447,12 @@ namespace SO2RAccess
             // normal route through the feature, not an edge case. The last
             // instruction is remembered: it is still valid when the list closes,
             // and repeating it there would only echo what was just said.
-            if (_gamepadNavActive) return;
+            if (NavigationHandler._gamepadNavActive) return;
 
             // Dialogue, a battle or a menu took the screen. Guidance never moves
             // the player, so it only pauses — and forgets what it said, so the
             // player is re-oriented rather than dropped back mid-leg.
-            if (!IsFieldFree())
+            if (!_ctx.Nav.IsFieldFree())
             {
                 ResetGuideSpeech();
                 return;
@@ -771,9 +769,9 @@ namespace SO2RAccess
 
         /// <summary>
         /// True when the player is at the destination, using the same radii
-        /// (<see cref="ApproachRadius"/>) and vertical tolerance as auto-walk. A person
+        /// (<see cref="NavigationHandler.ApproachRadius"/>) and vertical tolerance as auto-walk. A person
         /// behind furniture may be out of that radius for good, so standing still
-        /// within <see cref="AutoWalkArrivalRadius"/> of them counts as well.
+        /// within <see cref="NavigationHandler.AutoWalkArrivalRadius"/> of them counts as well.
         /// </summary>
         private bool IsAtGuideTarget(Vector3 playerPos)
         {
@@ -783,12 +781,12 @@ namespace SO2RAccess
                 _guideStillSince = Time.time;
             }
 
-            float radius = ApproachRadius(_guideCategoryIndex, _guideCrossing);
-            if (radius == NpcApproachRadius && Time.time - _guideStillSince >= GuideStillSeconds)
-                radius = AutoWalkArrivalRadius;
+            float radius = NavigationHandler.ApproachRadius(_guideCategoryIndex, _guideCrossing);
+            if (radius == NavigationHandler.NpcApproachRadius && Time.time - _guideStillSince >= GuideStillSeconds)
+                radius = NavigationHandler.AutoWalkArrivalRadius;
 
             return HorizontalDistance(playerPos, _guideTarget) <= radius
-                && Mathf.Abs(_guideTarget.y - playerPos.y) <= ArrivalVerticalTolerance
+                && Mathf.Abs(_guideTarget.y - playerPos.y) <= NavigationHandler.ArrivalVerticalTolerance
                 && _ctx.Planner.IsOnTargetLevel(playerPos.y, _guideTarget);
         }
 
@@ -797,7 +795,7 @@ namespace SO2RAccess
         /// flying — spoken directions run in straight-bearing mode on it);
         /// false when not on a field.
         /// </summary>
-        private static bool TryGetPlayerPosition(out Vector3 position)
+        internal static bool TryGetPlayerPosition(out Vector3 position)
             => FieldState.TryGetControlPosition(out position);
 
         #endregion

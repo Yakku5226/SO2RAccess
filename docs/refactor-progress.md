@@ -28,3 +28,4 @@ Start: all tours (label start) match the baseline, except one enemy line in batt
 - Step 4e, `FlowerPuzzle`: only moves. Tours dungeon, town same; flower: one enemy at another spot and a pickup with a full bag, everything about bridges, barriers and routes same.
 - Step 5, `FieldRoutePlanner`: only moves. Tours dungeon, flower, town: same.
 - Step 6a, `PsynardFlight`: only moves. Tours worldmap, town: same. The flight itself is in no tour, on the test list.
+- Step 6b, `SpokenGuidance`: only moves. Tours town, dungeon, town-shop: same. Directions resuming after a battle are on the test list.

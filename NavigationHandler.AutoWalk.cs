@@ -157,8 +157,8 @@ namespace SO2RAccess
 
             // One navigation aid at a time: spoken directions would keep talking
             // over the walk's own announcements (and over the cannot-reach hint).
-            StopGuidance("auto-walk started");
-            ClearGuideResume();
+            _ctx.Guide.StopGuidance("auto-walk started");
+            _ctx.Guide.ClearGuideResume();
 
             _ctx.AutoWalkTarget        = walkTarget;
             _ctx.AutoWalkLabel         = item.ArrivalLabel ?? item.Label;
@@ -294,7 +294,7 @@ namespace SO2RAccess
         /// Returns true if a battle is currently active. Uses the same signal as
         /// the bonus gauge handler: BattleManager exists with a populated player list.
         /// </summary>
-        private static bool IsBattleActive()
+        internal static bool IsBattleActive()
         {
             try
             {
@@ -335,7 +335,7 @@ namespace SO2RAccess
         }
 
         /// <summary>Clears a pending field resume without resuming.</summary>
-        private void ClearFieldResume()
+        internal void ClearFieldResume()
         {
             _fieldResumePending    = false;
             _fieldResumeBattleSeen = false;

@@ -200,6 +200,9 @@ namespace SO2RAccess
         /// <summary>Flying on the Psynard</summary>
         public PsynardFlight Flight { get; set; }
 
+        /// <summary>Turn-by-turn directions</summary>
+        public SpokenGuidance Guide { get; set; }
+
         /// <summary>Starts with an empty list and no map.</summary>
         public NavigationContext(NavigationHandler nav)
         {

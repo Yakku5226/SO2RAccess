@@ -117,7 +117,7 @@ namespace SO2RAccess
             if (!userIdle || Time.time - _wmChestRefreshTime < WorldmapChestRefreshSeconds) return true;
             _wmChestRefreshTime = Time.time;
 
-            if (!TryGetPlayerPosition(out Vector3 playerPos)) return true;
+            if (!SpokenGuidance.TryGetPlayerPosition(out Vector3 playerPos)) return true;
             var sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
