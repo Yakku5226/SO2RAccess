@@ -70,8 +70,8 @@ namespace SO2RAccess
         {
             if (!AnyColourDoorLocked) return false;
             float now = Time.unscaledTime;
-            bool settled = _doorRoomsBuiltAt >= _puzzleCarveChangedAt + CarveSettleTime;
-            if (_doorRoomsMap == _colourDoorMap && _doorRoomsKey == _carvedBarrierKey
+            bool settled = _doorRoomsBuiltAt >= _ctx.Walls._puzzleCarveChangedAt + PuzzleWalls.CarveSettleTime;
+            if (_doorRoomsMap == _colourDoorMap && _doorRoomsKey == _ctx.Walls._carvedBarrierKey
                 && (settled || now - _doorRoomsBuiltAt < IslandRebuildInterval))
                 return true;
 
@@ -92,10 +92,10 @@ namespace SO2RAccess
                 summary.Add($"({door.Position.x:F0},{door.Position.z:F0}):{link.RoomA}-{link.RoomB}");
             }
             _doorRoomsMap = _colourDoorMap;
-            _doorRoomsKey = _carvedBarrierKey;
+            _doorRoomsKey = _ctx.Walls._carvedBarrierKey;
             _doorRoomsBuiltAt = now;
             DebugLogger.LogState(
-                $"NAV:DOORROUTE rooms {(now >= _puzzleCarveChangedAt + CarveSettleTime ? "settled" : "provisional")}: " +
+                $"NAV:DOORROUTE rooms {(now >= _ctx.Walls._puzzleCarveChangedAt + PuzzleWalls.CarveSettleTime ? "settled" : "provisional")}: " +
                 $"{_doorRoomReps.Count} room(s), door:room-room [{string.Join(" ", summary)}].");
             return true;
         }
@@ -171,7 +171,7 @@ namespace SO2RAccess
         /// The locked doors between the player and a place, in walking order.
         /// Null when no chain of doors leads there (or this map has none locked).
         /// </summary>
-        private List<ColourDoor> LockedDoorsTo(Vector3 playerPos, Vector3 targetPos)
+        internal List<ColourDoor> LockedDoorsTo(Vector3 playerPos, Vector3 targetPos)
         {
             if (!EnsureDoorRooms()) return null;
             int from = DoorRoomOf(playerPos, isPlayer: true);

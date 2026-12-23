@@ -207,7 +207,7 @@ namespace SO2RAccess
         private const float RouteTestStep = 0.3f;
 
         /// <summary>True when any point along the route (every <see cref="RouteTestStep"/>) passes the test.</summary>
-        private static bool RouteTouches(Vector3[] corners, Func<Vector3, bool> test)
+        internal static bool RouteTouches(Vector3[] corners, Func<Vector3, bool> test)
         {
             for (int i = 1; i < corners.Length; i++)
             {

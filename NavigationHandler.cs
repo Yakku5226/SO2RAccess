@@ -334,6 +334,7 @@ namespace SO2RAccess
             _ctx.Builder = new NavigationListBuilder(_ctx);
             _ctx.Warps = new WarpMaze(_ctx);
             _ctx.Rooms = new RoomPuzzle(_ctx);
+            _ctx.Walls = new PuzzleWalls(_ctx);
             _bridgePath = new NavMeshPath();
             _ctx.Traversal.BridgeVerifier = VerifyBreadcrumbBridge;
         }

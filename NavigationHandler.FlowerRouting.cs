@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
 using static SO2RAccess.FlatGeometry;
@@ -20,9 +21,6 @@ namespace SO2RAccess
         // and the player hears which ones before walking. A bridge the player
         // chose from the list is crossed straight, from its near end.
 
-        /// <summary>Carvers for 5 barriers + 20 bridges, with room to spare.</summary>
-        private const int PuzzleCarverCap = 32;
-
         /// <summary>Width of the box carved over a bridge span (bridge triggers are 5 m wide).</summary>
         private const float BridgeCarveWidth = 6f;
 
@@ -35,13 +33,8 @@ namespace SO2RAccess
         /// <summary>Half width of the span a route must not enter unless it means to cross.</summary>
         private const float BridgeSpanHalfWidth = 2.2f;
 
-        /// <summary>Carving takes effect a frame or more after the carvers move; islands read sooner are provisional.</summary>
-        private const float CarveSettleTime = 0.5f;
-
         /// <summary>A provisional island map is rebuilt at most this often.</summary>
         private const float IslandRebuildInterval = 0.25f;
-
-        private float _puzzleCarveChangedAt;
 
         /// <summary>Target + crossed bridges of the last crossing warning, so a recalculation does not repeat it.</summary>
         private string _bridgeCrossingSpoken;
@@ -60,7 +53,7 @@ namespace SO2RAccess
         #region Walls
 
         /// <summary>The box carved over a bridge's span, from one end's start to the other's.</summary>
-        private static bool TryBridgeCarveBox(FlowerBridge bridge, out CarveBox box)
+        internal static bool TryBridgeCarveBox(FlowerBridge bridge, out CarveBox box)
         {
             box = default;
             Vector3 axis = new Vector3(bridge.StartB.x - bridge.StartA.x, 0f, bridge.StartB.z - bridge.StartA.z);
@@ -77,15 +70,6 @@ namespace SO2RAccess
             return true;
         }
 
-        /// <summary>True when <paramref name="p"/> is inside the closed barrier's box (plus slack).</summary>
-        private static bool InsideBarrier(FlowerBarrier barrier, Vector3 p)
-        {
-            Vector3 local = Quaternion.Inverse(barrier.Rotation) * (p - barrier.Centre);
-            return Mathf.Abs(local.x) <= barrier.Size.x * 0.5f + BarrierCrossMargin
-                && Mathf.Abs(local.z) <= barrier.Size.z * 0.5f + BarrierCrossMargin
-                && Mathf.Abs(local.y) <= barrier.Size.y * 0.5f + NavMeshPaths.FloorChangeThreshold;
-        }
-
         /// <summary>True when <paramref name="p"/> is on a bridge's span (between its end starts).</summary>
         private static bool InsideBridgeSpan(FlowerBridge bridge, Vector3 p)
         {
@@ -98,28 +82,6 @@ namespace SO2RAccess
             float across = Mathf.Abs(rel.x * axis.z - rel.z * axis.x);
             return along >= 0f && along <= len && across <= BridgeSpanHalfWidth
                 && Mathf.Abs(p.y - bridge.StartA.y) <= BridgeCarveHeight;
-        }
-
-        /// <summary>Every barrier of this map: the flower barriers and the colour-locked doors.</summary>
-        private IEnumerable<FlowerBarrier> PuzzleBarriers()
-        {
-            foreach (var barrier in _flowerBarriers) yield return barrier;
-            foreach (var door in _colourDoors) yield return door.Wall;
-        }
-
-        /// <summary>True when the route passes through a closed barrier or locked door; names it.</summary>
-        private bool PathCrossesClosedBarrier(Vector3[] corners, out string barrierName)
-        {
-            barrierName = null;
-            if (corners == null) return false;
-            foreach (var barrier in PuzzleBarriers())
-            {
-                if (!barrier.Closed || !barrier.HasBox) continue;
-                if (!RouteTouches(corners, p => InsideBarrier(barrier, p))) continue;
-                barrierName = barrier.Name;
-                return true;
-            }
-            return false;
         }
 
         /// <summary>The bridges (road IDs) whose span the route enters.</summary>
@@ -140,7 +102,7 @@ namespace SO2RAccess
         /// only by the island routes, which say so first.
         /// </summary>
         private bool PathCrossesPuzzleWall(Vector3[] corners, Vector3 target) =>
-            _ctx.Warps.PathCrossesActiveWarp(corners, target, out _) || PathCrossesClosedBarrier(corners, out _)
+            _ctx.Warps.PathCrossesActiveWarp(corners, target, out _) || _ctx.Walls.PathCrossesClosedBarrier(corners, out _)
             || BridgesOnRoute(corners).Count > 0;
 
         #endregion
@@ -156,8 +118,8 @@ namespace SO2RAccess
         {
             if (!HasFlowerPuzzle || _flowerBridges.Count == 0) return false;
             float now = Time.unscaledTime;
-            bool settled = _islandsBuiltAt >= _puzzleCarveChangedAt + CarveSettleTime;
-            if (_islandsKey == _carvedBarrierKey
+            bool settled = _islandsBuiltAt >= _ctx.Walls._puzzleCarveChangedAt + PuzzleWalls.CarveSettleTime;
+            if (_islandsKey == _ctx.Walls._carvedBarrierKey
                 && (settled || now - _islandsBuiltAt < IslandRebuildInterval))
                 return true;
 
@@ -177,10 +139,10 @@ namespace SO2RAccess
                 _bridgeIslands[bridge.Road] = islands;
                 summary.Add($"{bridge.Road}:{islands[0]}-{islands[1]}");
             }
-            _islandsKey = _carvedBarrierKey;
+            _islandsKey = _ctx.Walls._carvedBarrierKey;
             _islandsBuiltAt = now;
             DebugLogger.LogState(
-                $"NAV:FLOWER islands {(now >= _puzzleCarveChangedAt + CarveSettleTime ? "settled" : "provisional")}: " +
+                $"NAV:FLOWER islands {(now >= _ctx.Walls._puzzleCarveChangedAt + PuzzleWalls.CarveSettleTime ? "settled" : "provisional")}: " +
                 $"{_islandReps.Count} island(s), bridge road:island-island [{string.Join(" ", summary)}].");
             return true;
         }
@@ -285,7 +247,7 @@ namespace SO2RAccess
                     return FindBridgeSteps(from, to)?.Count ?? int.MaxValue;
             }
             return _ctx.Paths.TryFindCompletePath(playerPos, targetPos, _ctx.NavPath)
-                && !PathCrossesClosedBarrier(NavMeshPaths.CopyCorners(_ctx.NavPath), out _)
+                && !_ctx.Walls.PathCrossesClosedBarrier(NavMeshPaths.CopyCorners(_ctx.NavPath), out _)
                 ? 0 : int.MaxValue;
         }
 

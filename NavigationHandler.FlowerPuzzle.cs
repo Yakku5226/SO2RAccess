@@ -1,10 +1,11 @@
 using Il2CppGame;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
-using static SO2RAccess.FlatGeometry;
 using static SO2RAccess.Compass;
+using static SO2RAccess.FlatGeometry;
 using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
@@ -31,17 +32,8 @@ namespace SO2RAccess
 
         private const float FlowerPollInterval = 0.25f;
 
-        /// <summary>How far past a barrier's face its approach point lies.</summary>
-        private const float BarrierApproachMargin = 1.2f;
-
         /// <summary>How far outside a bridge end its approach point lies (clear of the end trigger).</summary>
         private const float BridgeApproachMargin = 1.5f;
-
-        /// <summary>Slack around a closed barrier's box when testing a route against it.</summary>
-        private const float BarrierCrossMargin = 0.3f;
-
-        /// <summary>Thinnest box carved for a barrier (its collider can be a few centimetres thick).</summary>
-        private const float BarrierMinCarveThickness = 0.6f;
 
         /// <summary>A player this close to a bridge's axis, between its ends, is on the bridge.</summary>
         private const float BridgeCorridorHalfWidth = 3f;
@@ -49,26 +41,11 @@ namespace SO2RAccess
         /// <summary>Search radius for snapping a bridge end or barrier side onto the NavMesh.</summary>
         private const float FlowerSampleRadius = 3f;
 
-        /// <summary>Wall layer of the barrier's MapCollision box (GameRenderManager Obstacle).</summary>
-        private const int BarrierWallLayer = 22;
-
         private const string BarrierNumberGroup = "fol_barrier";
         private const string BridgeNumberGroup  = "fol_bridge";
 
-        /// <summary>One barrier as read this poll.</summary>
-        private sealed class FlowerBarrier
-        {
-            public string     Name;
-            public Vector3    Centre;
-            public Quaternion Rotation;
-            public Vector3    Size;
-            public bool       HasBox;
-            public bool       Closed;
-            public bool       GameCleared;
-        }
-
         /// <summary>One bridge as read this poll: its flag and the approach point outside each end.</summary>
-        private sealed class FlowerBridge
+        internal sealed class FlowerBridge
         {
             public int         Road;
             public ScenarioFlag Flag;
@@ -81,13 +58,10 @@ namespace SO2RAccess
             public Vector3     EndB;
         }
 
-        private readonly List<FlowerBarrier> _flowerBarriers = new List<FlowerBarrier>();
-        private readonly List<FlowerBridge>  _flowerBridges  = new List<FlowerBridge>();
+        internal readonly List<PuzzleWalls.PuzzleWall> _flowerBarriers = new List<PuzzleWalls.PuzzleWall>();
+        internal readonly List<FlowerBridge>  _flowerBridges  = new List<FlowerBridge>();
         private FieldmapID _flowerMap = FieldmapID.INVALID;
         private float _flowerNextPoll;
-        private NavMeshCarverPool _barrierCarvers;
-        private string _carvedBarrierKey = "";
-
         /// <summary>Crossing target (far end, by <see cref="NavigationListBuilder.PositionKey"/>) → near end, set at list build.</summary>
         private readonly Dictionary<string, Vector3> _bridgeNearEnds = new Dictionary<string, Vector3>();
 
@@ -116,7 +90,7 @@ namespace SO2RAccess
         /// </summary>
         internal void RefreshFlowerPuzzle(FieldManager fm, bool announce)
         {
-            var oldBarriers = new List<FlowerBarrier>(_flowerBarriers);
+            var oldBarriers = new List<PuzzleWalls.PuzzleWall>(_flowerBarriers);
             var oldBridges  = new List<FlowerBridge>(_flowerBridges);
             _flowerBarriers.Clear();
             _flowerBridges.Clear();
@@ -142,7 +116,7 @@ namespace SO2RAccess
             if (announce && sameMap)
                 AnnounceFlowerChanges(oldBarriers, oldBridges);
             RefreshColourDoors(fm, map, announce);   // ColourDoors.cs, same carvers
-            UpdatePuzzleCarvers(map);
+            _ctx.Walls.UpdatePuzzleCarvers(map);
         }
 
         /// <summary>Fills the barrier and bridge lists from the game's gimmick list.</summary>
@@ -215,9 +189,9 @@ namespace SO2RAccess
         /// both switched on. The game's own IsCleared is logged next to it (not
         /// yet proven to flip when a barrier opens).
         /// </summary>
-        private static FlowerBarrier ReadBarrier(FieldGimmick07Door door)
+        private static PuzzleWalls.PuzzleWall ReadBarrier(FieldGimmick07Door door)
         {
-            var barrier = new FlowerBarrier
+            var barrier = new PuzzleWalls.PuzzleWall
             {
                 Name        = door.name,
                 Centre      = door.transform.position,
@@ -231,7 +205,7 @@ namespace SO2RAccess
                 for (int i = 0; i < boxes.Length; i++)
                 {
                     var box = boxes[i];
-                    if (box == null || box.isTrigger || box.gameObject.layer != BarrierWallLayer) continue;
+                    if (box == null || box.isTrigger || box.gameObject.layer != PuzzleWalls.BarrierWallLayer) continue;
                     var t = box.transform;
                     Vector3 scale = t.lossyScale;
                     barrier.Centre   = t.TransformPoint(box.center);
@@ -258,7 +232,7 @@ namespace SO2RAccess
         /// opened or closed since the previous read, and flags the list for a
         /// rebuild (labels and reachability changed).
         /// </summary>
-        private void AnnounceFlowerChanges(List<FlowerBarrier> oldBarriers, List<FlowerBridge> oldBridges)
+        private void AnnounceFlowerChanges(List<PuzzleWalls.PuzzleWall> oldBarriers, List<FlowerBridge> oldBridges)
         {
             var spoken = new List<string>();
             foreach (var bridge in _flowerBridges)
@@ -284,44 +258,6 @@ namespace SO2RAccess
             ScreenReader.Say(string.Join(" ", spoken), interrupt: false);
         }
 
-        /// <summary>
-        /// Carves the closed barriers and every bridge span (FlowerRouting.cs
-        /// routes over bridges on purpose, never by accident); only touches the
-        /// carvers when the carved set changed, and then marks the island map
-        /// stale.
-        /// </summary>
-        private void UpdatePuzzleCarvers(FieldmapID map)
-        {
-            var boxes = new List<CarveBox>();
-            var names = new List<string>();
-            foreach (var barrier in PuzzleBarriers())
-            {
-                if (!barrier.Closed || !barrier.HasBox) continue;
-                Vector3 size = barrier.Size;
-                size.x = Mathf.Max(size.x, BarrierMinCarveThickness);
-                size.z = Mathf.Max(size.z, BarrierMinCarveThickness);
-                boxes.Add(new CarveBox { Centre = barrier.Centre, Rotation = barrier.Rotation, Size = size });
-                names.Add(barrier.Name);
-            }
-            foreach (var bridge in _flowerBridges)
-            {
-                if (!TryBridgeCarveBox(bridge, out var box)) continue;
-                boxes.Add(box);
-                names.Add("bridge " + bridge.Road);
-            }
-
-            string key = map + ":" + string.Join(",", names);
-            if (key == _carvedBarrierKey) return;
-            _carvedBarrierKey = key;
-            _puzzleCarveChangedAt = Time.unscaledTime;
-            _colourCarveRebuildPending = HasColourDoors;
-
-            if (boxes.Count > 0 && _barrierCarvers == null)
-                _barrierCarvers = new NavMeshCarverPool(PuzzleCarverCap) { CarveOnlyStationary = false };
-            _barrierCarvers?.SetBoxes(boxes);
-            DebugLogger.LogState($"NAV:FLOWER carving {boxes.Count} box(es) on {map}: [{string.Join(", ", names)}].");
-        }
-
         #region List rows
 
         private static string BridgeIdentity(int road) => "fol_bridge:" + road;
@@ -344,11 +280,11 @@ namespace SO2RAccess
             if (!HasFlowerPuzzle) return;
 
             var barriers = new List<NavItem>();
-            var ordered = new List<FlowerBarrier>(_flowerBarriers);
+            var ordered = new List<PuzzleWalls.PuzzleWall>(_flowerBarriers);
             ordered.Sort((a, b) => HorizontalDistance(playerPos, a.Centre).CompareTo(HorizontalDistance(playerPos, b.Centre)));
             foreach (var barrier in ordered)
             {
-                Vector3 pos = BarrierTarget(barrier, playerPos);
+                Vector3 pos = _ctx.Walls.BarrierTarget(barrier, playerPos);
                 var item = new NavItem
                 {
                     Kind     = InteractableKind.Door,
@@ -416,40 +352,8 @@ namespace SO2RAccess
         private static float NearestEndDistance(Vector3 playerPos, FlowerBridge bridge) =>
             Mathf.Min(HorizontalDistance(playerPos, bridge.EndA), HorizontalDistance(playerPos, bridge.EndB));
 
-        /// <summary>
-        /// Where walking to a barrier ends. Closed: the reachable side just in
-        /// front of its face (nearest side first; the nearest when neither is
-        /// reachable, so the row honestly says the way is blocked). Open: its middle.
-        /// </summary>
-        private Vector3 BarrierTarget(FlowerBarrier barrier, Vector3 playerPos)
-        {
-            if (!barrier.Closed || !barrier.HasBox) return SnapFlowerPoint(barrier.Centre);
-
-            bool thinX = barrier.Size.x <= barrier.Size.z;
-            Vector3 axis = barrier.Rotation * (thinX ? Vector3.right : Vector3.forward);
-            axis.y = 0f;
-            if (axis.sqrMagnitude < 0.0001f) axis = Vector3.right;
-            axis.Normalize();
-            float off = (thinX ? barrier.Size.x : barrier.Size.z) * 0.5f + BarrierApproachMargin;
-
-            var sides = new List<Vector3>
-            {
-                SnapFlowerPoint(barrier.Centre + axis * off),
-                SnapFlowerPoint(barrier.Centre - axis * off),
-            };
-            sides.Sort((a, b) => HorizontalDistance(a, playerPos).CompareTo(HorizontalDistance(b, playerPos)));
-            foreach (var side in sides)
-                if (IsReachable(playerPos, side)) return side;
-
-            // Behind other locked doors: the side with fewer of them before it,
-            // so the row never names this door as an obstacle to itself.
-            int first  = LockedDoorsTo(playerPos, sides[0])?.Count ?? int.MaxValue;
-            int second = LockedDoorsTo(playerPos, sides[1])?.Count ?? int.MaxValue;
-            return second < first ? sides[1] : sides[0];
-        }
-
         /// <summary>The point snapped onto the NavMesh below or around it; unchanged when there is none.</summary>
-        private static Vector3 SnapFlowerPoint(Vector3 p) =>
+        internal static Vector3 SnapFlowerPoint(Vector3 p) =>
             NavMesh.SamplePosition(p, out NavMeshHit hit, FlowerSampleRadius, NavMesh.AllAreas) ? hit.position : p;
 
         #endregion

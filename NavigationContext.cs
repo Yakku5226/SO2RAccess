@@ -185,6 +185,9 @@ namespace SO2RAccess
         /// <summary>The colour rooms of the Maze of Tribulations</summary>
         public RoomPuzzle Rooms { get; set; }
 
+        /// <summary>The walls a puzzle can open</summary>
+        public PuzzleWalls Walls { get; set; }
+
         /// <summary>Starts with an empty list and no map.</summary>
         public NavigationContext(NavigationHandler nav)
         {

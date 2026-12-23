@@ -925,7 +925,7 @@ namespace SO2RAccess
 
             // Hard closed-barrier check: the NavMesh does not know the barriers,
             // and a recorded route may have been walked while one stood open.
-            if (PathCrossesClosedBarrier(corners, out string barrierName))
+            if (_ctx.Walls.PathCrossesClosedBarrier(corners, out string barrierName))
             {
                 _ctx.LastPathBlockedByBarrier = true;
                 DebugLogger.LogState(

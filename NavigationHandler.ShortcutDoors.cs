@@ -191,7 +191,7 @@ namespace SO2RAccess
             {
                 var box = boxes[i];
                 if (box == null || box.isTrigger || !box.enabled || !box.gameObject.activeInHierarchy
-                    || box.gameObject.layer != BarrierWallLayer
+                    || box.gameObject.layer != PuzzleWalls.BarrierWallLayer
                     || box.bounds.size.y < DoorwayMinBoxHeight) continue;
                 result.Add(box);
             }
@@ -293,12 +293,12 @@ namespace SO2RAccess
             var sides = FindColourDoorSides(door, yaw, thick * 0.5f + DoorwaySideMargin);
             // The lever stands right beside its door: carve no further than needed.
             float carveWidth = IsLeafDoor(name) ? wide + LeverDoorCarveMargin : Mathf.Max(wide, ColourDoorCarveWidth);
-            door.Wall = new FlowerBarrier
+            door.Wall = new PuzzleWalls.PuzzleWall
             {
                 Name     = door.Key,
                 Centre   = centre,
                 Rotation = Quaternion.Euler(0f, yaw, 0f),
-                Size     = new Vector3(carveWidth, ColourDoorCarveHeight, BarrierMinCarveThickness),
+                Size     = new Vector3(carveWidth, ColourDoorCarveHeight, PuzzleWalls.BarrierMinCarveThickness),
                 HasBox   = true,
                 Closed   = closed,
             };
@@ -333,7 +333,7 @@ namespace SO2RAccess
                 Position = centre,
                 Shortcut = true,
                 Lever    = IsLeverDoor(name),
-                Wall     = new FlowerBarrier { Name = key, Centre = centre, Rotation = Quaternion.identity },
+                Wall     = new PuzzleWalls.PuzzleWall { Name = key, Centre = centre, Rotation = Quaternion.identity },
                 Detail   = $"shortcut '{name}' centre=({centre.x:F1},{centre.y:F1},{centre.z:F1}) no box on walkable floor, taken as open",
             });
         }

@@ -68,7 +68,7 @@ namespace SO2RAccess
         private const float LeverDoorCarveMargin = 1f;
 
         /// <summary>One colour-locked door as read this poll.</summary>
-        private sealed class ColourDoor
+        internal sealed class ColourDoor
         {
             public string  Key;
             public Vector3 Position;
@@ -85,7 +85,7 @@ namespace SO2RAccess
             /// <summary>The colours switched on for this door's panel group, to notice a change.</summary>
             public string  Setting;
             /// <summary>The wall handed to the carvers and route tests.</summary>
-            public FlowerBarrier Wall;
+            public PuzzleWalls.PuzzleWall Wall;
             /// <summary>Raw evidence for the log.</summary>
             public string  Detail;
         }
@@ -97,13 +97,13 @@ namespace SO2RAccess
             public Vector3 B;
         }
 
-        private readonly List<ColourDoor> _colourDoors = new List<ColourDoor>();
+        internal readonly List<ColourDoor> _colourDoors = new List<ColourDoor>();
         private readonly Dictionary<string, ColourDoorSides> _colourDoorSides = new Dictionary<string, ColourDoorSides>();
         private readonly List<Transform> _shortcutMarkers = new List<Transform>();
         private readonly Dictionary<string, Vector3> _shortcutCentres = new Dictionary<string, Vector3>();
         private FieldmapID _colourDoorMap = FieldmapID.INVALID;
         private float _colourDoorMapSince;
-        private bool _colourCarveRebuildPending;
+        internal bool _colourCarveRebuildPending;
         private string _colourSetting = "";
 
         /// <summary>True on a map with colour-locked doors.</summary>
@@ -160,7 +160,7 @@ namespace SO2RAccess
             // Carving takes effect a moment after the carvers move, so a list
             // built in that moment is built once more.
             if (announce && _colourCarveRebuildPending
-                && Time.unscaledTime > _puzzleCarveChangedAt + CarveSettleTime)
+                && Time.unscaledTime > _ctx.Walls._puzzleCarveChangedAt + PuzzleWalls.CarveSettleTime)
             {
                 _colourCarveRebuildPending = false;
                 _ctx.ListForceRebuild = true;
@@ -272,9 +272,9 @@ namespace SO2RAccess
         }
 
         /// <summary>The door's wall across the doorway, closed only when the doorway is physically blocked.</summary>
-        private FlowerBarrier BuildColourDoorWall(ColourDoor door, float yaw, out string note)
+        private PuzzleWalls.PuzzleWall BuildColourDoorWall(ColourDoor door, float yaw, out string note)
         {
-            var wall = new FlowerBarrier { Name = door.Key, Centre = door.Position, Rotation = Quaternion.identity };
+            var wall = new PuzzleWalls.PuzzleWall { Name = door.Key, Centre = door.Position, Rotation = Quaternion.identity };
             var sides = FindColourDoorSides(door, yaw);
             if (sides == null)
             {
@@ -285,7 +285,7 @@ namespace SO2RAccess
             Vector3 through = new Vector3(sides.B.x - sides.A.x, 0f, sides.B.z - sides.A.z);
             float len = through.magnitude;
             wall.Rotation = Quaternion.LookRotation(through / len, Vector3.up);
-            wall.Size     = new Vector3(ColourDoorCarveWidth, ColourDoorCarveHeight, BarrierMinCarveThickness);
+            wall.Size     = new Vector3(ColourDoorCarveWidth, ColourDoorCarveHeight, PuzzleWalls.BarrierMinCarveThickness);
             wall.HasBox   = true;
 
             // An open door is never a wall, so its doorway is only probed for the log.
@@ -440,7 +440,7 @@ namespace SO2RAccess
             var names = ColourDoorNames();
             foreach (var door in ordered)
             {
-                Vector3 pos = BarrierTarget(door.Wall, playerPos);
+                Vector3 pos = _ctx.Walls.BarrierTarget(door.Wall, playerPos);
                 items.Add(new NavItem
                 {
                     Kind     = InteractableKind.Door,
@@ -464,10 +464,10 @@ namespace SO2RAccess
         private bool IsReachableAroundColourDoors(Vector3 playerPos, Vector3 targetPos)
         {
             if (_ctx.Paths.HasCompleteNavMeshPath(playerPos, targetPos)
-                && !PathCrossesClosedBarrier(NavMeshPaths.CopyCorners(_ctx.NavPath), out _))
+                && !_ctx.Walls.PathCrossesClosedBarrier(NavMeshPaths.CopyCorners(_ctx.NavPath), out _))
                 return true;
             return UseTraversal() && _ctx.Traversal.FindPath(playerPos, targetPos, out var route)
-                && route != null && !PathCrossesClosedBarrier(route, out _)
+                && route != null && !_ctx.Walls.PathCrossesClosedBarrier(route, out _)
                 && !BreadcrumbsEndBehindLockedDoor(route, playerPos, targetPos);
         }
 
