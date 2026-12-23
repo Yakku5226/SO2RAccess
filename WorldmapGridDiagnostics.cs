@@ -58,10 +58,8 @@ namespace SO2RAccess
             AppendMask(sb, "LayerMaskWallHeight    ",
                 () => GameRenderManager.LayerMaskWallHeight);
 
-            // The grid generator currently bakes with hardcoded L22|L23 —
-            // flag any difference from the game's real foot mask (a
-            // difference is the leading suspect for the Lasgus/Mountain
-            // Palace false-connection).
+            // Old grids were baked with L22|L23 only; the generator now reads the
+            // live masks. Shows what such a grid is missing.
             if (footMaskOk)
             {
                 int baked = (1 << 22) | (1 << 23);

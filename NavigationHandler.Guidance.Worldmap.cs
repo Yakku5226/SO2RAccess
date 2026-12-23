@@ -8,7 +8,7 @@ namespace SO2RAccess
     /// <summary>
     /// Spoken directions on the world map (2026-09-06). The field version
     /// re-plans every second; a world map route is far too expensive for that
-    /// (grid A* with safe-exit search, pre-validation and body sweeps — seconds
+    /// (grid A* with pre-validation and body sweeps — seconds
     /// in the worst case), so this half plans ONCE and then follows the stored
     /// route: the player is projected onto it every frame and the route is only
     /// re-planned on evidence that it went wrong — the player pushes the stick

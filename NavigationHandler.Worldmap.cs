@@ -73,13 +73,6 @@ namespace SO2RAccess
         /// </summary>
         private bool _isWorldmap;
 
-        /// <summary>
-        /// True when world map auto-walk uses OnMove() for direct movement
-        /// instead of stick injection. Static so the Harmony postfixes can
-        /// check it and not inject stick input (which would fight OnMove).
-        /// </summary>
-        private static bool _wmDirectMoveActive;
-
         /// <summary>Timer for world map stuck detection during auto-walk.</summary>
         private float _wmStuckTimer;
 
@@ -483,7 +476,7 @@ namespace SO2RAccess
                 // No path — fall back to straight line toward target.
                 Vector3 fallbackDir = new Vector3(
                     targetDx / targetDist, 0f, targetDz / targetDist);
-                ApplyWorldmapMovement(player, fallbackDir, playerPos);
+                ApplyWorldmapMovement(fallbackDir);
                 return;
             }
 
@@ -523,7 +516,7 @@ namespace SO2RAccess
                 Vector3 dirToTarget = targetDist > 0.01f
                     ? new Vector3(targetDx / targetDist, 0f, targetDz / targetDist)
                     : Vector3.forward;
-                ApplyWorldmapMovement(player, dirToTarget, playerPos);
+                ApplyWorldmapMovement(dirToTarget);
                 return;
             }
 
@@ -537,7 +530,7 @@ namespace SO2RAccess
                 ? new Vector3(cwDx / cwDist, 0f, cwDz / cwDist)
                 : Vector3.forward;
 
-            ApplyWorldmapMovement(player, moveDir, playerPos);
+            ApplyWorldmapMovement(moveDir);
             UpdateCameraFollow(moveDir);
 
             // Diagnostic logging — once per second.
@@ -561,10 +554,8 @@ namespace SO2RAccess
         /// so the player tracks the 0.5 m gap-centered waypoints precisely instead of
         /// overshooting and clipping the rocks at a cave mouth / pinch.
         /// </summary>
-        private void ApplyWorldmapMovement(FieldPlayer player, Vector3 moveDir,
-            Vector3 playerPos)
+        private void ApplyWorldmapMovement(Vector3 moveDir)
         {
-            _wmDirectMoveActive = false;
             Vector2 stick = WorldDirToCameraStick(moveDir);
             if (_wmTightTerrain)
                 stick *= WmTightSpeedScale;
@@ -622,13 +613,6 @@ namespace SO2RAccess
         #region World Map Location Entry
 
         /// <summary>
-        /// Ends world-map auto-walk at a location: stops movement and announces arrival.
-        /// Does NOT enter the location — the player decides whether to enter and presses the
-        /// game's own "X to enter" button themselves (the prompt is read on appearance). Shared
-        /// by the distance/prompt arrival check and the stuck-recovery fallback.
-        /// </summary>
-        /// <param name="reason">Short diagnostic note on what triggered arrival.</param>
-        /// <summary>
         /// Rotates the player toward the walk's FacePosition (e.g. the water
         /// center of a fishing spot) if one is set. World-map arrivals need
         /// this explicitly: the game's fishing prompt only appears while the
@@ -644,6 +628,13 @@ namespace SO2RAccess
                     Quaternion.LookRotation(toFace.normalized, Vector3.up);
         }
 
+        /// <summary>
+        /// Ends world-map auto-walk at a location: stops movement and announces arrival.
+        /// Does NOT enter the location — the player decides whether to enter and presses the
+        /// game's own "X to enter" button themselves (the prompt is read on appearance). Shared
+        /// by the distance/prompt arrival check and the stuck-recovery fallback.
+        /// </summary>
+        /// <param name="reason">Short diagnostic note on what triggered arrival.</param>
         private void ArriveAtWorldmapLocation(string reason)
         {
             StopAutoWalk();

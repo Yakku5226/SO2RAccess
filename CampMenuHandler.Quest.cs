@@ -17,7 +17,6 @@ namespace SO2RAccess
     {
         #region Quest Fields
 
-        private static UIQuestWindow _questWindow;
         private static UIQuestSelector _questSelector;
         private static UIListSelectorBase _questListBase;
         private static readonly SubScreenState _questState = new SubScreenState();
@@ -32,7 +31,6 @@ namespace SO2RAccess
         private static void OpenQuestWindow_Postfix(UIQuestWindow __result)
         {
             if (__result == null) return;
-            _questWindow = __result;
             _questSelector = __result.questSelector;
             _questListBase = null;
             _questState.Reopen();
@@ -184,10 +182,10 @@ namespace SO2RAccess
                     var wc = guiMgr.GetWindow(UIDefine.WindowType.Quest);
                     if (wc != null)
                     {
-                        _questWindow = wc.TryCast<UIQuestWindow>();
-                        if (_questWindow != null)
+                        var window = wc.TryCast<UIQuestWindow>();
+                        if (window != null)
                         {
-                            _questSelector = _questWindow.questSelector;
+                            _questSelector = window.questSelector;
                             DebugLogger.LogState("Quest: found window via GetWindow.");
                             return;
                         }
@@ -197,7 +195,6 @@ namespace SO2RAccess
                 var found = UnityEngine.Object.FindObjectOfType<UIQuestWindow>();
                 if (found != null)
                 {
-                    _questWindow = found;
                     _questSelector = found.questSelector;
                     DebugLogger.LogState("Quest: found window via FindObjectOfType.");
                 }

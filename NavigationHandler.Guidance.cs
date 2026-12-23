@@ -146,14 +146,6 @@ namespace SO2RAccess
         /// </summary>
         private float _guideSpokenBearing;
 
-        /// <summary>
-        /// The aim point the last instruction referred to. When the aim jumps
-        /// (a corner was rounded, or a followed NPC walked off), the player is
-        /// on a new leg and is told about it even if the compass word is
-        /// unchanged — the distance has changed underneath them.
-        /// </summary>
-        private Vector3 _guideSpokenAim;
-
         /// <summary>Time.time of the last spoken instruction or reminder.</summary>
         private float _guideLastSpeakTime;
 
@@ -169,9 +161,6 @@ namespace SO2RAccess
         /// verify that ground with their own feet.
         /// </summary>
         private bool _guideUnverified;
-
-        /// <summary>Whether the player is being guided by spoken directions.</summary>
-        public bool IsGuiding => _guideActive;
 
         #endregion
 
@@ -245,7 +234,7 @@ namespace SO2RAccess
             // items stay so the beacons need not rebuild (see GamepadCloseNav).
             _isOpen = false;
 
-            StartGuidance(playerPos, target, item.Label, item.LiveTransform,
+            StartGuidance(playerPos, target, item.ArrivalLabel ?? item.Label, item.LiveTransform,
                 _currentCategoryIndex, item.IsCounterNpc, unverified, onWorldmap,
                 startMessage ?? Loc.Get(unverified ? "nav_guide_unverified_start" : "nav_guide_start", item.Label));
             if (item.IsFishing) WarnIfNoFishingSkill();
@@ -378,7 +367,7 @@ namespace SO2RAccess
             if (!_lastPathWasPartial || _pathCorners == null || _pathCorners.Length == 0)
                 return false;
             Vector3 end = _pathCorners[_pathCorners.Length - 1];
-            return Mathf.Abs(end.y - target.y) >= FloorChangeThreshold
+            return !IsOnTargetLevel(end.y, target)
                 || FlatDistance(end, target) > GuidePartialShortMeters;
         }
 
@@ -390,7 +379,6 @@ namespace SO2RAccess
         {
             _guideSpokenSector  = -1;
             _guideSpokenBearing = 0f;
-            _guideSpokenAim     = Vector3.zero;
             _guideLastSpeakTime = Time.time;
         }
 
@@ -718,7 +706,6 @@ namespace SO2RAccess
             {
                 _guideSpokenSector  = sector;
                 _guideSpokenBearing = bearing;
-                _guideSpokenAim     = aim;
                 _guideLastSpeakTime = Time.time;
                 _guideLastSpeakPos  = playerPos;
                 int meters = GuideMeters(playerPos, aim);
@@ -777,7 +764,8 @@ namespace SO2RAccess
                 ? InteractableArrivalRadius : AutoWalkArrivalRadius;
 
             return FlatDistance(playerPos, _guideTarget) <= radius
-                && Mathf.Abs(_guideTarget.y - playerPos.y) <= ArrivalVerticalTolerance;
+                && Mathf.Abs(_guideTarget.y - playerPos.y) <= ArrivalVerticalTolerance
+                && IsOnTargetLevel(playerPos.y, _guideTarget);
         }
 
         /// <summary>

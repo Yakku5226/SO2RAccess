@@ -30,20 +30,6 @@ namespace SO2RAccess
             /// </summary>
             public bool      IsCounterNpc;
             /// <summary>
-            /// Reference to the FieldEventCollision for event targets.
-            /// Used to call StartEvent() directly when the NavMesh path
-            /// ends short of the trigger zone (transform.position bypasses
-            /// Unity physics, so OnTriggerEnter never fires).
-            /// Null for non-event targets.
-            /// </summary>
-            public FieldEventCollision EventRef;
-            /// <summary>
-            /// Collider bounds of the event trigger zone. Used to verify
-            /// the player is near the trigger edge before calling StartEvent().
-            /// Null if unavailable or for non-event targets.
-            /// </summary>
-            public Bounds?   TriggerBounds;
-            /// <summary>
             /// Optional world position to face on arrival (e.g. water center for
             /// fishing spots). Used instead of LiveTransform for facing when the
             /// target object is off the NavMesh and shouldn't drive distance checks.
@@ -60,6 +46,11 @@ namespace SO2RAccess
             /// beacon code and the arrival logic never parse labels.
             /// </summary>
             public InteractableKind Kind;
+            /// <summary>
+            /// Name for the messages after the start of a walk, when the list label
+            /// says things that are no longer true on arrival; null = the label.
+            /// </summary>
+            public string    ArrivalLabel;
             /// <summary>True for fishing spots on any map.</summary>
             public bool      IsFishing => Kind == InteractableKind.Fishing;
             /// <summary>True for world map dungeon symbols; cities are the other Location kind.</summary>
@@ -653,25 +644,12 @@ namespace SO2RAccess
                             label = Loc.Get("nav_event_side");
                     }
 
-                    Bounds? triggerBounds = null;
-                    try
-                    {
-                        var col = evt.GetComponent<Collider>();
-                        if (col != null) triggerBounds = col.bounds;
-                    }
-                    catch (Exception colEx)
-                    {
-                        DebugLogger.LogState($"NAV:EVENT collider bounds: {colEx.Message}");
-                    }
-
                     items.Add(new NavItem
                     {
                         Label         = label,
                         Distance      = dist,
                         Position      = pos,
                         LiveTransform = null,
-                        EventRef      = evt,
-                        TriggerBounds = triggerBounds,
                     });
                 }
                 catch (Exception ex)
@@ -1098,13 +1076,13 @@ namespace SO2RAccess
             }
 
             // Label items on different floors with "(above)" or "(below)" so the user
-            // knows before selecting. Uses the same FloorChangeThreshold as auto-walk.
+            // knows before selecting. Uses the same test as auto-walk.
             LabelFloorDifferences(items, playerPos);
         }
 
         /// <summary>
         /// Appends "(above)" or "(below)" to item labels when the target is on a
-        /// different floor (Y difference exceeds FloorChangeThreshold).
+        /// different floor (see <see cref="IsOnTargetLevel"/>).
         /// Helps the user understand vertical positioning before attempting auto-walk.
         /// </summary>
         private void LabelFloorDifferences(List<NavItem> items, Vector3 playerPos)
@@ -1112,7 +1090,7 @@ namespace SO2RAccess
             for (int i = 0; i < items.Count; i++)
             {
                 float yDiff = items[i].Position.y - playerPos.y;
-                if (Mathf.Abs(yDiff) >= FloorChangeThreshold)
+                if (!IsOnTargetLevel(playerPos.y, items[i].Position))
                 {
                     var item = items[i];
                     item.Label = Loc.Get(

@@ -85,11 +85,11 @@ namespace SO2RAccess
         }
 
         /// <summary>True when a partial path stops on another level or well short of the target.</summary>
-        private static bool EndsShortOf(Vector3[] corners, Vector3 target)
+        private bool EndsShortOf(Vector3[] corners, Vector3 target)
         {
             if (corners == null || corners.Length == 0) return true;
             Vector3 end = corners[corners.Length - 1];
-            return Mathf.Abs(end.y - target.y) >= FloorChangeThreshold
+            return !IsOnTargetLevel(end.y, target)
                 || FlatDistance(end, target) > GuidePartialShortMeters;
         }
 

@@ -87,11 +87,10 @@ first when there are unsaved changes); pad buttons cannot be captured — rebind
 ### Debug only (F12 mode on)
 
 F5 obstacle scan, F6 collision streaming trace, F7 route auditor,
-F8 CharaWall scan, F9 grid bake, F10 travel mask diagnostics,
+F9 grid bake, F10 travel mask diagnostics,
 F11 pathfinding diagnostics, Semicolon on-screen text dump (logs every visible
 text with its object path — use it to find text the mod is not reading),
 Insert world map fishing stand bake (writes UserData\SO2RAccess\stands\worldmap_*.json).
-Delete world map gate wall patch (re-probes the entrance trigger boxes of the ACTIVE grid, blocks wall cells, never opens; backs the grid up first).
 These are defaults: all of them are rebindable at the bottom of the key bindings
 submenu, listed only while debug mode is on (user report 2026-12-01: semicolon
 clashed with the user's own binding). Hidden or not, they still raise clash

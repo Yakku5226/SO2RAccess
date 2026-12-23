@@ -38,8 +38,7 @@ namespace SO2RAccess
         /// </summary>
         private static void GetLeftStick_Postfix(ref Vector2 __result)
         {
-            if (!_staticIsAutoWalking || _wmDirectMoveActive) return;
-            if (_staticIsAutoFlying) _flyLeftStickReads++; // which query the flight reads
+            if (!_staticIsAutoWalking) return;
             __result = _staticAutoWalkStickDir;
         }
 
@@ -52,8 +51,7 @@ namespace SO2RAccess
         /// </summary>
         private static void GetPlayerControlStick_Postfix(ref Vector2 __result)
         {
-            if (!_staticIsAutoWalking || _wmDirectMoveActive) return;
-            if (_staticIsAutoFlying) _flyControlStickReads++;
+            if (!_staticIsAutoWalking) return;
             __result = _staticAutoWalkStickDir;
         }
 

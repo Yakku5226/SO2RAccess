@@ -412,18 +412,6 @@ namespace SO2RAccess
                         nameof(AddMaterialSelector_Set_IC_Postfix))
                 );
 
-                // UISuperSpecialSkillInformationPresenter.Set fires when the super
-                // specialty info panel updates (CallerCount 1).
-                harmony.Patch(
-                    AccessTools.Method(typeof(UISuperSpecialSkillInformationPresenter), "Set",
-                        new Type[] {
-                            typeof(string), typeof(string), typeof(string),
-                            typeof(Il2CppSystem.Collections.Generic.List<string>)
-                        }),
-                    postfix: new HarmonyMethod(typeof(CampMenuHandler),
-                        nameof(SuperSpecialSkillInfoPresenter_Set_Postfix))
-                );
-
                 _patchesApplied = true;
                 MelonLogger.Msg("CampMenuHandler: patches applied.");
             }

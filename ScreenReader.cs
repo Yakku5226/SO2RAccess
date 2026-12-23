@@ -274,11 +274,6 @@ namespace SO2RAccess
             _available = false;
         }
 
-        /// <summary>
-        /// Returns true if a screen reader is available.
-        /// </summary>
-        public static bool IsAvailable => _available;
-
         #endregion
     }
 }

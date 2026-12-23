@@ -284,21 +284,10 @@ namespace SO2RAccess
 
             try
             {
-                var presenter = _selector.presenter;
-                if (presenter == null) return;
-
-                // selectListPresenter = current equipment, postEquipListPresenter = proposed.
-                var currentList = presenter.selectListPresenter;
-                var proposedList = presenter.postEquipListPresenter;
-                if (currentList == null || proposedList == null) return;
-
                 // The slot category names, matching standard equip order.
                 string[] slotNames = { "Weapon", "Armor", "Shield", "Helmet",
                                        "Greaves", "Accessory 1", "Accessory 2" };
 
-                // Read items from both lists using the presenter's item data.
-                // UICommonListPresenter doesn't expose a typed data list directly,
-                // but we can get items from the wizard data itself.
                 var dataList = _selector.equipWizardDataList;
                 if (dataList == null || dataList.Count == 0) return;
 
@@ -325,15 +314,10 @@ namespace SO2RAccess
                     if (postItem == null) continue;
                     if (!postItem.isChanged) continue;
 
-                    string oldName = "";
-                    if (i < preList.Count)
-                    {
-                        var preItem = preList[i];
-                        oldName = preItem?.itemName ?? "";
-                    }
+                    string oldName = preList[i]?.itemName ?? "";
 
                     string newName = postItem.itemName ?? "";
-                    string slot = i < slotNames.Length ? slotNames[i] : $"Slot {i + 1}";
+                    string slot = slotNames[i];
 
                     if (string.IsNullOrEmpty(oldName))
                         oldName = "None";

@@ -16,10 +16,9 @@ namespace SO2RAccess
     /// itself, so barriers, the world edge and the altitude limits behave as
     /// they do for everyone. Altitude and landing stay manual.
     ///
-    /// What the native flight code reads is unmeasured (2026-09-27): both stick
-    /// queries are injected and counted, and the commanded bearing is logged
-    /// against the mount's real heading once a second, so the first test flight
-    /// shows exactly which assumption holds.
+    /// The flight reads GetLeftStick (measured 2026-09-27, see the steering
+    /// notes below); the commanded bearing is logged against the mount's real
+    /// heading once a second.
     /// </summary>
     public partial class NavigationHandler
     {
@@ -71,14 +70,6 @@ namespace SO2RAccess
         private static bool _staticIsAutoFlying;
         /// <summary>True while the flight wants the boost button held (input prefix answers it).</summary>
         private static bool _staticFlyBoost;
-        /// <summary>GetLeftStick calls seen during the current diagnostic second (which query the flight reads).</summary>
-        private static int _flyLeftStickReads;
-        /// <summary>GetPlayerControlStick calls seen during the current diagnostic second.</summary>
-        private static int _flyControlStickReads;
-
-        /// <summary>True while auto-fly is running.</summary>
-        public bool IsAutoFlying => _flyActive;
-
         // --------------------------------------------------------------------
         // Auto-fly
         // --------------------------------------------------------------------
@@ -119,12 +110,9 @@ namespace SO2RAccess
             _flyBestDist    = float.MaxValue;
             _flyBestDistTime = Time.time;
             _flyPhase       = null;
-            _flyLeftStickReads = 0;
-            _flyControlStickReads = 0;
             _staticIsAutoFlying = true;
             _staticFlyBoost = false;
             _staticIsAutoWalking = true;   // the stick postfixes inject only while this is set
-            _wmDirectMoveActive  = false;
             _staticCameraStickX  = 0f;     // the mount's camera task follows on its own
 
             float dist = FlatDistance(mountPos, target);
@@ -343,10 +331,7 @@ namespace SO2RAccess
                 DebugLogger.LogState(
                     $"NAV FLY: dist={dist:F0} m alt={mountPos.y:F1} bearing want={wantBearing:F0} " +
                     $"have={haveBearing:F0} err={error:F0} cam={camYaw:F0} stick=({stick.x:F2},{stick.y:F2}) " +
-                    $"phase={phase} boost={boost} best={_flyBestDist:F0} " +
-                    $"reads left={_flyLeftStickReads} control={_flyControlStickReads}");
-                _flyLeftStickReads = 0;
-                _flyControlStickReads = 0;
+                    $"phase={phase} boost={boost} best={_flyBestDist:F0}");
             }
         }
 

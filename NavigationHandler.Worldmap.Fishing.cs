@@ -272,7 +272,6 @@ namespace SO2RAccess
         private void ReleaseStick()
         {
             _staticIsAutoWalking = true;
-            _wmDirectMoveActive = false;
             _staticAutoWalkStickDir = Vector2.zero;
         }
 
@@ -448,7 +447,6 @@ namespace SO2RAccess
         private void CreepDirection(Vector3 dir)
         {
             _staticIsAutoWalking = true;
-            _wmDirectMoveActive = false;
             _staticAutoWalkStickDir = WorldDirToCameraStick(dir) * WmFishCreepSpeedScale;
         }
 

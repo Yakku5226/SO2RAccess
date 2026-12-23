@@ -10,7 +10,7 @@ namespace SO2RAccess
     /// <summary>
     /// World-map ROUTE AUDITOR (debug only, F7 on the world map). For every
     /// location in the nav list it replays the exact auto-walk planning
-    /// pipeline (enter-trigger ring point → safe exit → both path legs) and
+    /// pipeline (straight to the enter-trigger ring point) and
     /// then PHYSICS-VALIDATES the planned route without walking it: the
     /// player's body capsule is swept along every waypoint segment against
     /// the game's live collision. Every segment the body cannot pass is a

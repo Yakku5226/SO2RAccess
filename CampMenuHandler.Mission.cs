@@ -16,7 +16,6 @@ namespace SO2RAccess
     {
         #region Mission Fields
 
-        private static UIMissionWindow _campMissionWindow;
         private static UIMissionListSelector _missionSelector;
         private static UIListSelectorBase _missionListBase;
         private static readonly SubScreenState _missionState = new SubScreenState();
@@ -34,7 +33,6 @@ namespace SO2RAccess
         {
             if (__result == null) return;
             if (!IsCampOpen) return; // Only capture when opened from camp
-            _campMissionWindow = __result;
             _missionSelector = __result.missionListSelector;
             _missionListBase = null;
             _missionState.Reopen();
@@ -118,10 +116,10 @@ namespace SO2RAccess
                     var wc = guiMgr.GetWindow(UIDefine.WindowType.Mission);
                     if (wc != null)
                     {
-                        _campMissionWindow = wc.TryCast<UIMissionWindow>();
-                        if (_campMissionWindow != null)
+                        var window = wc.TryCast<UIMissionWindow>();
+                        if (window != null)
                         {
-                            _missionSelector = _campMissionWindow.missionListSelector;
+                            _missionSelector = window.missionListSelector;
                             DebugLogger.LogState("CampMission: found window via GetWindow.");
                             return;
                         }
@@ -131,7 +129,6 @@ namespace SO2RAccess
                 var found = UnityEngine.Object.FindObjectOfType<UIMissionWindow>();
                 if (found != null)
                 {
-                    _campMissionWindow = found;
                     _missionSelector = found.missionListSelector;
                     DebugLogger.LogState("CampMission: found window via FindObjectOfType.");
                 }

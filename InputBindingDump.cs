@@ -13,10 +13,8 @@ namespace SO2RAccess
     /// them for clashes. Runs each time debug mode (F12) is switched on, so it
     /// always reflects the player's current in-game key config.
     ///
-    /// This is also the foundation of the future rebinding clash checker:
-    /// <see cref="FindKeyboardClashes"/> is a pure function over
-    /// <see cref="ModKeys"/> plus the live game bindings, and will be reused
-    /// verbatim by the rebinding UI to warn before a key is accepted.
+    /// <see cref="GameActionsForKey"/> also serves players: the rebinding menu
+    /// uses it to warn when a new key already has a game function.
     /// </summary>
     internal static class InputBindingDump
     {
@@ -72,26 +70,6 @@ namespace SO2RAccess
             {
                 MelonLogger.Error($"[BINDDUMP] Dump failed: {ex}");
             }
-        }
-
-        /// <summary>
-        /// Finds every mod keyboard binding whose key is also bound to a game
-        /// action right now. Empty list = all free. Null-safe: returns an empty
-        /// list when the game's binding data is not loaded yet.
-        /// </summary>
-        public static List<(ModAction Mod, GameInputManager.InputAction Game, Key Key)> FindKeyboardClashes()
-        {
-            var clashes = new List<(ModAction, GameInputManager.InputAction, Key)>();
-            var keyboardMap = BuildGameKeyboardMap(logEachBinding: false);
-            if (keyboardMap == null) return clashes;
-
-            foreach (var binding in ModKeys.AllKeyboard)
-            {
-                if (keyboardMap.TryGetValue(binding.Value, out var gameActions))
-                    foreach (var gameAction in gameActions)
-                        clashes.Add((binding.Key, gameAction, binding.Value));
-            }
-            return clashes;
         }
 
         /// <summary>

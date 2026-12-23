@@ -47,13 +47,11 @@ namespace SO2RAccess
         DebugObstacleScan,     // F5
         DebugCollisionTrace,   // F6
         DebugRouteAuditor,     // F7
-        DebugCharaWallScan,    // F8
         DebugGridBake,         // F9
         DebugTravelMask,       // F10
         DebugPathDiagnostics,  // F11
         DebugTextDump,         // Semicolon — dump every visible on-screen text
         DebugFishingBake,      // Insert — bake the world map fishing stands
-        DebugGateWallPatch,    // Delete — restore town-gate walls in the active grid
     }
 
     /// <summary>
@@ -127,13 +125,11 @@ namespace SO2RAccess
             { ModAction.DebugObstacleScan,    Key.F5 },
             { ModAction.DebugCollisionTrace,  Key.F6 },
             { ModAction.DebugRouteAuditor,    Key.F7 },
-            { ModAction.DebugCharaWallScan,   Key.F8 },
             { ModAction.DebugGridBake,        Key.F9 },
             { ModAction.DebugTravelMask,      Key.F10 },
             { ModAction.DebugPathDiagnostics, Key.F11 },
             { ModAction.DebugTextDump,        Key.Semicolon },
             { ModAction.DebugFishingBake,     Key.Insert },
-            { ModAction.DebugGateWallPatch,   Key.Delete },
         };
 
         private static readonly Dictionary<ModAction, ModKeyContext> _contexts = new Dictionary<ModAction, ModKeyContext>
@@ -163,13 +159,11 @@ namespace SO2RAccess
             { ModAction.DebugObstacleScan,    ModKeyContext.DebugOnly },
             { ModAction.DebugCollisionTrace,  ModKeyContext.DebugOnly },
             { ModAction.DebugRouteAuditor,    ModKeyContext.DebugOnly },
-            { ModAction.DebugCharaWallScan,   ModKeyContext.DebugOnly },
             { ModAction.DebugGridBake,        ModKeyContext.DebugOnly },
             { ModAction.DebugTravelMask,      ModKeyContext.DebugOnly },
             { ModAction.DebugPathDiagnostics, ModKeyContext.DebugOnly },
             { ModAction.DebugTextDump,        ModKeyContext.DebugOnly },
             { ModAction.DebugFishingBake,     ModKeyContext.DebugOnly },
-            { ModAction.DebugGateWallPatch,   ModKeyContext.DebugOnly },
         };
 
         /// <summary>

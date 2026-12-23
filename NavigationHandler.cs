@@ -108,9 +108,6 @@ namespace SO2RAccess
         /// </summary>
         private const float ArrivalVerticalTolerance = 2.0f;
 
-        /// <summary>Rotation speed in degrees per second while auto-walking.</summary>
-        private const float AutoWalkTurnSpeed = 720f;
-
         /// <summary>Max distance to snap a world position onto the NavMesh surface.</summary>
         private const float NavMeshSampleRadius = 5f;
 
@@ -197,15 +194,9 @@ namespace SO2RAccess
         private int  _currentItemIndex;
 
         private bool      _isAutoWalking;
-        private float     _autoWalkSpeed;   // queried for world map movement via GetMoveSpeed(true)
         private Vector3   _autoWalkTarget;
         private string    _autoWalkLabel;
 
-        /// <summary>Last auto-walk target position (for diagnostics).</summary>
-        public static Vector3? LastAutoWalkTarget { get; private set; }
-
-        /// <summary>Last auto-walk target label (for diagnostics).</summary>
-        public static string LastAutoWalkLabel { get; private set; }
         /// <summary>
         /// Live transform of the current auto-walk target.
         /// Null for exits and when the target has no live reference.
@@ -239,18 +230,6 @@ namespace SO2RAccess
         /// </summary>
         private bool _autoWalkIsCounter;
 
-        /// <summary>
-        /// Reference to the FieldEventCollision when auto-walking to an event.
-        /// Used to call StartEvent() directly when the NavMesh path ends short
-        /// of the trigger zone (transform.position bypasses Unity physics).
-        /// </summary>
-        private FieldEventCollision _autoWalkEventRef;
-
-        /// <summary>
-        /// Collider bounds of the event trigger zone. Used to verify the player
-        /// is near the trigger edge before calling StartEvent().
-        /// </summary>
-        private Bounds? _autoWalkTriggerBounds;
         /// <summary>
         /// Optional position to face on arrival (e.g. water center for fishing spots).
         /// </summary>
@@ -708,7 +687,7 @@ namespace SO2RAccess
                 // immediately. Without this, climbing stairs near a target causes
                 // premature arrival (Y crosses threshold while XZ is already close).
                 if (_autoWalkDifferentFloor &&
-                    Mathf.Abs(_autoWalkTarget.y - playerPos.y) <= FloorChangeThreshold)
+                    IsOnTargetLevel(playerPos.y, _autoWalkTarget))
                 {
                     float guardDx = _autoWalkTarget.x - playerPos.x;
                     float guardDz = _autoWalkTarget.z - playerPos.z;
@@ -748,7 +727,8 @@ namespace SO2RAccess
                 // Announce arrival ONLY when genuinely at the real target — never
                 // while standing on a different floor than the target.
                 bool atTarget = targetDist <= arrivalRadius
-                    && Mathf.Abs(_autoWalkTarget.y - playerPos.y) <= ArrivalVerticalTolerance;
+                    && Mathf.Abs(_autoWalkTarget.y - playerPos.y) <= ArrivalVerticalTolerance
+                    && IsOnTargetLevel(playerPos.y, _autoWalkTarget);
                 if (atTarget)
                 {
                     // Face toward FacePosition if set (e.g. water center), else target.
@@ -1308,12 +1288,6 @@ namespace SO2RAccess
         }
 
         /// <summary>
-        /// Per-frame late update — currently unused; kept as a hook point for future needs.
-        /// Animation is handled by the game's own movement pipeline via GetLeftStick injection.
-        /// </summary>
-        public void LateUpdate() { }
-
-        /// <summary>
         /// Builds the honest "cannot reach {label}, N meters {compass}" message for
         /// the current auto-walk target, picking the above/below variant when the
         /// vertical gap exceeds <see cref="ArrivalVerticalTolerance"/>.
@@ -1355,7 +1329,8 @@ namespace SO2RAccess
                 ? InteractableArrivalRadius : AutoWalkArrivalRadius;
 
             return horizDist <= radius
-                && Mathf.Abs(vertGap) <= ArrivalVerticalTolerance;
+                && Mathf.Abs(vertGap) <= ArrivalVerticalTolerance
+                && IsOnTargetLevel(playerPos.y, real);
         }
 
         /// <summary>

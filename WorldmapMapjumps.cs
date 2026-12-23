@@ -9,8 +9,8 @@ namespace SO2RAccess
     /// The world map's location entrances as ONE shared scene scan: every
     /// <c>FieldMapjumpCollision</c> with its ground-level trigger colliders (the
     /// "Press X to enter" rings). Town-wide detection volumes (tall colliders)
-    /// are never rings. Shared by the nav-list reachability cache, the
-    /// safe-exit picker and the fishing stand bake so all three agree on what
+    /// are never rings. Shared by the nav-list reachability cache
+    /// and the fishing stand bake so both agree on what
     /// counts as an entrance.
     /// </summary>
     public static class WorldmapMapjumps
@@ -154,15 +154,6 @@ namespace SO2RAccess
         {
             float? d = NearestRingDistance(mapjumps, pos, out string label);
             return d.HasValue ? $"ring {label} {d.Value:F1} m" : "no ring data";
-        }
-
-        /// <summary>True when the point is within <see cref="RingWedgeMeters"/> of an entrance ring.</summary>
-        public static bool IsAtRing(
-            IReadOnlyList<(FieldmapID fieldmapID, Vector3 position, List<Collider> rings)> mapjumps,
-            Vector3 pos)
-        {
-            float? d = NearestRingDistance(mapjumps, pos, out _);
-            return d.HasValue && d.Value <= RingWedgeMeters;
         }
 
         /// <summary>

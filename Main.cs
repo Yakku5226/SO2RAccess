@@ -212,15 +212,13 @@ namespace SO2RAccess
 
         /// <summary>
         /// Called every frame after all Unity Update() calls complete.
-        /// Used to set walk animation during auto-walk — LateUpdate guarantees
-        /// we run after the game has finished its own animation state updates.
+        /// Speaks deferred dialogue: by now the game has decided whether the line is voiced.
         /// </summary>
         public override void OnLateUpdate()
         {
             if (!_gameReady) return;
             DialogueHandler.ProcessPendingDialogue();
             DialogueHandler.UpdateSkipAhead();
-            _navigationHandler.LateUpdate();
         }
 
         private bool CheckGameReady()
@@ -296,7 +294,6 @@ namespace SO2RAccess
             _battleCounterHandler.ApplyPatches(_harmony);
             _shopHandler.ApplyPatches(_harmony);
             _guildHandler.ApplyPatches(_harmony);
-            _enemyProximityHandler.ApplyPatches(_harmony);
             _manualNavHandler.ApplyPatches(_harmony);
             _gameOverHandler.ApplyPatches(_harmony);
             _saveNotificationHandler.ApplyPatches(_harmony);
@@ -316,9 +313,6 @@ namespace SO2RAccess
             _cookingMasterHandler.ApplyPatches(_harmony);
             _listSelectionHandler.ApplyPatches(_harmony);
             _languageHandler.ApplyPatches(_harmony);
-
-            // Log-only diagnostics for docs/review-2026-09-19.md (temporary).
-            ReviewProbes.ApplyPatches(_harmony);
         }
 
         /// <summary>
@@ -365,6 +359,7 @@ namespace SO2RAccess
                 DebugMode = !DebugMode;
                 ScreenReader.Say(Loc.Get(DebugMode ? "debug_on" : "debug_off"));
                 MelonLogger.Msg($"Debug mode {(DebugMode ? "enabled" : "disabled")}.");
+                if (!DebugMode) WorldmapStreamingDiagnostics.StopIfTracking();
                 if (DebugMode)
                 {
                     // Dump the game's live bindings + mod key clash check each
@@ -775,7 +770,6 @@ namespace SO2RAccess
             _listSelectionHandler.Update();
             _subtitleHandler.Update();
             _movieDescriptionHandler.Update();
-            ReviewProbes.Update();
         }
 
         #endregion

@@ -189,8 +189,8 @@ namespace SO2RAccess
             _wmStuckTimer = 0f;
             _wmLastStuckCheckPos = playerPos;
             _wmDiagTimer = 0f;
-            // _wmRecalcCount and _wmBlockedPositions are kept so the walk
-            // remembers previously stuck areas.
+            // _wmBlockedPositions is kept so the walk remembers previously stuck
+            // areas; planning the route has reset _wmRecalcCount.
             ScreenReader.Say(Loc.Get("nav_autowalk_resuming", _autoWalkLabel));
             DebugLogger.LogState(
                 $"NAV auto-walk resumed. target={_autoWalkLabel} " +

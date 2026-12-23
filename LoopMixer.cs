@@ -109,12 +109,6 @@ namespace SO2RAccess
 
         #region Public API
 
-        /// <summary>Number of voices currently mixed (including ones fading out).</summary>
-        public static int ActiveVoiceCount { get { lock (_lock) { return _voices.Count; } } }
-
-        /// <summary>True while the waveOut device is open and streaming.</summary>
-        public static bool IsPlaying => _playing;
-
         /// <summary>True when the cue's WAV is available to play.</summary>
         public static bool IsCueAvailable(string cue) => SoundBank.IsAvailable(cue);
 

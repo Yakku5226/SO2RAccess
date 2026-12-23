@@ -52,9 +52,6 @@ namespace SO2RAccess
         private Dictionary<IntPtr, string> _iconCategoryMap;
 
         // Hook data caches (static, written by hook postfixes)
-        private static int _cachedHp, _cachedHpMax;
-        private static bool _cachedIsEnemy;
-        private static int _cachedMp, _cachedMpMax;
         private static List<CachedElemental> _cachedElementals;
         private static List<CachedBuff> _cachedAllBuffs;
         private static string _cachedTargetName;
@@ -83,7 +80,7 @@ namespace SO2RAccess
 
         /// <summary>
         /// Registers Harmony postfixes on UIBattlePauseCharacterPresenter methods
-        /// to capture HP, MP, elemental, and buff data when the game populates them.
+        /// to capture the name, elemental and buff data when the game populates them.
         /// </summary>
         public void ApplyPatches(HarmonyLib.Harmony harmony)
         {
@@ -103,26 +100,6 @@ namespace SO2RAccess
                 RuntimeHelpers.RunClassConstructor(typeof(CharacterParameter).TypeHandle);
                 RuntimeHelpers.RunClassConstructor(typeof(BattleEnemyParameter).TypeHandle);
                 RuntimeHelpers.RunClassConstructor(typeof(ElementResistanceType).TypeHandle);
-
-                // Hook SetHp — CallerCount(3)
-                var setHp = AccessTools.Method(typeof(UIBattlePauseCharacterPresenter),
-                    nameof(UIBattlePauseCharacterPresenter.SetHp));
-                if (setHp != null)
-                {
-                    harmony.Patch(setHp,
-                        postfix: new HarmonyMethod(typeof(BattlePauseHandler),
-                            nameof(SetHp_Postfix)));
-                }
-
-                // Hook SetMp — CallerCount(1)
-                var setMp = AccessTools.Method(typeof(UIBattlePauseCharacterPresenter),
-                    nameof(UIBattlePauseCharacterPresenter.SetMp));
-                if (setMp != null)
-                {
-                    harmony.Patch(setMp,
-                        postfix: new HarmonyMethod(typeof(BattlePauseHandler),
-                            nameof(SetMp_Postfix)));
-                }
 
                 // Hook SetElemental — CallerCount(2)
                 var setElemental = AccessTools.Method(typeof(UIBattlePauseCharacterPresenter),
@@ -167,33 +144,6 @@ namespace SO2RAccess
         #endregion
 
         #region Hook Postfixes
-
-        private static void SetHp_Postfix(int hp, int hpMax, bool isEnemy)
-        {
-            try
-            {
-                _cachedHp = hp;
-                _cachedHpMax = hpMax;
-                _cachedIsEnemy = isEnemy;
-            }
-            catch (Exception ex)
-            {
-                DebugLogger.LogState($"BattlePause.SetHp_Postfix error: {ex.Message}");
-            }
-        }
-
-        private static void SetMp_Postfix(int mp, int mpMax)
-        {
-            try
-            {
-                _cachedMp = mp;
-                _cachedMpMax = mpMax;
-            }
-            catch (Exception ex)
-            {
-                DebugLogger.LogState($"BattlePause.SetMp_Postfix error: {ex.Message}");
-            }
-        }
 
         private static void SetElemental_Postfix(
             Il2CppSystem.Collections.Generic.List<UIElementalData> dataList)
@@ -285,11 +235,6 @@ namespace SO2RAccess
 
         private static void ClearHookCaches()
         {
-            _cachedHp = 0;
-            _cachedHpMax = 0;
-            _cachedIsEnemy = false;
-            _cachedMp = 0;
-            _cachedMpMax = 0;
             _cachedElementals = null;
             _cachedAllBuffs = null;
             _cachedTargetName = null;
@@ -702,7 +647,6 @@ namespace SO2RAccess
 
         /// <summary>
         /// Builds status conditions tier from the character's buff/debuff list.
-        /// Reuses BattleTargetHandler's buff resolution logic.
         /// </summary>
         private string BuildStatusConditionsTier(BattleCharacter battleChar)
         {
@@ -710,13 +654,6 @@ namespace SO2RAccess
             {
                 var charParam = battleChar.BattleCharacterParameter?.CharacterParameter;
                 if (charParam == null) return null;
-
-                string statusStr = BattleTargetHandler.ResolveBuffDebuffs(charParam);
-                // ResolveBuffDebuffs wraps in Loc format — extract the inner text
-                // by calling it and stripping the trailing period from the Loc wrapper.
-                // Actually, ResolveBuffDebuffs returns null if empty, or "X." formatted.
-                // For the tier system we want the raw comma-separated list.
-                // Let's build our own from the raw buff list.
 
                 var buffList = charParam.GetBuffDebuffList(BuffDebuffType.INVALID);
                 if (buffList == null || buffList.Count == 0) return null;

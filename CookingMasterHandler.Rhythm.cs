@@ -332,12 +332,6 @@ namespace SO2RAccess
             _perfectBonus = false;
         }
 
-        private static bool IsAllDigits(string text)
-        {
-            foreach (char c in text) if (c < '0' || c > '9') return false;
-            return text.Length > 0;
-        }
-
         /// <summary>Screen left the rhythm game: speak anything not yet spoken and reset the pass.</summary>
         private static void EndRhythmScreen()
         {

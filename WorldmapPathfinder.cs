@@ -304,56 +304,6 @@ namespace SO2RAccess
         }
 
         /// <summary>
-        /// Finds the nearest grid cell passable for the given travel mode
-        /// and returns its world-space centre with the grid's baked ground
-        /// height. Default snap range matches the pathfinder's endpoint
-        /// snapping (~50m); callers that discard long snaps anyway (the
-        /// fishing shore sampler) pass a small <paramref name="maxSnapMeters"/>
-        /// so failed searches over open ocean stay cheap. Used by the nav
-        /// list to turn in-water targets (fishing spots) into shore points
-        /// the walk can actually arrive at. Returns false when no grid is
-        /// cached or nothing passable exists within range — callers keep
-        /// their original position then.
-        /// </summary>
-        public static bool TryGetNearestWalkableWorld(Vector3 world,
-            WorldmapTravelMode mode, out Vector3 walkable,
-            float maxSnapMeters = 50f)
-        {
-            walkable = world;
-            try
-            {
-                var fm = FieldManager.Instance;
-                if (fm == null || !fm.IsExistWorldGridData()) return false;
-                var grid = GetCachedGrid(fm.WorldmapID);
-                if (grid == null) return false;
-
-                byte modeBit = ModeSearchBit(grid, mode);
-                grid.WorldToGrid(world.x, world.z, out int ax, out int az);
-                ax = Mathf.Clamp(ax, 0, grid.GridW - 1);
-                az = Mathf.Clamp(az, 0, grid.GridH - 1);
-                if (!grid.IsPassable(ax, az, modeBit))
-                {
-                    int maxRings = Mathf.Max(1,
-                        Mathf.CeilToInt(maxSnapMeters / grid.CellSize));
-                    SnapToPassable(ref ax, ref az, grid, modeBit, maxRings);
-                }
-                if (!grid.IsPassable(ax, az, modeBit)) return false;
-
-                Vector3 wp = grid.GridToWorld(ax, az);
-                ushort hv = grid.Height[ax, az];
-                wp.y = hv >= 2 ? (hv / 100f) - 100f : world.y;
-                walkable = wp;
-                return true;
-            }
-            catch (Exception ex)
-            {
-                DebugLogger.LogState(
-                    $"NAV WM TryGetNearestWalkableWorld error: {ex.Message}");
-                return false;
-            }
-        }
-
-        /// <summary>
         /// Diagnostic: raw grid cell value + flags at a world position.
         /// Raw height: 0 = no ground, 1 = legacy baked obstacle,
         /// 2+ = ground with encoded height. Flags: per-mode blocked bits

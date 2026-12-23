@@ -42,8 +42,6 @@ namespace SO2RAccess
         private Transform _fieldResumeTransform;
         private Vector3? _fieldResumeFacePosition;
         private bool _fieldResumeIsCounter;
-        private FieldEventCollision _fieldResumeEventRef;
-        private Bounds? _fieldResumeTriggerBounds;
         private bool _fieldResumeIsFishing;
         private FieldmapID _fieldResumeMapId;
 
@@ -161,17 +159,13 @@ namespace SO2RAccess
             ClearGuideResume();
 
             _autoWalkTarget        = walkTarget;
-            _autoWalkLabel         = item.Label;
-            LastAutoWalkTarget     = walkTarget;
-            LastAutoWalkLabel      = item.Label;
+            _autoWalkLabel         = item.ArrivalLabel ?? item.Label;
             _autoWalkTransform     = item.LiveTransform; // may be null for exits
             _autoWalkIsCounter      = item.IsCounterNpc;
-            _autoWalkEventRef       = item.EventRef;
-            _autoWalkTriggerBounds  = item.TriggerBounds;
             _autoWalkFacePosition   = item.FacePosition;
             _autoWalkIsFishing      = item.IsFishing;
             _autoWalkCrossing       = item.Crossing;
-            _autoWalkDifferentFloor = Mathf.Abs(item.Position.y - playerPos.y) >= FloorChangeThreshold;
+            _autoWalkDifferentFloor = !IsOnTargetLevel(playerPos.y, item.Position);
             _autoWalkCategoryIndex = _currentCategoryIndex;
             _isAutoWalking       = true;
             _autoWalkArrived     = false;
@@ -200,28 +194,6 @@ namespace SO2RAccess
             // Close the list — the player is now running, not browsing. The
             // items stay so the beacons need not rebuild (see GamepadCloseNav).
             _isOpen = false;
-
-            // Query the player's actual run speed (used for world map movement
-            // and as a fallback). Field map movement is handled by the game's own
-            // pipeline via GetLeftStick injection — no manual speed needed.
-            try
-            {
-                var player = FieldManager.Instance?.GetControlPlayer();
-                if (player != null)
-                {
-                    _autoWalkSpeed = player.GetMoveSpeed(true);
-                    DebugLogger.LogState($"NAV auto-run: speed={_autoWalkSpeed:F1}");
-                }
-                else
-                {
-                    _autoWalkSpeed = 10.0f; // fallback if player unavailable
-                }
-            }
-            catch (Exception ex)
-            {
-                _autoWalkSpeed = 10.0f;
-                DebugLogger.LogState($"NAV AutoWalkTo: run setup failed: {ex.Message}");
-            }
 
             _spatialSensor.Reset(); // fresh wedge/obstacle state for this walk
 
@@ -269,8 +241,6 @@ namespace SO2RAccess
             _isAutoWalking         = false;
             _autoWalkArrived       = false;
             _autoWalkIsCounter      = false;
-            _autoWalkEventRef       = null;
-            _autoWalkTriggerBounds  = null;
             _autoWalkIsFishing      = false;
             _autoWalkCrossing       = CrossingKind.None;
             _autoWalkDifferentFloor = false;
@@ -279,7 +249,6 @@ namespace SO2RAccess
             _staticIsAutoWalking = false;
             _staticAutoWalkStickDir = Vector2.zero;
             _staticCameraStickX     = 0f;
-            _wmDirectMoveActive     = false;
             _wmFishCreepActive      = false;
             _pathCorners                = null;
             _pathCornerIndex            = 0;
@@ -337,8 +306,6 @@ namespace SO2RAccess
             _fieldResumeTransform     = _autoWalkTransform;
             _fieldResumeFacePosition  = _autoWalkFacePosition;
             _fieldResumeIsCounter     = _autoWalkIsCounter;
-            _fieldResumeEventRef      = _autoWalkEventRef;
-            _fieldResumeTriggerBounds = _autoWalkTriggerBounds;
             _fieldResumeIsFishing     = _autoWalkIsFishing;
             try { _fieldResumeMapId = FieldManager.Instance?.currentFieldmapID ?? FieldmapID.INVALID; }
             catch { _fieldResumeMapId = FieldmapID.INVALID; }
@@ -353,7 +320,6 @@ namespace SO2RAccess
             _fieldResumeBattleSeen = false;
             _fieldResumeFreeTimer  = 0f;
             _fieldResumeTransform  = null;
-            _fieldResumeEventRef   = null;
         }
 
         /// <summary>
@@ -458,15 +424,11 @@ namespace SO2RAccess
 
             _autoWalkTarget         = target;
             _autoWalkLabel          = _fieldResumeLabel;
-            LastAutoWalkTarget      = target;
-            LastAutoWalkLabel       = _fieldResumeLabel;
             _autoWalkTransform      = _fieldResumeTransform;
             _autoWalkIsCounter      = _fieldResumeIsCounter;
-            _autoWalkEventRef       = _fieldResumeEventRef;
-            _autoWalkTriggerBounds  = _fieldResumeTriggerBounds;
             _autoWalkFacePosition   = _fieldResumeFacePosition;
             _autoWalkIsFishing      = _fieldResumeIsFishing;
-            _autoWalkDifferentFloor = Mathf.Abs(target.y - playerPos.y) >= FloorChangeThreshold;
+            _autoWalkDifferentFloor = !IsOnTargetLevel(playerPos.y, target);
             _autoWalkCategoryIndex  = _fieldResumeCategoryIndex;
             _isAutoWalking          = true;
             _autoWalkArrived        = false;
@@ -480,9 +442,6 @@ namespace SO2RAccess
             _avoidanceAttempt           = 0;
             ResetLivelockState();
             _carveRefreshTimer          = CarverRefreshInterval; // first placement at once
-
-            try { _autoWalkSpeed = player.GetMoveSpeed(true); }
-            catch { _autoWalkSpeed = 10.0f; }
 
             string label = _autoWalkLabel;
             ClearFieldResume();
@@ -574,7 +533,6 @@ namespace SO2RAccess
             _staticIsAutoWalking = false;
             _staticAutoWalkStickDir = Vector2.zero;
             _staticCameraStickX  = 0f;
-            _wmDirectMoveActive  = false;
             _wmFishCreepActive   = false;
             _isAvoidingObstacle  = false;
             _pathCorners         = null;
@@ -666,12 +624,6 @@ namespace SO2RAccess
             return angle;
         }
 
-        /// <summary>
-        /// Checks whether a complete NavMesh path exists between two world positions.
-        /// Both positions are snapped to the nearest NavMesh surface within
-        /// <see cref="NavMeshSampleRadius"/> before path calculation.
-        /// Returns true as a fallback if NavMesh is unavailable (scene has none).
-        /// </summary>
         /// <summary>
         /// Samples the NavMesh at <paramref name="pos"/> with floor-awareness.
         /// First tries the full <see cref="NavMeshSampleRadius"/>. If the result
@@ -1118,6 +1070,12 @@ namespace SO2RAccess
             {
                 corners = islandCorners;
             }
+            // A chosen puzzle room next door, when the shortest way would cut
+            // through a third room (RoomPuzzle.cs).
+            else if (!isCounter && TryRoomRoute(playerPos, targetPos, out var roomCorners))
+            {
+                corners = roomCorners;
+            }
             // 0. After a stuck on a NavMesh path: the recorded route first, when
             //    there is a proven one (see _preferTraversalRoute).
             else if (_preferTraversalRoute && !isCounter && UseTraversal() &&
@@ -1148,7 +1106,7 @@ namespace SO2RAccess
                 //     a stairway without NavMesh was pinned to the ground below it
                 //     (Maze of Tribulations B2, 2026-12-23).
                 else if (!isCounter && corners.Length > 0
-                    && Mathf.Abs(corners[corners.Length - 1].y - targetPos.y) >= FloorChangeThreshold
+                    && !IsOnTargetLevel(corners[corners.Length - 1].y, targetPos)
                     && TryRightFloorRoute(playerPos, targetPos, corners[corners.Length - 1].y,
                         out var rightFloor, out bool walked, out unverifiedFrom))
                 {

@@ -100,7 +100,7 @@ namespace SO2RAccess
         /// The goal set to plan with for <paramref name="target"/>: the full
         /// entrance-ring set when the target is one of its points (the first
         /// plan, a battle resume and a stuck recalc all pass a ring point),
-        /// otherwise the target alone (fishing stands, safe exits, chests).
+        /// otherwise the target alone (fishing stands, chests).
         /// </summary>
         private IReadOnlyList<Vector3> WmRouteGoals(Vector3 target)
         {
@@ -326,12 +326,6 @@ namespace SO2RAccess
         }
 
 
-        /// <summary>
-        /// Calculates a world map path using the CalcHeight-based A* pathfinder.
-        /// When starting near a town, routes to a safe exit point first.
-        /// When targeting a location, routes to a safe approach point.
-        /// Falls back to a single-waypoint straight line if pathfinding fails.
-        /// </summary>
         /// <summary>The exact goal the current world-map path was computed
         /// for (the entrance RING POINT for locations, not the town-centre
         /// symbol). Stuck-recalcs and battle resumes MUST re-plan to this —
@@ -345,10 +339,14 @@ namespace SO2RAccess
         /// (0.50m clearance) — i.e. it threads body-width pinches. Read by the
         /// fishing stand selection to prefer stands with comfort-tier routes.
         /// (WorldmapPathfinder.LastPathUsedFloorTier reflects only the LAST
-        /// FindPath call, which may be a dropped safe-exit leg or re-plan.)
+        /// FindPath call, which may be a dropped re-plan.)
         /// </summary>
         private bool _wmLastRouteFloorTier;
 
+        /// <summary>
+        /// Plans a world map route with the grid pathfinder and stores it. Falls back
+        /// to a single-waypoint straight line if pathfinding fails.
+        /// </summary>
         private bool WorldmapCalculateAndStorePath(Vector3 playerPos, Vector3 targetPos,
             bool keepBlockedPositions = false, bool skipComfortTier = false)
         {

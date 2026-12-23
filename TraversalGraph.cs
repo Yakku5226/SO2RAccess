@@ -491,7 +491,6 @@ namespace SO2RAccess
         private (int, int) HashKey(Vector3 p) =>
             (Mathf.FloorToInt(p.x / HashCell), Mathf.FloorToInt(p.z / HashCell));
 
-        /// <summary>Nearest node within radius (XZ), or -1. yLimit caps the Y difference.</summary>
         /// <summary>Distance in the XZ plane, ignoring height.</summary>
         private static float HorizontalDistance(Vector3 a, Vector3 b)
         {
@@ -507,6 +506,7 @@ namespace SO2RAccess
             return n / 2;
         }
 
+        /// <summary>Nearest node within radius (XZ), or -1. yLimit caps the Y difference.</summary>
         private int FindNearest(Vector3 pos, float radius, float yLimit, int maxIndex = int.MaxValue)
         {
             int best = -1; float bestD = radius;

@@ -77,10 +77,6 @@ namespace SO2RAccess
         private static readonly HashSet<string> _streamedParents = new HashSet<string>();
         private static readonly HashSet<string> _streamedScenes = new HashSet<string>();
 
-        /// <summary>Whether the F6 trace is currently running (exposed so a
-        /// future force-load bake step can refuse to run mid-trace).</summary>
-        public static bool IsTracking => _tracking;
-
         /// <summary>F6 entry point: starts the trace on first press, stops
         /// and summarizes on the second. World map only.</summary>
         public static void Toggle()
@@ -187,6 +183,12 @@ namespace SO2RAccess
                 ScreenReader.Say("Streaming trace failed to start. Check log.");
                 _known = null;
             }
+        }
+
+        /// <summary>Ends a running trace when debug mode is switched off, or it would go on by itself later.</summary>
+        public static void StopIfTracking()
+        {
+            if (_tracking) StopTracking("debug mode off");
         }
 
         private static void StopTracking(string reason)

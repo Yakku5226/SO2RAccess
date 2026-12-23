@@ -107,6 +107,7 @@ namespace SO2RAccess
                 _traversal.RecordPosition(playerPos);
                 TrackTeleport(fm, playerPos);
                 TrackFlowerPuzzle(fm);
+                TrackRoomPuzzle(fm);
 
                 _traversalSaveTimer += Time.deltaTime;
                 if (_traversalSaveTimer >= 10f)

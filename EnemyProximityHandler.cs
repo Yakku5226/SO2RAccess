@@ -168,15 +168,6 @@ namespace SO2RAccess
             StopVoice();
         }
 
-        /// <summary>
-        /// Applies Harmony patches. This handler is polling-only — no patches needed.
-        /// Included for interface consistency with other handlers.
-        /// </summary>
-        public void ApplyPatches(HarmonyLib.Harmony harmony)
-        {
-            // No Harmony patches required — all data is read via polling.
-        }
-
         #endregion
 
         #region Private Methods

@@ -85,6 +85,13 @@ namespace SO2RAccess
                         listable = false;
                         puzzleNote = " lamp of a colour panel: the panel is listed";
                     }
+                    // The rooms of the "every room once" puzzle are listed by
+                    // BuildPuzzleRooms (RoomPuzzle.cs).
+                    if (typeName == "FieldGimmick13")
+                    {
+                        listable = false;
+                        puzzleNote = " puzzle room: listed by BuildPuzzleRooms";
+                    }
                     string identity   = null;
                     string noteKey    = null;
                     string group      = null;

@@ -13,12 +13,6 @@ namespace SO2RAccess
     public partial class NavigationHandler
     {
         #region Private — Build
-        /// <summary>
-        /// Display name of a world map symbol: its locality's name through the
-        /// TextManager, else the symbol's own name, else "Location {index}".
-        /// Shared by the nav list and the bake survey so both name a town the
-        /// same way.
-        /// </summary>
         /// <summary>True when the game has spawned a map icon for this locality (what a sighted player sees).</summary>
         private static bool HasRuntimeSymbol(WorldmapSymbol[] runtimeSymbols, LocalityID localityID)
         {
@@ -38,6 +32,12 @@ namespace SO2RAccess
             return false;
         }
 
+        /// <summary>
+        /// Display name of a world map symbol: its locality's name through the
+        /// TextManager, else the symbol's own name, else "Location {index}".
+        /// Shared by the nav list and the bake survey so both name a town the
+        /// same way.
+        /// </summary>
         internal static string ResolveWorldmapSymbolName(ParameterManager pm, TextManager tm,
             ConstWorldmapSymbolParameter sym, int index)
             => ResolveWorldmapSymbolName(pm, tm, sym, index, out _);

@@ -195,7 +195,6 @@ namespace SO2RAccess
 
             DebugLogger.LogState($"BonusGauge: battle entered, level={level}, ratio={ratio:F2}, "
                 + $"active=[{string.Join(", ", _activeBuffs)}].");
-            ReviewProbes.LogBonusRows(bm, level, _allBuffTypes);
 
             if (level > 0 && ModSettings.BonusGaugeLevelAnnounceEnabled)
                 ScreenReader.SayQueued(Loc.Get("bonus_gauge_level", level));
@@ -244,7 +243,6 @@ namespace SO2RAccess
 
             DebugLogger.LogState($"BonusGauge: level {level} settled, gained=[{string.Join(", ", gained)}], "
                 + $"active=[{string.Join(", ", now)}].");
-            ReviewProbes.LogBonusRows(bm, level, _allBuffTypes);
 
             if (!ModSettings.BonusGaugeLevelAnnounceEnabled) return;
 

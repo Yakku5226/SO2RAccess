@@ -1550,7 +1550,7 @@ its cells, but region matching rejects them and the proof finds no anchor in the
 Tools that stay: F10 `[WMTruth]` (FOCUS = nearest stand + neighbours, `seen:` = every collider
 within 1 m on any layer), `SaveGrid` backup to `worldmap_<map>.previous.grid`, scratchpad `grid_diff.py`.
 (11) **Resolution chosen (same evening): the walk grid stays as validated in July; the fishing proof
-carries the fix.** A gate-wall patch of the grid (`WorldmapGridGatePatch`, Delete key) was built, applied
+carries the fix.** A gate-wall patch of the grid (`WorldmapGridGatePatch`, Delete key; code removed 2026-12-23) was built, applied
 and REVERTED: an offline flood on both grids showed it removes the comfort tier of validated roads (Marze →
 Krosse Cave, Krosse → Harley) because July's comfort network crossed gate boxes through the erased wall
 cells; the fixed F9 clearing pass (`FlagBunnySealed`, seals only) stays for future bakes. Removing the
@@ -1826,3 +1826,10 @@ A postfix on `UITitleMenuSelector.OnInput` also fired while the camp enemy list 
 - MF_0048_18A (Phynal 8F) also has an `ev_shortcutdoor_01`; the middle of all its wall boxes is (0,0,30), which is NOT a doorway. Judge each box by itself (`NavigationHandler.ShortcutDoors.cs`). Its switch (code name `shortcut_switch`, event `OpenShortcut`) is at (5.1,30).
 - MF_0051_01A (Maze of Tribulations B1): `ev_leverdoor_01` (scene path Map/BG/Gimmick, leaves `LeftDoor`/`RightDoor`, wall boxes on layer 22) at about (0,52.5); the NavMesh ignores it. Opened by the CHECK object with code name `lever` (event `CheckLever`) at (2.9,53.2), which disappears after use. `NPC_0051_01a_STONEBOARD_01` at (-5.7,-29.7) is another CHECK object, by its name a tablet.
 - Mod: `NavigationHandler.ColourDoors.cs`, `NavigationHandler.ShortcutDoors.cs`.
+
+## 30. "Every Room Once" Puzzle: FieldGimmick13 (2026-12-23, Maze of Tribulations B3, MF_0051_03A)
+
+- Rules (walkthroughs): 16 rooms, 4 x 4. Each room has a panel in the floor pattern of the entrance room; entering a room turns it red, entering it again yellow. All red = door opens. Going back to B2 resets it.
+- `ParameterManager.GetGimmick13ColParameterList(FieldmapID)`: one row per room (`GimmickID`, `PanelName`, `ColPosition`, `ColSize`, `ColDirection`). `GetGimmick13Parameter(map)`: `ScenarioFlag`, `doorName`.
+- `FieldGimmickManager.fieldGimmick13Controller`: `passingFlag` (`BitFlag`, `GetBit(uint)`, `flagCount`), `prevGimmickID`. Live objects `FieldGimmick13` (`GimmickID`, `PanelObject`).
+- NOT YET CONFIRMED IN GAME: that a set bit means red, which ID is bit 0, that the boxes cover whole rooms. The mod logs all of it as `NAV:ROOM`.

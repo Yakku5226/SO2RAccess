@@ -11,9 +11,6 @@ namespace SO2RAccess
         /// </summary>
         public static void LoadGaugeBreakSound(string fileName) => _gaugeBreakCue.Load(fileName);
 
-        /// <summary>Returns true if the gauge break sound was loaded successfully.</summary>
-        public static bool IsGaugeBreakSoundLoaded => _gaugeBreakCue.IsLoaded;
-
         /// <summary>Plays the gauge break cue at the bonus gauge sound volume.</summary>
         public static void PlayGaugeBreakCue() => _gaugeBreakCue.Play(ModSettings.BonusGaugeSoundVolume);
     }

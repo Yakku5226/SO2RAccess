@@ -43,9 +43,6 @@ namespace SO2RAccess
         private static bool _questActive = false;
         private static int _questLast = -1;
 
-        /// <summary>True while the guild mission window is open.</summary>
-        public static bool IsGuildOpen => _guildOpen;
-
         #endregion
 
         #region Patches

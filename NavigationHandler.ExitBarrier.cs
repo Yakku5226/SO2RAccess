@@ -112,6 +112,36 @@ namespace SO2RAccess
         /// <summary>Exit trigger boxes last seen on <see cref="_knownExitMapId"/>, without margin.</summary>
         private readonly List<Bounds> _knownExitBoxes = new List<Bounds>();
 
+        /// <summary>How far the feet may be above an exit's trigger box, or the head below it (m).</summary>
+        private const float ExitLevelSlack = 0.25f;
+
+        /// <summary>Height of the player's body (m).</summary>
+        private const float PlayerBodyHeight = 1.6f;
+
+        /// <summary>
+        /// True when someone standing at height <paramref name="feetY"/> is on the
+        /// target's level. An exit must also be touchable from there: the stairs from
+        /// Maze of Tribulations B2 to B3 run under the room's floor, only 1.9 m down,
+        /// and walks ended on top of them as "arrived" (2026-12-23). Checked against
+        /// the walked routes at 102 known exits: only that one is affected.
+        /// </summary>
+        private bool IsOnTargetLevel(float feetY, Vector3 target)
+        {
+            if (Mathf.Abs(target.y - feetY) >= FloorChangeThreshold) return false;
+            if (_isWorldmap) return true;
+
+            FieldmapID mapId = FieldManager.Instance?.currentFieldmapID ?? FieldmapID.INVALID;
+            if (mapId != _knownExitMapId) CollectMapExitZones(0f);
+            if (mapId != _knownExitMapId) return true;
+            foreach (var box in _knownExitBoxes)
+            {
+                if (box.Contains(target))
+                    return feetY <= box.max.y + ExitLevelSlack
+                        && feetY + PlayerBodyHeight >= box.min.y - ExitLevelSlack;
+            }
+            return true;
+        }
+
         /// <summary>Map the remembered exit boxes belong to.</summary>
         private FieldmapID _knownExitMapId = FieldmapID.INVALID;
 
