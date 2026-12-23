@@ -6,16 +6,14 @@ using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
-    /// <summary>
-    /// World map fishing arrival, part two: the creep to a remembered real bubble
-    /// (<see cref="WorldmapBubbleMemory"/>) and, when the water creep and the facing
-    /// sweep found nothing, a search along the shore in lanes beside the creep line.
-    /// Why: the bake's stand test cannot use the game's player check, and at the
-    /// Lacuer east lake the bubble zone lay 7 m BESIDE the stand's creep line with
-    /// the same facing (log 2026-09-19 16:17). Whatever the search finds is saved by
-    /// the bubble memory, so it runs at most once per spot.
-    /// </summary>
-    public partial class NavigationHandler
+    // World map fishing arrival, part two: the creep to a remembered real bubble
+    // (<see cref="WorldmapBubbleMemory"/>) and, when the water creep and the facing
+    // sweep found nothing, a search along the shore in lanes beside the creep line.
+    // Why: the bake's stand test cannot use the game's player check, and at the
+    // Lacuer east lake the bubble zone lay 7 m BESIDE the stand's creep line with
+    // the same facing (log 2026-09-19 16:17). Whatever the search finds is saved by
+    // the bubble memory, so it runs at most once per spot.
+    internal sealed partial class WorldmapWalker
     {
         #region Remembered bubble
 
@@ -234,8 +232,8 @@ namespace SO2RAccess
             string label = _ctx.AutoWalkLabel;
             DebugLogger.LogState(
                 $"NAV WM fishing: stand reached while mounted ({WorldmapTravel.CurrentMode()}) — no bubble possible, asking to dismount.");
-            StopAutoWalk();
-            AnnounceArrival(Loc.Get("nav_autowalk_arrived_fish_mounted", label));
+            _ctx.Nav.StopAutoWalk();
+            _ctx.Nav.AnnounceArrival(Loc.Get("nav_autowalk_arrived_fish_mounted", label));
         }
 
         /// <summary>The honest end of a fishing arrival that never got the bubble.</summary>
@@ -245,8 +243,8 @@ namespace SO2RAccess
             string label = _ctx.AutoWalkLabel;
             float shortBy = _wmFishStandShortMeters;
             LogFishingArrivalDiag(player, diagContext);
-            StopAutoWalk();
-            AnnounceArrival(Loc.Get(FishingNoPromptKey(shortBy), label, shortBy.ToString("F1")));
+            _ctx.Nav.StopAutoWalk();
+            _ctx.Nav.AnnounceArrival(Loc.Get(FishingNoPromptKey(shortBy), label, shortBy.ToString("F1")));
         }
 
         #endregion

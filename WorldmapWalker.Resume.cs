@@ -5,16 +5,14 @@ using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
-    /// <summary>
-    /// World map auto-walk resume after a battle. Mirrors the field-map resume
-    /// (NavigationHandler.AutoWalk.cs): an interrupted walk is only resumed when
-    /// a battle was actually seen; any other interruption (fast-travel window,
-    /// dialogue, menu) is discarded after a short grace period. Before this
-    /// classification existed, confirming a fast travel mid-walk fired the resume
-    /// during the map transition and spoke "grid not found" / "cannot reach"
-    /// (2026-09-17 log).
-    /// </summary>
-    public partial class NavigationHandler
+    // World map auto-walk resume after a battle. Mirrors the field-map resume
+    // (NavigationHandler.AutoWalk.cs): an interrupted walk is only resumed when
+    // a battle was actually seen; any other interruption (fast-travel window,
+    // dialogue, menu) is discarded after a short grace period. Before this
+    // classification existed, confirming a fast travel mid-walk fired the resume
+    // during the map transition and spoke "grid not found" / "cannot reach"
+    // (2026-09-17 log).
+    internal sealed partial class WorldmapWalker
     {
         /// <summary>True once a battle was observed while the resume is pending.</summary>
         private bool _wmResumeBattleSeen;
@@ -46,7 +44,7 @@ namespace SO2RAccess
         /// Saves the current world map auto-walk so it can be resumed after a
         /// battle, then cancels the walk. Called when the field stops being free.
         /// </summary>
-        private void SaveWorldmapResume()
+        internal void SaveWorldmapResume()
         {
             _wmResumeActive = true;
             // A blip right after a battle resume is the post-battle return
@@ -68,20 +66,7 @@ namespace SO2RAccess
             DebugLogger.LogState(
                 $"NAV worldmap: interrupted, saving resume for '{_ctx.AutoWalkLabel}'" +
                 (_wmResumeBattleSeen ? " (within the post-battle carry window)." : "."));
-            CancelAutoWalk();
-        }
-
-        /// <summary>
-        /// Drops every walk or directions waiting for the end of a battle. Called when
-        /// the battle was lost: a save loaded next must not start the old walk.
-        /// </summary>
-        public void DropPendingResumes(string reason)
-        {
-            if (!_wmResumeActive && !_fieldResumePending && !_ctx.Guide._guideResumePending) return;
-            DebugLogger.LogState($"NAV: pending resumes dropped ({reason}).");
-            ClearWorldmapResume();
-            ClearFieldResume();
-            _ctx.Guide.ClearGuideResume();
+            _ctx.Nav.CancelAutoWalk();
         }
 
         /// <summary>Drops a pending world map resume.</summary>
@@ -97,20 +82,20 @@ namespace SO2RAccess
         /// Per-frame handler for a pending world map resume. Called from Update()
         /// while a resume is pending and auto-walk is not running. Resumes once a
         /// battle has come and gone; discards non-battle interruptions after
-        /// <see cref="FieldResumeDiscardDelay"/> and any interruption that leaves
+        /// <see cref="NavigationHandler.FieldResumeDiscardDelay"/> and any interruption that leaves
         /// the world map.
         /// </summary>
-        private void UpdateWorldmapResume()
+        internal void UpdateWorldmapResume()
         {
             try
             {
-                if (IsBattleActive())
+                if (NavigationHandler.IsBattleActive())
                 {
                     _wmResumeBattleSeen = true;
                     _wmResumeFreeTimer = 0f;
                 }
 
-                if (!IsFieldFree())
+                if (!_ctx.Nav.IsFieldFree())
                 {
                     _wmResumeFreeTimer = 0f;
                     return;
@@ -144,7 +129,7 @@ namespace SO2RAccess
 
                 // No battle seen yet. Wait out the encounter-transition gap before
                 // concluding this was a menu/dialogue interruption and dropping it.
-                if (_wmResumeFreeTimer >= FieldResumeDiscardDelay)
+                if (_wmResumeFreeTimer >= NavigationHandler.FieldResumeDiscardDelay)
                 {
                     DebugLogger.LogState("NAV worldmap resume: non-battle interruption, discarding.");
                     ClearWorldmapResume();
@@ -209,7 +194,7 @@ namespace SO2RAccess
                 return;
             }
 
-            ActivateWalk();
+            _ctx.Nav.ActivateWalk();
             _wmStuckTimer = 0f;
             _wmLastStuckCheckPos = playerPos;
             _wmDiagTimer = 0f;

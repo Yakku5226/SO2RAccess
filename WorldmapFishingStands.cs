@@ -77,7 +77,7 @@ namespace SO2RAccess
         /// </summary>
         [JsonIgnore]
         public bool GridOnlyProof => Proven && ProofRouteMeters > 0f
-            && ProofRouteMeters <= NavigationHandler.WmSweepEndpointExemptDist;
+            && ProofRouteMeters <= WorldmapWalker.WmSweepEndpointExemptDist;
 
         /// <summary>Runtime convenience view of X/Y/Z. Not written to the file: a Vector3 self-references through <c>normalized</c> and cycles the JSON writer.</summary>
         [JsonIgnore]

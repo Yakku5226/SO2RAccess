@@ -33,7 +33,7 @@ namespace SO2RAccess
                 float   dist = Vector3.Distance(playerPos, pos);
 
                 // World map: skip distant enemies.
-                if (_ctx.IsWorldmap && dist > NavigationHandler.WorldmapEnemyMaxDistance) continue;
+                if (_ctx.IsWorldmap && dist > WorldmapWalker.WorldmapEnemyMaxDistance) continue;
 
                 // Get symbol type for difficulty label
                 string typeName = "";

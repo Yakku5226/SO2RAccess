@@ -312,6 +312,7 @@ namespace SO2RAccess
             _ctx.Planner = new FieldRoutePlanner(_ctx);
             _ctx.Flight = new PsynardFlight(_ctx);
             _ctx.Guide = new SpokenGuidance(_ctx);
+            _ctx.Worldmap = new WorldmapWalker(_ctx);
             _bridgePath = new NavMeshPath();
             _ctx.Traversal.BridgeVerifier = VerifyBreadcrumbBridge;
         }
@@ -422,9 +423,9 @@ namespace SO2RAccess
 
             // Resume auto-walk after a battle on the world map — only for battle
             // interruptions; menus and fast travel are discarded
-            // (NavigationHandler.Worldmap.Resume.cs).
-            if (_wmResumeActive && !_ctx.IsAutoWalking)
-                UpdateWorldmapResume();
+            // (WorldmapWalker.Resume.cs).
+            if (_ctx.Worldmap._wmResumeActive && !_ctx.IsAutoWalking)
+                _ctx.Worldmap.UpdateWorldmapResume();
 
             // Resume auto-walk after a battle on a field map. Mirrors the world
             // map resume above, but only fires for battle interruptions — dialogue,
@@ -455,13 +456,13 @@ namespace SO2RAccess
             {
                 if (_ctx.IsWorldmap)
                 {
-                    _wmFieldFreeFailCount++;
-                    if (_wmFieldFreeFailCount > 10)
+                    _ctx.Worldmap._wmFieldFreeFailCount++;
+                    if (_ctx.Worldmap._wmFieldFreeFailCount > 10)
                     {
                         // Save a potential resume (only fires if a battle
                         // caused the interruption — see UpdateWorldmapResume),
                         // then cancel.
-                        SaveWorldmapResume();
+                        _ctx.Worldmap.SaveWorldmapResume();
                         return;
                     }
                     // Brief interruption — skip this frame but don't cancel.
@@ -485,7 +486,7 @@ namespace SO2RAccess
                 _staticAutoWalkStickDir = Vector2.zero;
                 return;
             }
-            _wmFieldFreeFailCount = 0;
+            _ctx.Worldmap._wmFieldFreeFailCount = 0;
             _fieldFreeFailCount = 0;
 
             try
@@ -498,10 +499,10 @@ namespace SO2RAccess
 
                 Vector3 playerPos = player.transform.position;
 
-                // World map: entirely separate auto-walk logic in Worldmap.cs.
+                // World map: entirely separate auto-walk logic in WorldmapWalker.Walk.cs.
                 if (_ctx.IsWorldmap)
                 {
-                    UpdateWorldmapAutoWalk(player, playerPos);
+                    _ctx.Worldmap.UpdateWorldmapAutoWalk(player, playerPos);
                     return;
                 }
 
@@ -1228,7 +1229,7 @@ namespace SO2RAccess
         /// Dumps game contactDistance/conversationDistance for nearby NPCs,
         /// party member positions, and all FieldObject distances.
         /// </summary>
-        private void LogNpcArrivalDiagnostics(FieldPlayer player, Vector3 playerPos, float targetDist)
+        internal void LogNpcArrivalDiagnostics(FieldPlayer player, Vector3 playerPos, float targetDist)
         {
             if (!DebugLogger.Enabled) return; // three scene scans, only for the log
 
@@ -1339,6 +1340,17 @@ namespace SO2RAccess
 
         #endregion
 
-
+        /// <summary>
+        /// Drops every walk or directions waiting for the end of a battle. Called when
+        /// the battle was lost: a save loaded next must not start the old walk.
+        /// </summary>
+        public void DropPendingResumes(string reason)
+        {
+            if (!_ctx.Worldmap._wmResumeActive && !_fieldResumePending && !_ctx.Guide._guideResumePending) return;
+            DebugLogger.LogState($"NAV: pending resumes dropped ({reason}).");
+            _ctx.Worldmap.ClearWorldmapResume();
+            ClearFieldResume();
+            _ctx.Guide.ClearGuideResume();
+        }
     }
 }

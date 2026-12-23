@@ -58,10 +58,10 @@ namespace SO2RAccess
 
             // Same list build the nav menu uses (logs its own [WMReach] lines).
             _ctx.Builder.BuildWorldmapLocations(playerPos, fm.WorldmapID);
-            _ctx.Nav.EnsureWmMapjumpCache("route audit");
+            _ctx.Worldmap.EnsureWmMapjumpCache("route audit");
             var locations = _ctx.Categories[CAT_LOCATION];
             sb.AppendLine($"[RouteAudit] {locations.Count} locations to audit; " +
-                $"{_ctx.Nav._wmMapjumpCache.Count} map jumps for the gate pinch rule.");
+                $"{_ctx.Worldmap._wmMapjumpCache.Count} map jumps for the gate pinch rule.");
             MelonLogger.Msg(sb.ToString());
             sb.Clear();
 
@@ -151,7 +151,7 @@ namespace SO2RAccess
             StringBuilder sb, out bool routed)
         {
             // 1. Same target resolution as a real walk.
-            Vector3 target = _ctx.Nav.ComputeEnterTriggerTarget(locationPos, locality, playerPos);
+            Vector3 target = _ctx.Worldmap.ComputeEnterTriggerTarget(locationPos, locality, playerPos);
             return AuditOneTarget(label, target, playerPos, mode, wallMask, sb, out routed);
         }
 
@@ -169,7 +169,7 @@ namespace SO2RAccess
             // intermediate point). The route sweep handles gate pinches at the
             // real start via the 16m endpoint exemption and IsGatePinch logic.
             var mainLeg = WorldmapPathfinder.FindPath(playerPos,
-                _ctx.Nav.WmRouteGoals(target), mode);
+                _ctx.Worldmap.WmRouteGoals(target), mode);
             if (mainLeg == null || mainLeg.Length == 0)
             {
                 sb.AppendLine(
@@ -239,7 +239,7 @@ namespace SO2RAccess
                         continue;
                     }
 
-                    if (WorldmapMapjumps.IsGatePinch(_ctx.Nav._wmMapjumpCache, leg[i], blocker, out string why))
+                    if (WorldmapMapjumps.IsGatePinch(_ctx.Worldmap._wmMapjumpCache, leg[i], blocker, out string why))
                     {
                         // Same rule as the walk: a gate pinch is not a wedge.
                         forgiven++;

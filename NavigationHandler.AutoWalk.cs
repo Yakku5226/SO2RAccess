@@ -12,7 +12,7 @@ namespace SO2RAccess
     {
         #region Field Battle-Resume State
 
-        // Mirrors the world map battle-resume (see NavigationHandler.Worldmap.cs),
+        // Mirrors the world map battle-resume (see WorldmapWalker.Walk.cs),
         // but field maps get interrupted by many things that are NOT battles
         // (dialogue, cutscenes, menus). So a saved resume is only "pending" until
         // its cause is classified: it resumes after a battle, and is discarded for
@@ -52,7 +52,7 @@ namespace SO2RAccess
         /// Long enough to cover the brief encounter-transition gap before the
         /// battle scene loads.
         /// </summary>
-        private const float FieldResumeDiscardDelay = 0.6f;
+        internal const float FieldResumeDiscardDelay = 0.6f;
 
         #endregion
 
@@ -72,7 +72,7 @@ namespace SO2RAccess
 
             // A new explicit walk supersedes any pending battle-resume.
             ClearFieldResume();
-            ClearWorldmapResume();
+            _ctx.Worldmap.ClearWorldmapResume();
 
             var item = cat[_ctx.ItemIndex];
 
@@ -138,7 +138,7 @@ namespace SO2RAccess
             try
             {
                 pathFound = _ctx.IsWorldmap
-                    ? PlanWorldmapRoute(ref item, playerPos, _ctx.CategoryIndex, ref walkTarget)
+                    ? _ctx.Worldmap.PlanWorldmapRoute(ref item, playerPos, _ctx.CategoryIndex, ref walkTarget)
                     : _ctx.Planner.PlanFieldWalk(playerPos, walkTarget, item.IsCounterNpc);
             }
             catch (Exception ex)
@@ -174,11 +174,11 @@ namespace SO2RAccess
             // Initialize stuck detection.
             if (_ctx.IsWorldmap)
             {
-                _wmStuckTimer        = 0f;
-                _wmLastStuckCheckPos = playerPos;
-                _wmTightTerrain      = false;
-                _wmTightProbeCounter = 0;
-                _wmFishCreepActive   = false;
+                _ctx.Worldmap._wmStuckTimer        = 0f;
+                _ctx.Worldmap._wmLastStuckCheckPos = playerPos;
+                _ctx.Worldmap._wmTightTerrain      = false;
+                _ctx.Worldmap._wmTightProbeCounter = 0;
+                _ctx.Worldmap._wmFishCreepActive   = false;
             }
             else
             {
@@ -208,7 +208,7 @@ namespace SO2RAccess
             _walkStartMessage = Loc.Get(
                 _ctx.Planner._unverifiedSpoken ? "nav_autowalk_start_unverified" : "nav_autowalk_start", item.Label);
             ScreenReader.Say(_walkStartMessage);
-            if (item.IsFishing) WarnIfNoFishingSkill();
+            if (item.IsFishing) WorldmapWalker.WarnIfNoFishingSkill();
             DebugLogger.LogState(
                 $"NAV auto-walk started. target={item.Label} " +
                 $"pos=({item.Position.x:F1},{item.Position.y:F1},{item.Position.z:F1}) " +
@@ -219,7 +219,7 @@ namespace SO2RAccess
         /// Switches the walk on with nothing remembered from an earlier one. Shared by
         /// a new walk and both battle resumes, so none of them can miss a reset.
         /// </summary>
-        private void ActivateWalk()
+        internal void ActivateWalk()
         {
             _ctx.IsAutoWalking            = true;
             _autoWalkArrived          = false;
@@ -269,7 +269,7 @@ namespace SO2RAccess
             _staticIsAutoWalking = false;
             _staticAutoWalkStickDir = Vector2.zero;
             _staticCameraStickX     = 0f;
-            _wmFishCreepActive      = false;
+            _ctx.Worldmap._wmFishCreepActive      = false;
             _ctx.PathCorners                = null;
             _ctx.PathCornerIndex            = 0;
             _ctx.PathRecalcTimer            = 0f;
@@ -481,7 +481,7 @@ namespace SO2RAccess
         /// the one exception: a target one step away arrives within that window
         /// and used to read "Arrived at X. Walking to X." (log 2026-09-27).
         /// </summary>
-        private void AnnounceArrival(string arrivalText)
+        internal void AnnounceArrival(string arrivalText)
         {
             string recent = ScreenReader.GetRecentMessage(ArrivalRecentWindow);
             if (recent != null && recent == _walkStartMessage) recent = null;
@@ -542,7 +542,7 @@ namespace SO2RAccess
             _staticIsAutoWalking = false;
             _staticAutoWalkStickDir = Vector2.zero;
             _staticCameraStickX  = 0f;
-            _wmFishCreepActive   = false;
+            _ctx.Worldmap._wmFishCreepActive   = false;
             _isAvoidingObstacle  = false;
             _ctx.PathCorners         = null;
             _ctx.Planner._breadcrumbsAfterExitRefusal = false;
@@ -974,7 +974,7 @@ namespace SO2RAccess
         /// the camera forward and the movement direction to determine
         /// which way to rotate.
         /// </summary>
-        private static void UpdateCameraFollow(Vector3 worldMoveDir)
+        internal static void UpdateCameraFollow(Vector3 worldMoveDir)
         {
             var cam = Camera.main;
             if (cam == null)

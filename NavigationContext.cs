@@ -203,6 +203,9 @@ namespace SO2RAccess
         /// <summary>Turn-by-turn directions</summary>
         public SpokenGuidance Guide { get; set; }
 
+        /// <summary>Auto-walk on the world map</summary>
+        public WorldmapWalker Worldmap { get; set; }
+
         /// <summary>Starts with an empty list and no map.</summary>
         public NavigationContext(NavigationHandler nav)
         {

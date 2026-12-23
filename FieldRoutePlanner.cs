@@ -65,7 +65,7 @@ namespace SO2RAccess
             // mode (replaces the old straight-line CalcHeight ocean check,
             // which false-hid chests behind lake fingers).
             if (_ctx.IsWorldmap)
-                return _ctx.Nav.WorldmapModeRegionReachable(playerPos, targetPos);
+                return _ctx.Worldmap.WorldmapModeRegionReachable(playerPos, targetPos);
 
             // Two-colour warp maps: active panels are walls (WarpMaze.Routing.cs).
             if (_ctx.Warps._warpTwoColour)
@@ -211,7 +211,7 @@ namespace SO2RAccess
         {
             // World map has no NavMesh — use the game's A* pathfinder instead.
             if (_ctx.IsWorldmap)
-                return _ctx.Nav.WorldmapCalculateAndStorePath(playerPos, targetPos,
+                return _ctx.Worldmap.WorldmapCalculateAndStorePath(playerPos, targetPos,
                     skipComfortTier: skipComfortTier);
 
             // A chosen active warp panel: route to its edge, then onto it

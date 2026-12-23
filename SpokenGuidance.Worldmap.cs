@@ -198,7 +198,7 @@ namespace SO2RAccess
             bool routed;
             try
             {
-                routed = _ctx.Nav.PlanWorldmapRoute(ref item, playerPos, categoryIndex, ref walkTarget);
+                routed = _ctx.Worldmap.PlanWorldmapRoute(ref item, playerPos, categoryIndex, ref walkTarget);
             }
             catch (Exception ex)
             {
@@ -208,9 +208,9 @@ namespace SO2RAccess
             if (!routed) return false;
 
             target            = walkTarget;
-            _guideWmGoal      = _ctx.Nav._wmPathGoal;
-            _guideWmRaw       = _ctx.Nav._wmPathWaypoints;
-            _guideWmFloorTier = _ctx.Nav._wmLastRouteFloorTier;
+            _guideWmGoal      = _ctx.Worldmap._wmPathGoal;
+            _guideWmRaw       = _ctx.Worldmap._wmPathWaypoints;
+            _guideWmFloorTier = _ctx.Worldmap._wmLastRouteFloorTier;
             _guideWmFace      = item.FacePosition;
             return true;
         }
@@ -239,7 +239,7 @@ namespace SO2RAccess
                 bool routed;
                 try
                 {
-                    routed = _ctx.Nav.WorldmapCalculateAndStorePath(playerPos, resume.Goal,
+                    routed = _ctx.Worldmap.WorldmapCalculateAndStorePath(playerPos, resume.Goal,
                         keepBlockedPositions: true, skipComfortTier: resume.FloorTier);
                 }
                 catch (Exception ex)
@@ -252,9 +252,9 @@ namespace SO2RAccess
                     ScreenReader.Say(Loc.Get("nav_autowalk_unreachable", label));
                     return false;
                 }
-                _guideWmRaw       = _ctx.Nav._wmPathWaypoints;
-                _guideWmGoal      = _ctx.Nav._wmPathGoal;
-                _guideWmFloorTier = _ctx.Nav._wmLastRouteFloorTier;
+                _guideWmRaw       = _ctx.Worldmap._wmPathWaypoints;
+                _guideWmGoal      = _ctx.Worldmap._wmPathGoal;
+                _guideWmFloorTier = _ctx.Worldmap._wmLastRouteFloorTier;
             }
 
             StartGuidance(playerPos, target, label, liveTransform, categoryIndex, isCounter: false,
@@ -294,7 +294,7 @@ namespace SO2RAccess
             }
 
             List<Vector3> simplified = SimplifyWorldmapRoute(_guideWmRaw, _guideWmMode, GuideWmSimplifyEpsilon);
-            float minLeg = _ctx.Nav._wmTightTerrain ? GuideWmTightMinLegLength : GuideWmMinLegLength;
+            float minLeg = _ctx.Worldmap._wmTightTerrain ? GuideWmTightMinLegLength : GuideWmMinLegLength;
             BuildGuideLegsFrom(simplified, 0, playerPos, _guideTarget, GuideLegMergeDegrees, minLeg);
             DebugLogger.LogState(
                 $"NAV WM guidance: {_guideWmRaw.Length} cells -> {simplified.Count} points -> {_guideLegs.Count} legs.");
@@ -419,7 +419,7 @@ namespace SO2RAccess
 
             if (HandleWorldmapArrival(playerPos)) return;
 
-            _ctx.Nav.UpdateTightTerrain(playerPos);
+            _ctx.Worldmap.UpdateTightTerrain(playerPos);
 
             if (!_guideWmStraight)
             {
@@ -438,7 +438,7 @@ namespace SO2RAccess
         /// </summary>
         private void AdvanceWorldmapLeg(Vector3 playerPos)
         {
-            float reached = _ctx.Nav._wmTightTerrain ? GuideWmTightLegReachedRadius : GuideWmLegReachedRadius;
+            float reached = _ctx.Worldmap._wmTightTerrain ? GuideWmTightLegReachedRadius : GuideWmLegReachedRadius;
             while (_guideLegIndex < _guideLegs.Count - 1)
             {
                 if (HorizontalDistance(playerPos, _guideLegs[_guideLegIndex]) <= reached)
@@ -491,7 +491,7 @@ namespace SO2RAccess
             }
 
             // Drift: far from both the current leg and the next.
-            float driftLimit = _ctx.Nav._wmTightTerrain ? GuideWmTightDriftMeters : GuideWmDriftMeters;
+            float driftLimit = _ctx.Worldmap._wmTightTerrain ? GuideWmTightDriftMeters : GuideWmDriftMeters;
             float off = DistanceToSegment(playerPos, WorldmapLegStart(_guideLegIndex), _guideLegs[_guideLegIndex], out _);
             if (_guideLegIndex + 1 < _guideLegs.Count)
                 off = Mathf.Min(off, DistanceToSegment(playerPos, _guideLegs[_guideLegIndex], _guideLegs[_guideLegIndex + 1], out _));
@@ -523,8 +523,8 @@ namespace SO2RAccess
 
             if (stampDir.HasValue)
             {
-                _ctx.Nav._wmBlockedPositions.Add(playerPos);
-                _ctx.Nav._wmBlockedPositions.Add(playerPos + stampDir.Value * GuideWmStampAhead);
+                _ctx.Worldmap._wmBlockedPositions.Add(playerPos);
+                _ctx.Worldmap._wmBlockedPositions.Add(playerPos + stampDir.Value * GuideWmStampAhead);
                 _guideWmStuckReplans++;
                 if (_guideWmStuckReplans > GuideWmMaxStuckReplans)
                 {
@@ -537,7 +537,7 @@ namespace SO2RAccess
             try
             {
                 path = WorldmapPathfinder.FindPath(playerPos, _guideWmGoal, _guideWmMode,
-                    _ctx.Nav._wmBlockedPositions, skipComfortTier: _guideWmFloorTier);
+                    _ctx.Worldmap._wmBlockedPositions, skipComfortTier: _guideWmFloorTier);
             }
             catch (Exception ex)
             {
@@ -608,7 +608,7 @@ namespace SO2RAccess
                 return;
             }
 
-            if (mode == WorldmapTravelMode.Bunny) _ctx.Nav._wmBlockedPositions.Clear();
+            if (mode == WorldmapTravelMode.Bunny) _ctx.Worldmap._wmBlockedPositions.Clear();
             _guideWmStraight       = false;
             _guideWmStuckReplans   = 0;
             _guideWmLastReplanTime = -100f;
@@ -619,7 +619,7 @@ namespace SO2RAccess
             // an entrance, chosen from where the player landed.
             if (landed && _guideCategoryIndex == CAT_LOCATION)
             {
-                _guideWmGoal = _ctx.Nav.ComputeEnterTriggerTarget(_guideWmCentre, _guideWmLocality, playerPos);
+                _guideWmGoal = _ctx.Worldmap.ComputeEnterTriggerTarget(_guideWmCentre, _guideWmLocality, playerPos);
                 _guideTarget = _guideWmGoal;
                 _guideWmEntranceSpoken = false;
             }
@@ -639,7 +639,7 @@ namespace SO2RAccess
         {
             if (_guideCategoryIndex == CAT_LOCATION)
             {
-                if (NavigationHandler.EnterPromptMatches(_guideLabel))
+                if (WorldmapWalker.EnterPromptMatches(_guideLabel))
                 {
                     ArriveWorldmapGuide("enter prompt shown");
                     return true;
@@ -672,7 +672,7 @@ namespace SO2RAccess
                 // The prompt of another spot can be up at the start; same rule as
                 // auto-walk (UpdateWorldmapAutoWalk).
                 if (FieldPromptHandler.FishPromptShowing
-                    && (_guideWmFishHolding || toStand <= NavigationHandler.WmFishBubbleArrivalMeters))
+                    && (_guideWmFishHolding || toStand <= WorldmapWalker.WmFishBubbleArrivalMeters))
                 {
                     ArriveWorldmapGuide("fishing prompt shown");
                     return true;
@@ -689,10 +689,10 @@ namespace SO2RAccess
                     if (Time.time - _guideWmFishReachedAt >= GuideWmFishTimeout)
                     {
                         string label = _guideLabel;
-                        try { NavigationHandler.LogFishingArrivalDiag(FieldManager.Instance?.GetControlPlayer(), "directions hold ended"); }
+                        try { WorldmapWalker.LogFishingArrivalDiag(FieldManager.Instance?.GetControlPlayer(), "directions hold ended"); }
                         catch (Exception ex) { DebugLogger.LogState($"NAV WM guidance: fishing diag failed: {ex.Message}"); }
                         StopGuidance("fishing stand reached, no bubble");
-                        ScreenReader.Say(Loc.Get(NavigationHandler.FishingNoPromptKey(), label));
+                        ScreenReader.Say(Loc.Get(WorldmapWalker.FishingNoPromptKey(), label));
                     }
                     return true;
                 }

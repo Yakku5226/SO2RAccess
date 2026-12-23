@@ -8,7 +8,7 @@ using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    internal sealed partial class WorldmapWalker
     {
         #region World Map Constants
 
@@ -70,10 +70,10 @@ namespace SO2RAccess
         #region World Map State
 
         /// <summary>Timer for world map stuck detection during auto-walk.</summary>
-        private float _wmStuckTimer;
+        internal float _wmStuckTimer;
 
         /// <summary>Player position at the last stuck check, for distance comparison.</summary>
-        private Vector3 _wmLastStuckCheckPos;
+        internal Vector3 _wmLastStuckCheckPos;
 
         /// <summary>Timer for diagnostic logging — logs once per second.</summary>
         private float _wmDiagTimer;
@@ -86,7 +86,7 @@ namespace SO2RAccess
         internal bool _wmTightTerrain;
 
         /// <summary>Frame counter throttling the tight-terrain wall probe.</summary>
-        private int _wmTightProbeCounter;
+        internal int _wmTightProbeCounter;
 
         /// <summary>Waypoints from CalcHeight-based A* pathfinder.</summary>
         internal Vector3[] _wmPathWaypoints;
@@ -113,7 +113,7 @@ namespace SO2RAccess
         #region Battle Resume State
 
         /// <summary>True when auto-walk was interrupted by battle and should resume.</summary>
-        private bool _wmResumeActive;
+        internal bool _wmResumeActive;
 
         /// <summary>Saved target position for battle resume.</summary>
         private Vector3 _wmResumeTarget;
@@ -185,7 +185,7 @@ namespace SO2RAccess
         /// (not GetLeftStick()), so both are hooked to inject synthetic stick input.
         /// Called from Update() when _ctx.IsWorldmap is true.
         /// </summary>
-        private void UpdateWorldmapAutoWalk(FieldPlayer player, Vector3 playerPos)
+        internal void UpdateWorldmapAutoWalk(FieldPlayer player, Vector3 playerPos)
         {
             // If the target has a live transform (chest, enemy), update position.
             if (_ctx.AutoWalkTransform != null)
@@ -230,8 +230,8 @@ namespace SO2RAccess
                     (targetDist <= WmFishBubbleArrivalMeters || _wmFishCreepActive))
                 {
                     _wmFishCreepActive = false;
-                    StopAutoWalk();
-                    AnnounceArrival(Loc.Get("nav_autowalk_arrived", _ctx.AutoWalkLabel));
+                    _ctx.Nav.StopAutoWalk();
+                    _ctx.Nav.AnnounceArrival(Loc.Get("nav_autowalk_arrived", _ctx.AutoWalkLabel));
                     DebugLogger.LogState(
                         $"NAV auto-walk arrived at '{_ctx.AutoWalkLabel}' " +
                         "(fishing prompt shown).");
@@ -253,7 +253,7 @@ namespace SO2RAccess
                     || _ctx.AutoWalkCategoryIndex == CAT_SAVE
                     || _ctx.AutoWalkCategoryIndex == CAT_INTERACTABLE;
                 float arrivalRadius = isInteractable
-                    ? InteractableArrivalRadius : AutoWalkArrivalRadius;
+                    ? NavigationHandler.InteractableArrivalRadius : NavigationHandler.AutoWalkArrivalRadius;
 
                 if (targetDist <= arrivalRadius)
                 {
@@ -261,7 +261,7 @@ namespace SO2RAccess
                     // arrival — the game's ~5m forward probe can miss from up to
                     // arrivalRadius short of the verified stand cell. Creep onto
                     // the stand and wait for the bubble instead of announcing here
-                    // (NavigationHandler.Worldmap.Fishing.cs).
+                    // (WorldmapWalker.Fishing.cs).
                     if (_ctx.AutoWalkCategoryIndex == CAT_INTERACTABLE && _ctx.AutoWalkIsFishing)
                     {
                         // The game cannot fish from a mount: its player check
@@ -282,18 +282,18 @@ namespace SO2RAccess
                     // prompt when the player FACES the water, and unlike
                     // fields nothing else re-faces the player on arrival.
                     FaceAutoWalkFacePosition(player, playerPos);
-                    StopAutoWalk();
-                    LogNpcArrivalDiagnostics(player, playerPos, targetDist);
+                    _ctx.Nav.StopAutoWalk();
+                    _ctx.Nav.LogNpcArrivalDiagnostics(player, playerPos, targetDist);
 
                     string arrivalMsg = Loc.Get("nav_autowalk_arrived", _ctx.AutoWalkLabel);
-                    AnnounceArrival(arrivalMsg);
+                    _ctx.Nav.AnnounceArrival(arrivalMsg);
                     DebugLogger.LogState($"NAV auto-walk arrived at '{_ctx.AutoWalkLabel}'.");
                     return;
                 }
             }
 
             // --- Movement phase: follow CalcHeight A* waypoints ---
-            _staticIsAutoWalking = true;
+            NavigationHandler._staticIsAutoWalking = true;
 
             // Refresh tight-terrain state (near obstacle walls?) before stuck-recovery
             // and movement use it. Throttled internally.
@@ -415,7 +415,7 @@ namespace SO2RAccess
                         {
                             DebugLogger.LogState("NAV worldmap: recalc found no path.");
                             ScreenReader.Say(Loc.Get("nav_autowalk_unreachable", _ctx.AutoWalkLabel));
-                            CancelAutoWalk();
+                            _ctx.Nav.CancelAutoWalk();
                             return;
                         }
                     }
@@ -424,7 +424,7 @@ namespace SO2RAccess
                         DebugLogger.LogState(
                             $"NAV worldmap: stuck after {WmMaxRecalcAttempts} recalcs. Cancelling.");
                         ScreenReader.Say(Loc.Get("nav_autowalk_unreachable", _ctx.AutoWalkLabel));
-                        CancelAutoWalk();
+                        _ctx.Nav.CancelAutoWalk();
                         return;
                     }
                 }
@@ -493,7 +493,7 @@ namespace SO2RAccess
                 : Vector3.forward;
 
             ApplyWorldmapMovement(moveDir);
-            UpdateCameraFollow(moveDir);
+            NavigationHandler.UpdateCameraFollow(moveDir);
 
             // Diagnostic logging — once per second.
             _wmDiagTimer += Time.deltaTime;
@@ -518,10 +518,10 @@ namespace SO2RAccess
         /// </summary>
         private void ApplyWorldmapMovement(Vector3 moveDir)
         {
-            Vector2 stick = WorldDirToCameraStick(moveDir);
+            Vector2 stick = NavigationHandler.WorldDirToCameraStick(moveDir);
             if (_wmTightTerrain)
                 stick *= WmTightSpeedScale;
-            _staticAutoWalkStickDir = stick;
+            NavigationHandler._staticAutoWalkStickDir = stick;
         }
 
         /// <summary>
@@ -599,8 +599,8 @@ namespace SO2RAccess
         /// <param name="reason">Short diagnostic note on what triggered arrival.</param>
         private void ArriveAtWorldmapLocation(string reason)
         {
-            StopAutoWalk();
-            AnnounceArrival(Loc.Get("nav_autowalk_arrived", _ctx.AutoWalkLabel));
+            _ctx.Nav.StopAutoWalk();
+            _ctx.Nav.AnnounceArrival(Loc.Get("nav_autowalk_arrived", _ctx.AutoWalkLabel));
             DebugLogger.LogState(
                 $"NAV auto-walk arrived at '{_ctx.AutoWalkLabel}' ({reason}).");
         }

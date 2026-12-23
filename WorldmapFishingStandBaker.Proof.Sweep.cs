@@ -247,7 +247,7 @@ namespace SO2RAccess
             swept = 0;
             hiddenStart = 0;
             int wedges = 0;
-            float startExemptSq = NavigationHandler.WmSweepEndpointExemptDist * NavigationHandler.WmSweepEndpointExemptDist;
+            float startExemptSq = WorldmapWalker.WmSweepEndpointExemptDist * WorldmapWalker.WmSweepEndpointExemptDist;
             float goalExemptSq = ProofGoalExemptMeters * ProofGoalExemptMeters;
             for (int i = 0; i < path.Length - 1; i++)
             {

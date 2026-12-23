@@ -228,7 +228,7 @@ namespace SO2RAccess
 
             ClearGuideResume();
             _ctx.Nav.ClearFieldResume();
-            _ctx.Nav.ClearWorldmapResume();
+            _ctx.Worldmap.ClearWorldmapResume();
             bool unverified = false;
             string startMessage = null;
             bool routed = onWorldmap
@@ -251,7 +251,7 @@ namespace SO2RAccess
                 _ctx.CategoryIndex, item.IsCounterNpc, unverified, onWorldmap,
                 startMessage ?? Loc.Get(unverified ? "nav_guide_unverified_start" : "nav_guide_start", item.Label),
                 item.Crossing);
-            if (item.IsFishing) NavigationHandler.WarnIfNoFishingSkill();
+            if (item.IsFishing) WorldmapWalker.WarnIfNoFishingSkill();
         }
 
         /// <summary>

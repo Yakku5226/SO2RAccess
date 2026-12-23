@@ -165,8 +165,8 @@ namespace SO2RAccess
             var playerRegions = new List<int>();
             WorldmapPathfinder.GetStartRegionIds(
                 playerPos, travelMode, playerRegions);
-            _ctx.Nav.RefreshWmMapjumpCache();
-            if (_ctx.Nav._wmMapjumpCache.Count == 0)
+            _ctx.Worldmap.RefreshWmMapjumpCache();
+            if (_ctx.Worldmap._wmMapjumpCache.Count == 0)
                 DebugLogger.LogState(
                     "NAV WM list build: mapjump scan found no map jumps (right after a map " +
                     "load the town colliders may not exist yet) — reachability verdicts fail " +
@@ -260,11 +260,11 @@ namespace SO2RAccess
                     // disconnection annotates; every unknown stays plain
                     // (treated as reachable). Every verdict is logged with
                     // its reason so false annotations are diagnosable.
-                    var verdict = _ctx.Nav.ResolveLocationReachability(
+                    var verdict = _ctx.Worldmap.ResolveLocationReachability(
                         pos, localityID, playerPos, playerRegions, travelMode,
                         out string reachReason);
                     string plainLabel = label;
-                    if (verdict == NavigationHandler.WmReachability.Unreachable)
+                    if (verdict == WorldmapWalker.WmReachability.Unreachable)
                     {
                         label = Loc.Get(
                             travelMode == WorldmapTravelMode.Bunny
@@ -273,8 +273,8 @@ namespace SO2RAccess
                             label);
                     }
                     // Walks carry the plain label, the list the marked one: both must be known.
-                    NavigationHandler._placeNameByLabel[label] = TextUtil.StripTags(name).Trim();
-                    NavigationHandler._placeNameByLabel[plainLabel] = NavigationHandler._placeNameByLabel[label];
+                    WorldmapWalker._placeNameByLabel[label] = TextUtil.StripTags(name).Trim();
+                    WorldmapWalker._placeNameByLabel[plainLabel] = WorldmapWalker._placeNameByLabel[label];
                     MelonLoader.MelonLogger.Msg(
                         $"[WMReach] {name}: {verdict} ({travelMode}) — " +
                         $"{reachReason}");

@@ -33,7 +33,7 @@ namespace SO2RAccess
                 float   dist  = Vector3.Distance(playerPos, pos);
 
                 // World map: skip distant chests (they're likely across ocean/mountains).
-                if (_ctx.IsWorldmap && dist > NavigationHandler.WorldmapChestMaxDistance) continue;
+                if (_ctx.IsWorldmap && dist > WorldmapWalker.WorldmapChestMaxDistance) continue;
 
                 // Use PascalCase property (IsAcquired) not backing field (isAcquired).
                 // IL2CPP backing fields can return stale/wrong values for distant objects.

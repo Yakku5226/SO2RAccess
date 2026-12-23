@@ -7,17 +7,15 @@ using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
-    // Partial class fragment of NavigationHandler: world-map PATHFINDING —
+    // Partial class fragment of WorldmapWalker: world-map PATHFINDING —
     // safe-approach/exit point computation and the A* path builder
     // (WorldmapCalculateAndStorePath), all aware of the current travel mode
     // (foot/bunny/psynard). The per-frame walk loop that consumes these
-    // paths lives in NavigationHandler.Worldmap.cs; the reachability
+    // paths lives in WorldmapWalker.Walk.cs; the reachability
     // verdicts for the nav list live in
-    // NavigationHandler.Worldmap.Reachability.cs.
-    public partial class NavigationHandler
+    // WorldmapWalker.Reachability.cs.
+    internal sealed partial class WorldmapWalker
     {
-        #region World Map Pathfinding
-
         /// <summary>
         /// Number of waypoints to pre-validate against real L22 obstacles
         /// before the player starts walking. Covers ~15m of path at 0.5m spacing.
@@ -326,7 +324,6 @@ namespace SO2RAccess
             }
             return best;
         }
-
 
         /// <summary>The exact goal the current world-map path was computed
         /// for (the entrance RING POINT for locations, not the town-centre
@@ -730,7 +727,5 @@ namespace SO2RAccess
                     (_wmMapjumpCache.Count == 0 ? " — ring cache EMPTY, nothing forgivable" : "") + ".");
             return wedges;
         }
-
-        #endregion
     }
 }

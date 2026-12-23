@@ -5,17 +5,15 @@ using UnityEngine;
 
 namespace SO2RAccess
 {
-    // Partial class fragment of NavigationHandler: world-map REACHABILITY
+    // Partial class fragment of WorldmapWalker: world-map REACHABILITY
     // for the current travel mode (foot / bunny / psynard). Provides the
     // honest "unreachable on foot / by bunny" verdicts for the nav list and
     // the region-based chest/enemy check. HARD RULES (project memory):
     // a reachable target must NEVER be reported unreachable — every failure
     // or unknown path here degrades to "reachable"; and every verdict is
     // logged with its reason ([WMReach]).
-    public partial class NavigationHandler
+    internal sealed partial class WorldmapWalker
     {
-        #region World Map Reachability
-
         /// <summary>Reachability verdict for a world-map location in the
         /// player's CURRENT travel mode.</summary>
         internal enum WmReachability
@@ -301,7 +299,5 @@ namespace SO2RAccess
                 return true; // fail open
             }
         }
-
-        #endregion
     }
 }

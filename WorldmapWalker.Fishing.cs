@@ -5,14 +5,12 @@ using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
-    /// <summary>
-    /// World map fishing arrival: the last metres to a baked stand, the wait for
-    /// the game's bubble, and the honest verdict when it never shows — including
-    /// whether the party leader lacks the Fishing skill (the game shows no bubble
-    /// without it, which cost a whole afternoon of cliff-hunting on 2026-09-06).
-    /// Stands come from <see cref="WorldmapFishingStands"/>; nothing here scans.
-    /// </summary>
-    public partial class NavigationHandler
+    // World map fishing arrival: the last metres to a baked stand, the wait for
+    // the game's bubble, and the honest verdict when it never shows — including
+    // whether the party leader lacks the Fishing skill (the game shows no bubble
+    // without it, which cost a whole afternoon of cliff-hunting on 2026-09-06).
+    // Stands come from <see cref="WorldmapFishingStands"/>; nothing here scans.
+    internal sealed partial class WorldmapWalker
     {
         #region Fishing arrival state
 
@@ -22,7 +20,7 @@ namespace SO2RAccess
         /// verified cell, and the game's ~5 m forward probe can miss from there, so
         /// the player creeps onto the exact stand first.
         /// </summary>
-        private bool _wmFishCreepActive;
+        internal bool _wmFishCreepActive;
 
         /// <summary>Wall-clock deadline ending the creep toward the stand.</summary>
         private float _wmFishCreepDeadline;
@@ -169,7 +167,7 @@ namespace SO2RAccess
         /// player (or a distance/time cap); then hold facing the water for
         /// <see cref="WmFishBubbleWaitSeconds"/>. A remembered real bubble replaces the
         /// baked bearing, and a shore search follows when nothing showed (both in
-        /// NavigationHandler.Worldmap.FishingSearch.cs). The bubble itself ends the walk
+        /// WorldmapWalker.FishingSearch.cs). The bubble itself ends the walk
         /// in the caller's FishPromptShowing branch at any step; this only ever
         /// ends it with the honest "no prompt" verdict. Stuck detection is
         /// bypassed while creeping — pressing gently against the water's edge is
@@ -272,8 +270,8 @@ namespace SO2RAccess
         /// <summary>Keeps the walk's input ownership but pushes nothing, so the player stands still.</summary>
         private void ReleaseStick()
         {
-            _staticIsAutoWalking = true;
-            _staticAutoWalkStickDir = Vector2.zero;
+            NavigationHandler._staticIsAutoWalking = true;
+            NavigationHandler._staticAutoWalkStickDir = Vector2.zero;
         }
 
         /// <summary>Step two: from the stand on toward the baked water point.</summary>
@@ -447,8 +445,8 @@ namespace SO2RAccess
         /// <summary>Slow stick push along a flat unit direction.</summary>
         private void CreepDirection(Vector3 dir)
         {
-            _staticIsAutoWalking = true;
-            _staticAutoWalkStickDir = WorldDirToCameraStick(dir) * WmFishCreepSpeedScale;
+            NavigationHandler._staticIsAutoWalking = true;
+            NavigationHandler._staticAutoWalkStickDir = NavigationHandler.WorldDirToCameraStick(dir) * WmFishCreepSpeedScale;
         }
 
         #endregion
