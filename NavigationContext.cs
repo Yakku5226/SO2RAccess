@@ -191,6 +191,9 @@ namespace SO2RAccess
         /// <summary>Doors that need a colour, a switch or a lever (Phynal, Maze of Tribulations)</summary>
         public DoorNetwork Doors { get; set; }
 
+        /// <summary>The bridges of the Field of Love</summary>
+        public FlowerPuzzle Flowers { get; set; }
+
         /// <summary>Starts with an empty list and no map.</summary>
         public NavigationContext(NavigationHandler nav)
         {

@@ -10,7 +10,7 @@ using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    internal sealed partial class FlowerPuzzle
     {
         #region Flower bridges (FieldGimmick07) — Field of Love
 
@@ -66,14 +66,14 @@ namespace SO2RAccess
         private readonly Dictionary<string, Vector3> _bridgeNearEnds = new Dictionary<string, Vector3>();
 
         /// <summary>True on a map with the flower-bridge puzzle.</summary>
-        private bool HasFlowerPuzzle => _flowerBarriers.Count > 0 || _flowerBridges.Count > 0;
+        internal bool HasFlowerPuzzle => _flowerBarriers.Count > 0 || _flowerBridges.Count > 0;
 
         /// <summary>
         /// Called every frame the player is in control on a field map: re-reads
         /// the puzzle every <see cref="FlowerPollInterval"/> seconds and speaks
         /// what changed.
         /// </summary>
-        private void TrackFlowerPuzzle(FieldManager fm)
+        internal void TrackFlowerPuzzle(FieldManager fm)
         {
             float now = Time.unscaledTime;
             if (now < _flowerNextPoll) return;

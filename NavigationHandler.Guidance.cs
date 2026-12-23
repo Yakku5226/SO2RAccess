@@ -284,7 +284,7 @@ namespace SO2RAccess
 
             if ((!routed || GuideRouteFallsShort(target)) && !_ctx.LastPathBlockedByExit
                 && TryFloorGridRoute(playerPos, target, out var gridCorners, out _)
-                && !PathCrossesPuzzleWall(gridCorners, target))
+                && !_ctx.Flowers.PathCrossesPuzzleWall(gridCorners, target))
             {
                 _ctx.PathCorners     = gridCorners;
                 _ctx.PathCornerIndex = gridCorners.Length > 1 ? 1 : 0;
@@ -539,7 +539,7 @@ namespace SO2RAccess
             // from a verified route; silent while it simply continues.
             if (!_ctx.LastPathBlockedByExit
                 && TryFloorGridRoute(playerPos, _guideTarget, out var gridCorners, out _)
-                && !PathCrossesPuzzleWall(gridCorners, _guideTarget))
+                && !_ctx.Flowers.PathCrossesPuzzleWall(gridCorners, _guideTarget))
             {
                 _ctx.PathCorners     = gridCorners;
                 _ctx.PathCornerIndex = gridCorners.Length > 1 ? 1 : 0;

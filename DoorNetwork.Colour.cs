@@ -115,7 +115,7 @@ namespace SO2RAccess
 
         /// <summary>
         /// Re-reads the colour-locked doors of the current map. Called by
-        /// <see cref="NavigationHandler.RefreshFlowerPuzzle"/> before the carvers are updated, so
+        /// <see cref="FlowerPuzzle.RefreshFlowerPuzzle"/> before the carvers are updated, so
         /// both puzzles share one poll and one carver pool.
         /// </summary>
         internal void RefreshColourDoors(FieldManager fm, FieldmapID map, bool announce)

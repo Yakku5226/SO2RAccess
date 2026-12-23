@@ -56,12 +56,12 @@ namespace SO2RAccess
         /// <summary>Every barrier of this map: the flower barriers and the colour-locked doors.</summary>
         private IEnumerable<PuzzleWall> PuzzleBarriers()
         {
-            foreach (var barrier in _ctx.Nav._flowerBarriers) yield return barrier;
+            foreach (var barrier in _ctx.Flowers._flowerBarriers) yield return barrier;
             foreach (var door in _ctx.Doors._colourDoors) yield return door.Wall;
         }
 
         /// <summary>
-        /// Carves the closed barriers and every bridge span (FlowerRouting.cs
+        /// Carves the closed barriers and every bridge span (FlowerPuzzle.Routes.cs
         /// routes over bridges on purpose, never by accident); only touches the
         /// carvers when the carved set changed, and then marks the island map
         /// stale.
@@ -79,9 +79,9 @@ namespace SO2RAccess
                 boxes.Add(new CarveBox { Centre = barrier.Centre, Rotation = barrier.Rotation, Size = size });
                 names.Add(barrier.Name);
             }
-            foreach (var bridge in _ctx.Nav._flowerBridges)
+            foreach (var bridge in _ctx.Flowers._flowerBridges)
             {
-                if (!NavigationHandler.TryBridgeCarveBox(bridge, out var box)) continue;
+                if (!FlowerPuzzle.TryBridgeCarveBox(bridge, out var box)) continue;
                 boxes.Add(box);
                 names.Add("bridge " + bridge.Road);
             }
@@ -129,7 +129,7 @@ namespace SO2RAccess
         /// </summary>
         internal Vector3 BarrierTarget(PuzzleWall barrier, Vector3 playerPos)
         {
-            if (!barrier.Closed || !barrier.HasBox) return NavigationHandler.SnapFlowerPoint(barrier.Centre);
+            if (!barrier.Closed || !barrier.HasBox) return FlowerPuzzle.SnapFlowerPoint(barrier.Centre);
 
             bool thinX = barrier.Size.x <= barrier.Size.z;
             Vector3 axis = barrier.Rotation * (thinX ? Vector3.right : Vector3.forward);
@@ -140,8 +140,8 @@ namespace SO2RAccess
 
             var sides = new List<Vector3>
             {
-                NavigationHandler.SnapFlowerPoint(barrier.Centre + axis * off),
-                NavigationHandler.SnapFlowerPoint(barrier.Centre - axis * off),
+                FlowerPuzzle.SnapFlowerPoint(barrier.Centre + axis * off),
+                FlowerPuzzle.SnapFlowerPoint(barrier.Centre - axis * off),
             };
             sides.Sort((a, b) => HorizontalDistance(a, playerPos).CompareTo(HorizontalDistance(b, playerPos)));
             foreach (var side in sides)

@@ -7,11 +7,11 @@ using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    internal sealed partial class FlowerPuzzle
     {
         #region Flower routing — barriers are walls, bridges only on purpose
 
-        // Field of Love (FlowerPuzzle.cs): crossing a bridge blooms or withers
+        // Field of Love (FlowerPuzzle.Objects.cs): crossing a bridge blooms or withers
         // it, so a route must never cross one by accident (2026-09-28: a walk to
         // Bridge 10 walked back over Bridge 12 and withered it). Every bridge
         // span is carved out of the NavMesh like the closed barriers, which cuts
@@ -90,7 +90,7 @@ namespace SO2RAccess
             var roads = new List<int>();
             if (corners == null || !HasFlowerPuzzle) return roads;
             foreach (var bridge in _flowerBridges)
-                if (RouteTouches(corners, p => InsideBridgeSpan(bridge, p)))
+                if (NavigationHandler.RouteTouches(corners, p => InsideBridgeSpan(bridge, p)))
                     roads.Add(bridge.Road);
             return roads;
         }
@@ -101,7 +101,7 @@ namespace SO2RAccess
         /// route (the unverified floor grid) must respect. Bridges are crossed
         /// only by the island routes, which say so first.
         /// </summary>
-        private bool PathCrossesPuzzleWall(Vector3[] corners, Vector3 target) =>
+        internal bool PathCrossesPuzzleWall(Vector3[] corners, Vector3 target) =>
             _ctx.Warps.PathCrossesActiveWarp(corners, target, out _) || _ctx.Walls.PathCrossesClosedBarrier(corners, out _)
             || BridgesOnRoute(corners).Count > 0;
 
@@ -257,7 +257,7 @@ namespace SO2RAccess
         /// the target is on the player's island (the plain NavMesh route already
         /// avoids every bridge) or no chain of bridges reaches it.
         /// </summary>
-        private bool TryIslandRoute(Vector3 playerPos, Vector3 targetPos, out Vector3[] corners)
+        internal bool TryIslandRoute(Vector3 playerPos, Vector3 targetPos, out Vector3[] corners)
         {
             corners = null;
             if (!EnsureIslands()) return false;
@@ -304,7 +304,7 @@ namespace SO2RAccess
         /// number of bridges, no closed barrier). A bridge's crossing target
         /// counts when its near end is reachable.
         /// </summary>
-        private bool IsReachableAroundBarriers(Vector3 playerPos, Vector3 targetPos)
+        internal bool IsReachableAroundBarriers(Vector3 playerPos, Vector3 targetPos)
         {
             if (_bridgeNearEnds.TryGetValue(NavigationListBuilder.PositionKey(targetPos), out Vector3 near))
             {
@@ -315,7 +315,7 @@ namespace SO2RAccess
         }
 
         /// <summary>True when the target is a bridge crossing chosen from the list; gives its near end.</summary>
-        private bool IsBridgeCrossing(Vector3 targetPos, out Vector3 near) =>
+        internal bool IsBridgeCrossing(Vector3 targetPos, out Vector3 near) =>
             _bridgeNearEnds.TryGetValue(NavigationListBuilder.PositionKey(targetPos), out near);
 
         /// <summary>
@@ -341,7 +341,7 @@ namespace SO2RAccess
         /// crossing) the route is the straight rest of the way, never back.
         /// Leaves the route in <see cref="NavigationContext.PathCorners"/>.
         /// </summary>
-        private bool RouteAcrossBridge(Vector3 playerPos, Vector3 far, Vector3 near, bool allowPartial)
+        internal bool RouteAcrossBridge(Vector3 playerPos, Vector3 far, Vector3 near, bool allowPartial)
         {
             if (OnBridge(playerPos, near, far))
             {
@@ -349,7 +349,7 @@ namespace SO2RAccess
                 return true;
             }
 
-            if (!StoreRouteVia(playerPos, near, far, allowPartial)) return false;
+            if (!_ctx.Nav.StoreRouteVia(playerPos, near, far, allowPartial)) return false;
             DebugLogger.LogState(
                 $"NAV:FLOWER route over the bridge from ({near.x:F1},{near.z:F1}) to ({far.x:F1},{far.z:F1}).");
             return true;
@@ -361,7 +361,7 @@ namespace SO2RAccess
         /// the current route was heading for, then route on from there. Turning
         /// back would wither or re-bloom the bridge.
         /// </summary>
-        private bool TryFinishCrossing(Vector3 playerPos, Vector3 targetPos, bool allowPartial)
+        internal bool TryFinishCrossing(Vector3 playerPos, Vector3 targetPos, bool allowPartial)
         {
             if (!HasFlowerPuzzle || !EnsureIslands()) return false;
             foreach (var bridge in _flowerBridges)
@@ -379,7 +379,7 @@ namespace SO2RAccess
 
                 DebugLogger.LogState(
                     $"NAV:FLOWER on bridge road {bridge.Road} during a recalculation — finishing the crossing to ({exit.x:F1},{exit.z:F1}).");
-                if (HorizontalDistance(exit, targetPos) < 0.5f || !CalculateAndStorePathCore(exit, targetPos, allowPartial))
+                if (HorizontalDistance(exit, targetPos) < 0.5f || !_ctx.Nav.CalculateAndStorePathCore(exit, targetPos, allowPartial))
                 {
                     StoreStraightRoute(playerPos, exit);
                     return true;
@@ -402,7 +402,7 @@ namespace SO2RAccess
             _ctx.PathRecalcTimer  = 0f;
             _ctx.PathTargetAtCalc = to;
             _ctx.LastPathFromTraversal = false;
-            LogPath(straight);
+            NavigationHandler.LogPath(straight);
         }
 
         /// <summary>
@@ -410,7 +410,7 @@ namespace SO2RAccess
         /// Bridge 12." Said once per target and crossing set, so recalculations
         /// stay quiet.
         /// </summary>
-        private void AnnounceBridgeCrossings(Vector3[] corners, Vector3 targetPos)
+        internal void AnnounceBridgeCrossings(Vector3[] corners, Vector3 targetPos)
         {
             var roads = BridgesOnRoute(corners);
             string key = NavigationListBuilder.PositionKey(targetPos) + "|" + string.Join(",", roads);

@@ -70,7 +70,7 @@ namespace SO2RAccess
             float now = Time.unscaledTime;
             bool settled = _doorRoomsBuiltAt >= _ctx.Walls._puzzleCarveChangedAt + PuzzleWalls.CarveSettleTime;
             if (_doorRoomsMap == _colourDoorMap && _doorRoomsKey == _ctx.Walls._carvedBarrierKey
-                && (settled || now - _doorRoomsBuiltAt < NavigationHandler.IslandRebuildInterval))
+                && (settled || now - _doorRoomsBuiltAt < FlowerPuzzle.IslandRebuildInterval))
                 return true;
 
             if (_doorRoomPath == null) _doorRoomPath = new NavMeshPath();

@@ -295,8 +295,8 @@ namespace SO2RAccess
             // straight across it while it is active (WarpMaze.Routing.cs).
             && !_ctx.Warps._warpTwoColour
             // Recorded trails cross flower bridges and once-open barriers; the
-            // island routes replace them there (FlowerRouting.cs).
-            && !HasFlowerPuzzle;
+            // island routes replace them there (FlowerPuzzle.Routes.cs).
+            && !_ctx.Flowers.HasFlowerPuzzle;
 
         /// <summary>Whether the navigation list is currently open.</summary>
         public bool IsListOpen => _ctx.IsListOpen;
@@ -336,6 +336,7 @@ namespace SO2RAccess
             _ctx.Rooms = new RoomPuzzle(_ctx);
             _ctx.Walls = new PuzzleWalls(_ctx);
             _ctx.Doors = new DoorNetwork(_ctx);
+            _ctx.Flowers = new FlowerPuzzle(_ctx);
             _bridgePath = new NavMeshPath();
             _ctx.Traversal.BridgeVerifier = VerifyBreadcrumbBridge;
         }

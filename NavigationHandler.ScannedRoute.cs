@@ -115,7 +115,7 @@ namespace SO2RAccess
             corners = null;
             unverifiedFrom = 0;
             // Islands that must be crossed by warp panel or bridge have their own routes.
-            if (_ctx.IsWorldmap || _ctx.Warps._warpTwoColour || HasFlowerPuzzle) return false;
+            if (_ctx.IsWorldmap || _ctx.Warps._warpTwoColour || _ctx.Flowers.HasFlowerPuzzle) return false;
 
             bool sameTarget = Vector3.Distance(target, _scannedTarget) <= 1f;
             if (_scannedStretch != null && sameTarget
@@ -184,7 +184,7 @@ namespace SO2RAccess
         private bool ScannedRouteAllowed(Vector3[] corners, Vector3 target)
         {
             bool exit = !_ctx.AutoWalkAllowExit && PathCrossesMapExit(corners);
-            if (!exit && !PathCrossesPuzzleWall(corners, target)) return true;
+            if (!exit && !_ctx.Flowers.PathCrossesPuzzleWall(corners, target)) return true;
             DebugLogger.LogState($"NAV scanned route: rejected, it crosses {(exit ? "a map exit" : "a closed barrier")}.");
             return false;
         }

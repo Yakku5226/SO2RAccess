@@ -624,9 +624,9 @@ namespace SO2RAccess
             if (_ctx.Warps._warpTwoColour)
                 return _ctx.Warps.IsReachableAroundWarps(playerPos, targetPos);
 
-            // Flower-bridge map: closed barriers are walls (FlowerPuzzle.cs).
-            if (HasFlowerPuzzle)
-                return IsReachableAroundBarriers(playerPos, targetPos);
+            // Flower-bridge map: closed barriers are walls (FlowerPuzzle.Objects.cs).
+            if (_ctx.Flowers.HasFlowerPuzzle)
+                return _ctx.Flowers.IsReachableAroundBarriers(playerPos, targetPos);
 
             // Colour-locked doors are walls (DoorNetwork.Colour.cs).
             if (_ctx.Doors.HasColourDoors)
@@ -758,7 +758,7 @@ namespace SO2RAccess
         /// Core NavMesh/traversal path computation (unchanged behavior). Wrapped by
         /// <see cref="CalculateAndStorePath"/> which adds the carving disconnection fallback.
         /// </summary>
-        private bool CalculateAndStorePathCore(Vector3 playerPos, Vector3 targetPos,
+        internal bool CalculateAndStorePathCore(Vector3 playerPos, Vector3 targetPos,
             bool allowPartial = false, bool isCounter = false,
             bool skipComfortTier = false)
         {
@@ -773,12 +773,12 @@ namespace SO2RAccess
                 return _ctx.Warps.RouteOntoWarpPanel(playerPos, warpCentre, allowPartial);
 
             // A chosen flower bridge: to its near end, then straight across
-            // (NavigationHandler.FlowerPuzzle.cs).
-            if (IsBridgeCrossing(targetPos, out Vector3 bridgeNear))
-                return RouteAcrossBridge(playerPos, targetPos, bridgeNear, allowPartial);
+            // (FlowerPuzzle.Objects.cs).
+            if (_ctx.Flowers.IsBridgeCrossing(targetPos, out Vector3 bridgeNear))
+                return _ctx.Flowers.RouteAcrossBridge(playerPos, targetPos, bridgeNear, allowPartial);
 
             // Standing on a bridge span mid-route: finish crossing, never turn back.
-            if (TryFinishCrossing(playerPos, targetPos, allowPartial))
+            if (_ctx.Flowers.TryFinishCrossing(playerPos, targetPos, allowPartial))
                 return true;
 
             Vector3[] corners;
@@ -792,9 +792,9 @@ namespace SO2RAccess
             _ctx.LastPathFromTraversal = false;
 
             // Flower-bridge map, target on another island: over the fewest
-            // bridges (FlowerRouting.cs). Same island: the NavMesh below, which
+            // bridges (FlowerPuzzle.Routes.cs). Same island: the NavMesh below, which
             // has every bridge carved out.
-            if (HasFlowerPuzzle && TryIslandRoute(playerPos, targetPos, out var islandCorners))
+            if (_ctx.Flowers.HasFlowerPuzzle && _ctx.Flowers.TryIslandRoute(playerPos, targetPos, out var islandCorners))
             {
                 corners = islandCorners;
             }
@@ -932,7 +932,7 @@ namespace SO2RAccess
                     $"NAV: path rejected — it would run through the closed barrier '{barrierName}'.");
                 return false;
             }
-            if (HasFlowerPuzzle) AnnounceBridgeCrossings(corners, targetPos);
+            if (_ctx.Flowers.HasFlowerPuzzle) _ctx.Flowers.AnnounceBridgeCrossings(corners, targetPos);
 
             _unverifiedFromCorner = unverifiedFrom;
             StorePath(corners, targetPos, fromTraversal);
@@ -1200,7 +1200,7 @@ namespace SO2RAccess
         }
 
         /// <summary>Logs the accepted path details.</summary>
-        private static void LogPath(Vector3[] corners)
+        internal static void LogPath(Vector3[] corners)
         {
             if (!DebugLogger.Enabled) return;
             var sb = new System.Text.StringBuilder();

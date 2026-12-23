@@ -52,8 +52,8 @@ namespace SO2RAccess
 
                 // Active warp panels are walls for every reachability test below.
                 _ctx.Warps.RefreshWarpState(fm);
-                // Closed flower-puzzle barriers likewise (FlowerPuzzle.cs).
-                _ctx.Nav.RefreshFlowerPuzzle(fm, announce: false);
+                // Closed flower-puzzle barriers likewise (FlowerPuzzle.Objects.cs).
+                _ctx.Flowers.RefreshFlowerPuzzle(fm, announce: false);
                 _ctx.Rooms.RefreshRoomPuzzle(fm); // RoomPuzzle.cs
 
                 _buildPhases.Clear();
@@ -125,7 +125,7 @@ namespace SO2RAccess
                     BuildClimbPoints(gimmickHits, mapID, playerPos);
                     BuildGimmicks(gimmickHits, playerPos);
                     MarkBuildPhase(sw, "gimmicks");
-                    _ctx.Nav.BuildFlowerPuzzle(playerPos);
+                    _ctx.Flowers.BuildFlowerPuzzle(playerPos);
                     _ctx.Doors.BuildColourDoors(playerPos);
                     _ctx.Rooms.BuildPuzzleRooms(playerPos);
                     MarkBuildPhase(sw, "puzzle doors");
