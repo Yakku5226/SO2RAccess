@@ -1,16 +1,15 @@
 using Il2CppGame;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
 using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    internal sealed partial class WarpMaze
     {
-        #region Warp routing — active warp panels are walls
-
         // Field of Wisdom (MF_0036_02A), 2026-09-28: a warp panel fills a whole
         // corridor tile and fires the moment the player steps on it (logged
         // triggers up to 2.2 m from the centre). Routes that crossed an ACTIVE
@@ -45,7 +44,7 @@ namespace SO2RAccess
         private FieldmapID _warpStateMap = FieldmapID.INVALID;
 
         /// <summary>True on a map whose warp panels come in two colours that take turns.</summary>
-        private bool _warpTwoColour;
+        internal bool _warpTwoColour;
 
         /// <summary>The colour the next warp can use on a two-colour map; null otherwise.</summary>
         internal FieldGimmick09PanelColor? _activeWarpColour;
@@ -151,7 +150,7 @@ namespace SO2RAccess
             Mathf.Abs(p.x - centre.x) <= _warpHalfSize && Mathf.Abs(p.z - centre.z) <= _warpHalfSize;
 
         /// <summary>The active panel whose tile holds <paramref name="p"/>, if any.</summary>
-        private bool ActiveWarpPanelAt(Vector3 p, out Vector3 centre)
+        internal bool ActiveWarpPanelAt(Vector3 p, out Vector3 centre)
         {
             foreach (var panel in _activeWarpPanels)
                 if (OnWarpTile(p, panel)) { centre = panel; return true; }
@@ -163,7 +162,7 @@ namespace SO2RAccess
         /// True when the route steps onto an active panel other than the one it
         /// is heading for (the panel holding <paramref name="target"/>).
         /// </summary>
-        private bool PathCrossesActiveWarp(Vector3[] corners, Vector3 target, out Vector3 panel)
+        internal bool PathCrossesActiveWarp(Vector3[] corners, Vector3 target, out Vector3 panel)
         {
             panel = default;
             if (_activeWarpPanels.Count == 0 || corners == null) return false;
@@ -220,12 +219,12 @@ namespace SO2RAccess
         /// <summary>
         /// Route to a chosen active panel: to its reachable edge, then one
         /// straight step onto the centre (the only crossing allowed). Leaves the
-        /// route in <see cref="_ctx.PathCorners"/> like <see cref="CalculateAndStorePathCore"/>.
+        /// route in <see cref="NavigationContext.PathCorners"/> like <see cref="NavigationHandler.CalculateAndStorePathCore"/>.
         /// </summary>
-        private bool RouteOntoWarpPanel(Vector3 playerPos, Vector3 centre, bool allowPartial)
+        internal bool RouteOntoWarpPanel(Vector3 playerPos, Vector3 centre, bool allowPartial)
         {
             WarpApproachPoint(playerPos, centre, out Vector3 approach);
-            if (!StoreRouteVia(playerPos, approach, centre, allowPartial)) return false;
+            if (!_ctx.Nav.StoreRouteVia(playerPos, approach, centre, allowPartial)) return false;
             DebugLogger.LogState(
                 $"NAV:WARP route onto the panel at ({centre.x:F1},{centre.z:F1}) via its edge ({approach.x:F1},{approach.z:F1}).");
             return true;
@@ -236,14 +235,12 @@ namespace SO2RAccess
         /// steps on no other active panel; a chosen active panel counts when one
         /// of its edges is reachable that way.
         /// </summary>
-        private bool IsReachableAroundWarps(Vector3 playerPos, Vector3 targetPos)
+        internal bool IsReachableAroundWarps(Vector3 playerPos, Vector3 targetPos)
         {
             if (ActiveWarpPanelAt(targetPos, out Vector3 centre))
                 return WarpApproachPoint(playerPos, centre, out _);
             return _ctx.Paths.TryFindCompletePath(playerPos, targetPos, _ctx.NavPath)
                 && !PathCrossesActiveWarp(NavMeshPaths.CopyCorners(_ctx.NavPath), targetPos, out _);
         }
-
-        #endregion
     }
 }

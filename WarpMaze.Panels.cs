@@ -2,15 +2,13 @@ using Il2CppGame;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using static SO2RAccess.FlatGeometry;
 using static SO2RAccess.Compass;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    internal sealed partial class WarpMaze
     {
-        #region Warp panels (FieldGimmick09) — Field of Wisdom probe
-
         // STEP 1 (2026-09-28): evidence only, nothing is spoken. The Field of
         // Wisdom labyrinth (MF_0036_02A) has 82 two-colour warp panels; each warp
         // flips which colour is active. Before panels are labelled with colour,
@@ -208,7 +206,7 @@ namespace SO2RAccess
             return parts.Count == 0 ? "none" : string.Join(" ", parts);
         }
 
-        private static void AddMaterials(GameObject root, List<string> parts)
+        internal static void AddMaterials(GameObject root, List<string> parts)
         {
             var renderers = root.GetComponentsInChildren<Renderer>(true);
             for (int i = 0; i < renderers.Length && parts.Count < 6; i++)
@@ -267,7 +265,7 @@ namespace SO2RAccess
         /// with the nearest warp panel to where the player stood, its colour and
         /// destination, and the puzzle state afterwards.
         /// </summary>
-        private void TrackTeleport(FieldManager fm, Vector3 pos)
+        internal void TrackTeleport(FieldManager fm, Vector3 pos)
         {
             FieldmapID map;
             try { map = fm.currentFieldmapID; }
@@ -312,8 +310,8 @@ namespace SO2RAccess
 
             if (panel == null || panelDist > WarpPanelTouchRadius) return;
 
-            if (_ctx.IsAutoWalking) StopAutoWalk();
-            StopGuidance("warped");
+            if (_ctx.IsAutoWalking) _ctx.Nav.StopAutoWalk();
+            _ctx.Nav.StopGuidance("warped");
             _ctx.ListForceRebuild = true;
             RefreshWarpState(fm);   // the other colour's panels are walls now
 
@@ -343,7 +341,5 @@ namespace SO2RAccess
             }
             return best;
         }
-
-        #endregion
     }
 }

@@ -115,7 +115,7 @@ namespace SO2RAccess
             corners = null;
             unverifiedFrom = 0;
             // Islands that must be crossed by warp panel or bridge have their own routes.
-            if (_ctx.IsWorldmap || _warpTwoColour || HasFlowerPuzzle) return false;
+            if (_ctx.IsWorldmap || _ctx.Warps._warpTwoColour || HasFlowerPuzzle) return false;
 
             bool sameTarget = Vector3.Distance(target, _scannedTarget) <= 1f;
             if (_scannedStretch != null && sameTarget

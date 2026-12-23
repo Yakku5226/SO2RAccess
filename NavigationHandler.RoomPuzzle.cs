@@ -237,7 +237,7 @@ namespace SO2RAccess
                 if (room == null) continue;
                 var materials = new List<string>();
                 var panel = room.PanelObject;
-                if (panel != null) AddMaterials(panel.gameObject, materials);
+                if (panel != null) WarpMaze.AddMaterials(panel.gameObject, materials);
                 DebugLogger.LogState($"NAV:ROOM live id={room.GimmickID} pos={room.transform.position} " +
                     $"panel={(panel == null ? "none" : panel.transform.position.ToString())} {string.Join(" ", materials)}");
             }

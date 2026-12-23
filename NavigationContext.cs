@@ -179,6 +179,9 @@ namespace SO2RAccess
         /// <summary>Fills the navigation list</summary>
         public NavigationListBuilder Builder { get; set; }
 
+        /// <summary>Mazes of warp panels (Field of Wisdom)</summary>
+        public WarpMaze Warps { get; set; }
+
         /// <summary>Starts with an empty list and no map.</summary>
         public NavigationContext(NavigationHandler nav)
         {

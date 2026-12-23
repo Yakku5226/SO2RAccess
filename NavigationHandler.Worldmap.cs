@@ -660,7 +660,7 @@ namespace SO2RAccess
         /// other target — <c>FindPath</c> itself falls from the comfort tier to the
         /// 0.50 m floor tier when it must. Leaves the route in
         /// <see cref="_wmPathWaypoints"/> / <see cref="_wmPathGoal"/>. Requires
-        /// <see cref="_ctx.IsWorldmap"/>.
+        /// <see cref="NavigationContext.IsWorldmap"/>.
         /// </summary>
         private bool PlanWorldmapRoute(ref NavItem item, Vector3 playerPos, int categoryIndex,
             ref Vector3 walkTarget)

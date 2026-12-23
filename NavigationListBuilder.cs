@@ -51,7 +51,7 @@ namespace SO2RAccess
                 var sw = System.Diagnostics.Stopwatch.StartNew();
 
                 // Active warp panels are walls for every reachability test below.
-                _ctx.Nav.RefreshWarpState(fm);
+                _ctx.Warps.RefreshWarpState(fm);
                 // Closed flower-puzzle barriers likewise (FlowerPuzzle.cs).
                 _ctx.Nav.RefreshFlowerPuzzle(fm, announce: false);
                 _ctx.Nav.RefreshRoomPuzzle(fm); // RoomPuzzle.cs
@@ -257,7 +257,7 @@ namespace SO2RAccess
                     items[i] = item;
                 }
             }
-            else if (_ctx.Nav.WarpIslands != null)
+            else if (_ctx.Warps.WarpIslands != null)
             {
                 // Warp maze: what is on this island behind an active panel stays
                 // listed; everything on another island goes, even when nothing
@@ -266,7 +266,7 @@ namespace SO2RAccess
                 foreach (int i in unreachableIndices)
                 {
                     var item = items[i];
-                    if (_ctx.Nav.OnPlayersIsland(playerPos, item.Position))
+                    if (_ctx.Warps.OnPlayersIsland(playerPos, item.Position))
                     {
                         MarkUnreachable(ref item, playerPos);
                         items[i] = item;
@@ -315,14 +315,14 @@ namespace SO2RAccess
 
         /// <summary>
         /// Marks a listed item as unreachable. The label gets ", no path", except
-        /// in a maze with known islands, where <see cref="NavigationHandler.IslandPlace"/> says
+        /// in a maze with known islands, where <see cref="WarpMaze.IslandPlace"/> says
         /// more when the item is spoken, and behind locked colour doors, where
         /// the label names those doors (DoorRoutes.cs).
         /// </summary>
         private void MarkUnreachable(ref NavItem item, Vector3 playerPos)
         {
             item.Unreachable = true;
-            string letter = _ctx.Nav.IslandLetterAt(item.Position);
+            string letter = _ctx.Warps.IslandLetterAt(item.Position);
             if (letter == null)
             {
                 item.ArrivalLabel ??= item.Label;

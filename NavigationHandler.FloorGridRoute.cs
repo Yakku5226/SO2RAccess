@@ -62,7 +62,7 @@ namespace SO2RAccess
         /// <summary>
         /// A floor-grid route from the player to a target, honouring the map-exit
         /// barrier like every other route. Used only when breadcrumbs and the
-        /// NavMesh have no answer. Sets <see cref="_ctx.LastPathBlockedByExit"/> when
+        /// NavMesh have no answer. Sets <see cref="NavigationContext.LastPathBlockedByExit"/> when
         /// the only grid route would leave the map.
         /// </summary>
         private bool TryFloorGridRoute(Vector3 playerPos, Vector3 target,

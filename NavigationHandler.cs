@@ -292,8 +292,8 @@ namespace SO2RAccess
         private bool UseTraversal() =>
             !_ctx.IsWorldmap && _ctx.Traversal != null && _ctx.Traversal.HasData
             // A trail walked over a then-inactive warp panel would later lead
-            // straight across it while it is active (WarpRouting.cs).
-            && !_warpTwoColour
+            // straight across it while it is active (WarpMaze.Routing.cs).
+            && !_ctx.Warps._warpTwoColour
             // Recorded trails cross flower bridges and once-open barriers; the
             // island routes replace them there (FlowerRouting.cs).
             && !HasFlowerPuzzle;
@@ -332,6 +332,7 @@ namespace SO2RAccess
             _ctx.Audits = new NavigationAudits(_ctx);
             _ctx.Paths = new NavMeshPaths(_ctx);
             _ctx.Builder = new NavigationListBuilder(_ctx);
+            _ctx.Warps = new WarpMaze(_ctx);
             _bridgePath = new NavMeshPath();
             _ctx.Traversal.BridgeVerifier = VerifyBreadcrumbBridge;
         }

@@ -294,7 +294,7 @@ namespace SO2RAccess
                     "NAV: breadcrumb route ignored — it touches a map exit too.");
                 return false;
             }
-            if (PathCrossesActiveWarp(route, targetPos, out _))
+            if (_ctx.Warps.PathCrossesActiveWarp(route, targetPos, out _))
             {
                 DebugLogger.LogState(
                     "NAV: breadcrumb route ignored — it crosses an active warp panel.");

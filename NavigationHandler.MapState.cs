@@ -105,7 +105,7 @@ namespace SO2RAccess
 
                 Vector3 playerPos = player.transform.position;
                 _ctx.Traversal.RecordPosition(playerPos);
-                TrackTeleport(fm, playerPos);
+                _ctx.Warps.TrackTeleport(fm, playerPos);
                 TrackFlowerPuzzle(fm);
                 TrackRoomPuzzle(fm);
 

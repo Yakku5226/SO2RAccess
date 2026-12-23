@@ -151,7 +151,7 @@ namespace SO2RAccess
 
             // In a warp maze the exits are landmarks: listed with their island.
             // Behind a locked colour door likewise: listed, marked "no path".
-            SortAndFilterUnreachable(items, playerPos, keepUnreachable: _ctx.Nav.WarpIslands != null || _ctx.Nav.HasColourDoors);
+            SortAndFilterUnreachable(items, playerPos, keepUnreachable: _ctx.Warps.WarpIslands != null || _ctx.Nav.HasColourDoors);
 
             _ctx.Categories[CAT_EXIT].AddRange(items);
         }

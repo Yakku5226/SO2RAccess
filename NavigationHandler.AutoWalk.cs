@@ -547,7 +547,7 @@ namespace SO2RAccess
         /// Stops auto-walk input injection and clears the auto-walk state.
         /// Used at arrival points to cleanly end the walk.
         /// </summary>
-        private void StopAutoWalk()
+        internal void StopAutoWalk()
         {
             _ctx.IsAutoWalking       = false;
             _staticIsAutoWalking = false;
@@ -620,9 +620,9 @@ namespace SO2RAccess
             if (_ctx.IsWorldmap)
                 return WorldmapModeRegionReachable(playerPos, targetPos);
 
-            // Two-colour warp maps: active panels are walls (WarpRouting.cs).
-            if (_warpTwoColour)
-                return IsReachableAroundWarps(playerPos, targetPos);
+            // Two-colour warp maps: active panels are walls (WarpMaze.Routing.cs).
+            if (_ctx.Warps._warpTwoColour)
+                return _ctx.Warps.IsReachableAroundWarps(playerPos, targetPos);
 
             // Flower-bridge map: closed barriers are walls (FlowerPuzzle.cs).
             if (HasFlowerPuzzle)
@@ -696,7 +696,7 @@ namespace SO2RAccess
 
         /// <summary>
         /// Calculates a NavMesh path from the player to the target and populates
-        /// <see cref="_ctx.PathCorners"/> and <see cref="_ctx.PathCornerIndex"/>.
+        /// <see cref="NavigationContext.PathCorners"/> and <see cref="NavigationContext.PathCornerIndex"/>.
         /// Returns true if a usable path was found.
         /// When <paramref name="allowPartial"/> is true, a partial path is accepted
         /// — the player walks as close as the NavMesh allows (e.g. to a counter).
@@ -768,9 +768,9 @@ namespace SO2RAccess
                     skipComfortTier: skipComfortTier);
 
             // A chosen active warp panel: route to its edge, then onto it
-            // (NavigationHandler.WarpRouting.cs).
-            if (_warpTwoColour && ActiveWarpPanelAt(targetPos, out Vector3 warpCentre))
-                return RouteOntoWarpPanel(playerPos, warpCentre, allowPartial);
+            // (WarpMaze.Routing.cs).
+            if (_ctx.Warps._warpTwoColour && _ctx.Warps.ActiveWarpPanelAt(targetPos, out Vector3 warpCentre))
+                return _ctx.Warps.RouteOntoWarpPanel(playerPos, warpCentre, allowPartial);
 
             // A chosen flower bridge: to its near end, then straight across
             // (NavigationHandler.FlowerPuzzle.cs).
@@ -914,7 +914,7 @@ namespace SO2RAccess
             }
 
             // Hard active-warp-panel barrier: stepping on one warps the player away.
-            if (PathCrossesActiveWarp(corners, targetPos, out Vector3 warpPanel))
+            if (_ctx.Warps.PathCrossesActiveWarp(corners, targetPos, out Vector3 warpPanel))
             {
                 _ctx.LastPathBlockedByWarp = true;
                 DebugLogger.LogState(
@@ -943,7 +943,7 @@ namespace SO2RAccess
         /// Stores the normal route to <paramref name="via"/> plus one straight last step to
         /// <paramref name="end"/>: onto a warp panel, across a flower bridge.
         /// </summary>
-        private bool StoreRouteVia(Vector3 playerPos, Vector3 via, Vector3 end, bool allowPartial)
+        internal bool StoreRouteVia(Vector3 playerPos, Vector3 via, Vector3 end, bool allowPartial)
         {
             if (!CalculateAndStorePathCore(playerPos, via, allowPartial)) return false;
             var corners = new Vector3[_ctx.PathCorners.Length + 1];

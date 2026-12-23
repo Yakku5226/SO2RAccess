@@ -1,17 +1,15 @@
+using Il2CppGame;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Il2CppGame;
 using UnityEngine;
-using static SO2RAccess.FlatGeometry;
 using static SO2RAccess.Compass;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    internal sealed partial class WarpMaze
     {
-        #region Warp islands — letters for the parts of a warp maze
-
         // Field of Wisdom (MF_0036_02A), 2026-12-13: "Switch 1, no path, 80
         // meters" gives a blind player nothing to plan with. Every island of the
         // maze gets a fixed letter, and while the islands are known the list says
@@ -118,18 +116,18 @@ namespace SO2RAccess
         /// <param name="key">The Loc key for ordinary maps.</param>
         /// <param name="lead">The text's leading part (category name), null when it has none.</param>
         /// <param name="item">The item to announce.</param>
-        private string ItemLine(string key, string lead, NavItem item)
+        internal string ItemLine(string key, string lead, NavItem item)
         {
             bool maze = WarpIslands != null;
             var args = new List<object>();
             if (lead != null) args.Add(lead);
             args.Add(item.Label);
-            args.Add(maze ? ItemWhereabouts(item) : (object)LiveDistanceUnits(item));
+            args.Add(maze ? ItemWhereabouts(item) : (object)_ctx.Nav.LiveDistanceUnits(item));
             return Loc.Get(maze ? key + "_island" : key, args.ToArray());
         }
 
         /// <summary>The first words of a freshly opened list: the category, in a maze after the player's island.</summary>
-        private string OpeningLead(string categoryName)
+        internal string OpeningLead(string categoryName)
         {
             string here = FieldState.TryGetControlPosition(out Vector3 playerPos) ? IslandLetterAt(playerPos) : null;
             return here == null ? categoryName : string.Join(" ", Loc.Get("nav_island_here", here), categoryName);
@@ -138,12 +136,12 @@ namespace SO2RAccess
         /// <summary>Island, distance and direction of an item in a warp maze: "island F, 61 meters North East".</summary>
         private string ItemWhereabouts(NavItem item)
         {
-            string distance = Loc.Get("nav_distance", LiveDistanceUnits(item));
+            string distance = Loc.Get("nav_distance", _ctx.Nav.LiveDistanceUnits(item));
             if (!FieldState.TryGetControlPosition(out Vector3 playerPos)) return distance;
 
             Vector3 target = item.LiveTransform != null ? item.LiveTransform.position : item.Position;
-            if (LiveDistanceUnits(item) > 0)
-                distance = Loc.Get("nav_distance_direction", LiveDistanceUnits(item),
+            if (_ctx.Nav.LiveDistanceUnits(item) > 0)
+                distance = Loc.Get("nav_distance_direction", _ctx.Nav.LiveDistanceUnits(item),
                     GetCompassDirection(playerPos, target));
             string place = IslandPlace(item, playerPos, target);
             return place == null ? distance : string.Join(", ", place, distance);
@@ -159,7 +157,5 @@ namespace SO2RAccess
             if (colour != null) parts.Add(Loc.Get("nav_warp_now_active", colour));
             return string.Join(" ", parts);
         }
-
-        #endregion
     }
 }

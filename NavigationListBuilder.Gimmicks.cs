@@ -58,7 +58,7 @@ namespace SO2RAccess
                     var kind = InteractableRegistry.Classify(gimmick, out string typeName);
                     if (kind == InteractableKind.WarpPanel && !warpStateLogged)
                     {
-                        NavigationHandler.LogWarpPuzzleState();
+                        WarpMaze.LogWarpPuzzleState();
                         warpStateLogged = true;
                     }
                     Vector3 pos = gimmick.transform.position;
@@ -216,9 +216,9 @@ namespace SO2RAccess
             }
 
             // Warp panels are labelled with colour, active state and landing spot
-            // (NavigationHandler.WarpPanels.cs); inactive ones sort last.
-            var warpPanels = NavigationHandler.WarpPanelsByPosition(hits);
-            var activeWarpColour = _ctx.Nav._activeWarpColour;   // set by RefreshWarpState this build
+            // (WarpMaze.Panels.cs); inactive ones sort last.
+            var warpPanels = WarpMaze.WarpPanelsByPosition(hits);
+            var activeWarpColour = _ctx.Warps._activeWarpColour;   // set by RefreshWarpState this build
             var inactiveWarps = new HashSet<string>();
 
             // Colour panels are named by side and current colour (ColourDoors.cs).
@@ -238,7 +238,7 @@ namespace SO2RAccess
                     if (item.Kind == InteractableKind.WarpPanel
                         && warpPanels.TryGetValue(PositionKey(item.Position), out var panel))
                     {
-                        item.Label = _ctx.Nav.WarpPanelLabel(panel, GetStableNumber(info.NumberGroup, item),
+                        item.Label = _ctx.Warps.WarpPanelLabel(panel, GetStableNumber(info.NumberGroup, item),
                             activeWarpColour, out bool inactive);
                         if (inactive) inactiveWarps.Add(PositionKey(item.Position));
                     }
@@ -340,7 +340,7 @@ namespace SO2RAccess
                                $"disableFlags={EventTableLog.FormatFlags(pickup.DisableFlagList)}";
                     }
                     case InteractableKind.WarpPanel:
-                        return NavigationHandler.DescribeWarpPanel(gimmick);
+                        return WarpMaze.DescribeWarpPanel(gimmick);
                     case InteractableKind.Ledge:
                     {
                         var contact = gimmick.TryCast<FieldGimmick01>();

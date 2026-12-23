@@ -424,7 +424,7 @@ namespace SO2RAccess
             var cat = _ctx.Categories[_ctx.CategoryIndex];
             if (cat.Count == 0 || _ctx.ItemIndex >= cat.Count) return;
             var item = cat[_ctx.ItemIndex];
-            ScreenReader.Say(ItemLine("nav_item", null, item));
+            ScreenReader.Say(_ctx.Warps.ItemLine("nav_item", null, item));
         }
 
         /// <summary>
@@ -442,7 +442,7 @@ namespace SO2RAccess
                 return;
             }
             var item = cat[_ctx.ItemIndex];
-            ScreenReader.Say(ItemLine("nav_category", catName, item));
+            ScreenReader.Say(_ctx.Warps.ItemLine("nav_category", catName, item));
         }
 
         /// <summary>
@@ -450,7 +450,7 @@ namespace SO2RAccess
         /// The background list can be minutes old, so the distance captured at
         /// build time misleads; falls back to it when live data is unavailable.
         /// </summary>
-        private int LiveDistanceUnits(NavItem item)
+        internal int LiveDistanceUnits(NavItem item)
         {
             try
             {
@@ -485,7 +485,7 @@ namespace SO2RAccess
             _lastNavKeyTime       = Time.time;
 
             var firstItem = _ctx.Categories[_ctx.CategoryIndex][0];
-            ScreenReader.Say(ItemLine("nav_open", OpeningLead(CurrentCategoryName), firstItem));
+            ScreenReader.Say(_ctx.Warps.ItemLine("nav_open", _ctx.Warps.OpeningLead(CurrentCategoryName), firstItem));
         }
 
         /// <summary>True when any category holds an item (the list has been built for some map).</summary>

@@ -261,7 +261,7 @@ namespace SO2RAccess
         /// a map exit when the exit is the destination), else the floor grid.
         /// Directions move nothing, so an unverified grid route only costs the
         /// player a walk — and that walk records breadcrumbs that verify it.
-        /// Leaves the route in <see cref="_ctx.PathCorners"/>.
+        /// Leaves the route in <see cref="NavigationContext.PathCorners"/>.
         /// </summary>
         private bool TryRouteForGuidance(Vector3 playerPos, Vector3 target, int categoryIndex,
             bool isCounter, out bool unverified)
@@ -296,7 +296,7 @@ namespace SO2RAccess
 
         /// <summary>
         /// Activates directions toward a destination whose route is already
-        /// computed (<see cref="_ctx.PathCorners"/> on a field, the world map route
+        /// computed (<see cref="NavigationContext.PathCorners"/> on a field, the world map route
         /// fields otherwise), speaks <paramref name="startMessage"/>, then the
         /// first leg. Shared by a fresh start and a resume after battle.
         /// </summary>

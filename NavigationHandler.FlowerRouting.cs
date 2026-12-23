@@ -140,7 +140,7 @@ namespace SO2RAccess
         /// only by the island routes, which say so first.
         /// </summary>
         private bool PathCrossesPuzzleWall(Vector3[] corners, Vector3 target) =>
-            PathCrossesActiveWarp(corners, target, out _) || PathCrossesClosedBarrier(corners, out _)
+            _ctx.Warps.PathCrossesActiveWarp(corners, target, out _) || PathCrossesClosedBarrier(corners, out _)
             || BridgesOnRoute(corners).Count > 0;
 
         #endregion
@@ -377,7 +377,7 @@ namespace SO2RAccess
         /// Route over a chosen bridge: to its near end, then straight across to
         /// the far side. Once the player is on the bridge (a recalculation mid
         /// crossing) the route is the straight rest of the way, never back.
-        /// Leaves the route in <see cref="_ctx.PathCorners"/>.
+        /// Leaves the route in <see cref="NavigationContext.PathCorners"/>.
         /// </summary>
         private bool RouteAcrossBridge(Vector3 playerPos, Vector3 far, Vector3 near, bool allowPartial)
         {

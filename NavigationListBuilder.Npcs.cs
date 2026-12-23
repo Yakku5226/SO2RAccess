@@ -270,7 +270,7 @@ namespace SO2RAccess
                 string objectLabel = ParseCheckObjectCodeName(resolvedCodeName);
                 if (objectLabel != null)
                 {
-                    objectLabel = NavigationHandler.WisdomSwitchNote(resolvedCodeName, objectLabel);
+                    objectLabel = WarpMaze.WisdomSwitchNote(resolvedCodeName, objectLabel);
                     DebugLogger.LogState(
                         $"NAV: check object '{resolvedCodeName}' → '{objectLabel}'");
                     return objectLabel;
