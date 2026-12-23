@@ -323,7 +323,7 @@ namespace SO2RAccess
                         $"per-mode {MagicV2} grid.");
                 }
 
-                return new CachedGrid
+                var grid = new CachedGrid
                 {
                     Height = height,
                     Flags = flags,
@@ -340,6 +340,8 @@ namespace SO2RAccess
                     ClearanceOffsets = offsets,
                     ClearanceValues = clrValues
                 };
+                grid.BuildClearanceLane();
+                return grid;
             }
             catch (Exception ex)
             {
@@ -579,6 +581,24 @@ namespace SO2RAccess
                 return new Vector3(x, 0f, z);
             }
 
+            // One byte per cell: the clearance in centimeters, as stored in the file. The
+            // route search asks for it several million times per search, and a lookup in the
+            // dictionary of all wall cells each time is slow.
+            private const byte ClearanceAbsent = 255;
+            private const byte ClearanceInTable = 254;
+            private byte[] _clearanceCm;
+
+            /// <summary>Fills the fast clearance lane from <see cref="ClearanceValues"/>. Call once after loading.</summary>
+            public void BuildClearanceLane()
+            {
+                if (ClearanceValues == null) return;
+                var lane = new byte[(long)GridW * GridH];
+                Array.Fill(lane, ClearanceAbsent);
+                foreach (var entry in ClearanceValues)
+                    lane[entry.Key] = (byte)Math.Min((int)Math.Round(entry.Value * 100f), ClearanceInTable);
+                _clearanceCm = lane;
+            }
+
             /// <summary>
             /// Gets the actual clearance distance (meters) for a cell.
             /// Returns float.MaxValue for cells with no clearance data
@@ -588,6 +608,12 @@ namespace SO2RAccess
             {
                 if (ClearanceValues == null) return float.MaxValue;
                 long key = (long)ax * GridH + az;
+                if (_clearanceCm != null)
+                {
+                    byte cm = _clearanceCm[key];
+                    if (cm == ClearanceAbsent) return float.MaxValue;
+                    if (cm != ClearanceInTable) return cm / 100f;
+                }
                 return ClearanceValues.TryGetValue(key, out float val)
                     ? val : float.MaxValue;
             }
