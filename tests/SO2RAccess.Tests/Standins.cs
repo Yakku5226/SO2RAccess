@@ -44,6 +44,7 @@ namespace UnityEngine
         public static int FloorToInt(float f) => (int)Math.Floor(f);
         public static int RoundToInt(float f) => (int)Math.Round(f);
         public static float Clamp(float v, float a, float b) => Math.Clamp(v, a, b);
+        public static float Clamp01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
         public static int Clamp(int v, int a, int b) => Math.Clamp(v, a, b);
         public static float Max(float a, float b) => Math.Max(a, b);
         public static int Max(int a, int b) => Math.Max(a, b);

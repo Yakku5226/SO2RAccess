@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -562,87 +563,6 @@ namespace SO2RAccess
         }
 
         /// <summary>
-        /// Localization keys for the eight compass directions, indexed by the
-        /// sector returned from <see cref="CompassSector"/> (0 = North).
-        /// </summary>
-        private static readonly string[] _compassKeys =
-        {
-            "nav_dir_n",  "nav_dir_ne", "nav_dir_e",  "nav_dir_se",
-            "nav_dir_s",  "nav_dir_sw", "nav_dir_w",  "nav_dir_nw",
-        };
-
-        /// <summary>
-        /// Computes a compass direction string (e.g. "North", "South East")
-        /// from the player toward the target.
-        /// When <paramref name="worldRelative"/> is false (default, used on field maps),
-        /// directions are camera-relative: "North" = camera forward = stick up.
-        /// When true (used on the world map), directions are world-relative:
-        /// "North" = Z+, "East" = X+, matching the fixed map orientation.
-        /// </summary>
-        private static string GetCompassDirection(Vector3 playerPos, Vector3 targetPos,
-            bool worldRelative = false) =>
-            CompassName(CompassSector(playerPos, targetPos, worldRelative));
-
-        /// <summary>The localized name of a compass sector (0 = North, 7 = North West).</summary>
-        private static string CompassName(int sector) =>
-            Loc.Get(_compassKeys[((sector % 8) + 8) % 8]);
-
-        /// <summary>
-        /// Maps the bearing from the player to the target onto one of eight
-        /// 45-degree compass sectors: 0 = North, 1 = North East, ... 7 = North West.
-        /// See <see cref="GetCompassDirection"/> for what "North" means in each frame.
-        /// </summary>
-        private static int CompassSector(Vector3 playerPos, Vector3 targetPos,
-            bool worldRelative = false) =>
-            BearingToSector(CompassBearing(playerPos, targetPos, worldRelative));
-
-        /// <summary>The compass sector (0 = North) a bearing in degrees falls in.</summary>
-        private static int BearingToSector(float bearing) =>
-            ((Mathf.RoundToInt(bearing / 45f) % 8) + 8) % 8;
-
-        /// <summary>
-        /// The bearing from the player to the target in degrees, 0 = North and
-        /// 90 = East, in the frame described by <see cref="GetCompassDirection"/>.
-        /// Kept separate from the sector so callers that need to know HOW FAR the
-        /// bearing has swung (not just which word it lands on) can measure it.
-        /// </summary>
-        private static float CompassBearing(Vector3 playerPos, Vector3 targetPos,
-            bool worldRelative = false)
-        {
-            float dx = targetPos.x - playerPos.x;
-            float dz = targetPos.z - playerPos.z;
-
-            if (!worldRelative)
-            {
-                // Project onto camera-relative axes so "North" = camera forward = stick up.
-                var cam = Camera.main;
-                if (cam != null)
-                {
-                    Vector3 camFwd = cam.transform.forward;
-                    camFwd.y = 0f;
-                    camFwd.Normalize();
-                    Vector3 camRight = cam.transform.right;
-                    camRight.y = 0f;
-                    camRight.Normalize();
-
-                    // forward component = how far "North" (camera forward) the exit is
-                    float fwd   = dx * camFwd.x   + dz * camFwd.z;
-                    // right component = how far "East" (camera right) the exit is
-                    float right = dx * camRight.x  + dz * camRight.z;
-
-                    dx = right;
-                    dz = fwd;
-                }
-            }
-            // else: world-relative — use raw dx/dz where Z+ = North, X+ = East.
-
-            // Angle in degrees: 0 = North (forward), 90 = East (right).
-            float angle = Mathf.Atan2(dx, dz) * Mathf.Rad2Deg;
-            if (angle < 0f) angle += 360f;
-            return angle;
-        }
-
-        /// <summary>
         /// Samples the NavMesh at <paramref name="pos"/> with floor-awareness.
         /// First tries the full <see cref="NavMeshSampleRadius"/>. If the result
         /// snaps to a different floor (Y differs by more than
@@ -862,13 +782,6 @@ namespace SO2RAccess
             }
             corners = route;
             return true;
-        }
-
-        /// <summary>Distance in the XZ plane, ignoring height.</summary>
-        private static float HorizontalDistance(Vector3 a, Vector3 b)
-        {
-            float dx = a.x - b.x, dz = a.z - b.z;
-            return Mathf.Sqrt(dx * dx + dz * dz);
         }
 
         /// <summary>Copies an IL2CPP NavMeshPath corner array into a managed array.</summary>
@@ -1228,6 +1141,21 @@ namespace SO2RAccess
 
             _unverifiedFromCorner = unverifiedFrom;
             StorePath(corners, targetPos, fromTraversal);
+            return true;
+        }
+
+        /// <summary>
+        /// Stores the normal route to <paramref name="via"/> plus one straight last step to
+        /// <paramref name="end"/>: onto a warp panel, across a flower bridge.
+        /// </summary>
+        private bool StoreRouteVia(Vector3 playerPos, Vector3 via, Vector3 end, bool allowPartial)
+        {
+            if (!CalculateAndStorePathCore(playerPos, via, allowPartial)) return false;
+            var corners = new Vector3[_pathCorners.Length + 1];
+            Array.Copy(_pathCorners, corners, _pathCorners.Length);
+            corners[corners.Length - 1] = end;
+            _pathCorners = corners;
+            _pathTargetAtCalc = end;
             return true;
         }
 

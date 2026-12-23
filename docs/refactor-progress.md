@@ -11,3 +11,7 @@ Start: all tours (label start) match the baseline, except one enemy line in batt
 - E21: quest and mission window share one search, at most twice a second (`UiFinder.FindGameWindow`). Tour camp-system: same.
 - C9: wall clearance in one byte per cell. Offline route times: Expel 3.35 to 2.84 s, Nede 2.42 to 1.99 s, routes identical, about 37 MB more memory. The review note was wrong that only two thresholds matter: the exact value feeds a penalty, so it is kept exactly.
 - E19: nothing to do, the probe left with ReviewProbes. F10: nothing to do, since review batch 3 `UiFinder` finds closed windows too.
+
+## Block 2
+- Shared now: `FlatGeometry`, `Compass`, `GraphSearch` (breadcrumbs and floor grid), `EmbeddedText`, `StoreRouteVia` (bridges and warp panels), `ForgetBattleSkillScreen`. The offline test project got the new files and one stand-in function (Clamp01); no check was changed. All tours: same, except chance events (5 Fol found on the way in town-shop, a paralysis in battle); both repeated with the next step.
+- Left apart on purpose: quest and mission status texts (different words), picture books (crash rule), stairs and door lists, the fish collector screens, keyboard and gamepad key names: they look alike, but a shared version would only hide the differences.

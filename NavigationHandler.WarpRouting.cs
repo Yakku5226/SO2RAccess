@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -224,13 +225,7 @@ namespace SO2RAccess
         private bool RouteOntoWarpPanel(Vector3 playerPos, Vector3 centre, bool allowPartial)
         {
             WarpApproachPoint(playerPos, centre, out Vector3 approach);
-            if (!CalculateAndStorePathCore(playerPos, approach, allowPartial)) return false;
-
-            var corners = new Vector3[_pathCorners.Length + 1];
-            Array.Copy(_pathCorners, corners, _pathCorners.Length);
-            corners[corners.Length - 1] = centre;
-            _pathCorners = corners;
-            _pathTargetAtCalc = centre;
+            if (!StoreRouteVia(playerPos, approach, centre, allowPartial)) return false;
             DebugLogger.LogState(
                 $"NAV:WARP route onto the panel at ({centre.x:F1},{centre.z:F1}) via its edge ({approach.x:F1},{approach.z:F1}).");
             return true;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -386,12 +387,7 @@ namespace SO2RAccess
                 return true;
             }
 
-            if (!CalculateAndStorePathCore(playerPos, near, allowPartial)) return false;
-            var corners = new Vector3[_pathCorners.Length + 1];
-            Array.Copy(_pathCorners, corners, _pathCorners.Length);
-            corners[corners.Length - 1] = far;
-            _pathCorners = corners;
-            _pathTargetAtCalc = far;
+            if (!StoreRouteVia(playerPos, near, far, allowPartial)) return false;
             DebugLogger.LogState(
                 $"NAV:FLOWER route over the bridge from ({near.x:F1},{near.z:F1}) to ({far.x:F1},{far.z:F1}).");
             return true;

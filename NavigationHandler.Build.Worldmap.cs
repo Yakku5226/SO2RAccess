@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -103,7 +104,7 @@ namespace SO2RAccess
                 {
                     var p = list[i];
                     if (p == null || !user.GetReleasedLocationPointFlag(p.locationPointID)) continue;
-                    float d = FlatDistance(pos, p.position);
+                    float d = HorizontalDistance(pos, p.position);
                     if (d <= radius && d < nearest) { nearest = d; found = true; }
                 }
                 return found;
@@ -394,7 +395,7 @@ namespace SO2RAccess
                         reason += $"; chosen nearest the remembered bubble ({remembered.X:F1},{remembered.Z:F1})";
                     Vector3 pos = stand.Position;
                     Vector3 face = pos + stand.Facing * file.FrontDistance;
-                    float dist = FlatDistance(playerPos, pos);
+                    float dist = HorizontalDistance(playerPos, pos);
 
                     DebugLogger.LogGameValue("NAV:FISHING:BUILD",
                         $"id={spot.WaterPlaceID} stand=({pos.x:F1},{pos.y:F1},{pos.z:F1}) of {place.Stands.Count} " +
@@ -402,7 +403,7 @@ namespace SO2RAccess
                         $"proven={(stand.Proven ? $"{stand.ProvenFrom}/{stand.ProofTier}{(stand.GridOnlyProof ? "/GRID-ONLY" : "")}" : "-")} " +
                         (fallback != null && fallback.GridOnlyProof ? "fallbackProof=GRID-ONLY " : "") +
                         $"dist={dist:F1} unreachable={unreachable} fallback=" +
-                        (fallback != null ? $"({fallback.X:F1},{fallback.Z:F1}) {FlatDistance(playerPos, fallback.Position):F0} m" : "none") +
+                        (fallback != null ? $"({fallback.X:F1},{fallback.Z:F1}) {HorizontalDistance(playerPos, fallback.Position):F0} m" : "none") +
                         $" ({reason})");
 
                     items.Add(new NavItem

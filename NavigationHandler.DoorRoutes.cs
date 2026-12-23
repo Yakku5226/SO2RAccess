@@ -2,6 +2,7 @@ using Il2CppGame;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {

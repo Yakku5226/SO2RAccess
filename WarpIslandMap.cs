@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -119,7 +120,7 @@ namespace SO2RAccess
                 for (int z = cz - reach; z <= cz + reach; z++)
                 {
                     if (!_cells.TryGetValue((x, z), out var cell)) continue;
-                    float d = FlatDistance(cell.Point, position);
+                    float d = HorizontalDistance(cell.Point, position);
                     if (d > LookupRadius) continue;
                     if (!nearest.TryGetValue(cell.Island, out float known) || d < known)
                         nearest[cell.Island] = d;
@@ -140,12 +141,6 @@ namespace SO2RAccess
 
         private static string LetterOrNone(int island) => island < 0 ? "unlettered floor" : Letter(island);
 
-        private static float FlatDistance(Vector3 a, Vector3 b)
-        {
-            float dx = a.x - b.x, dz = a.z - b.z;
-            return Mathf.Sqrt(dx * dx + dz * dz);
-        }
-
         /// <summary>One NavMesh point per 1 m cell that has floor on the panels' level.</summary>
         private static Dictionary<(int, int), Vector3> SampleFloor(IReadOnlyList<Vector3> panels)
         {
@@ -163,7 +158,7 @@ namespace SO2RAccess
                 {
                     var centre = new Vector3(x * CellSize, level, z * CellSize);
                     if (NavMesh.SamplePosition(centre, out NavMeshHit hit, LevelTolerance, NavMesh.AllAreas)
-                        && FlatDistance(hit.position, centre) <= SampleReach)
+                        && HorizontalDistance(hit.position, centre) <= SampleReach)
                         points[(x, z)] = hit.position;
                 }
             return points;
@@ -234,7 +229,7 @@ namespace SO2RAccess
 
             // Corner cell as the tie-break, so equal distances cannot swap letters.
             var lettered = areas.Where(area => area.Any(panelCells.Contains))
-                .OrderBy(area => Mathf.RoundToInt(10f * area.Min(c => FlatDistance(points[c], entrance))))
+                .OrderBy(area => Mathf.RoundToInt(10f * area.Min(c => HorizontalDistance(points[c], entrance))))
                 .ThenBy(area => area.Min())
                 .ToList();
             Count = lettered.Count;

@@ -2,6 +2,7 @@ using Il2CppGame;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -703,7 +704,7 @@ namespace SO2RAccess
             DebugLogger.LogState(
                 $"NAV WM fishing: nearest shore point ({item.Position.x:F1},{item.Position.z:F1}) " +
                 $"refused — planning to the proven stand ({fallback.x:F1},{fallback.z:F1}), " +
-                $"{FlatDistance(playerPos, fallback):F0} m away.");
+                $"{HorizontalDistance(playerPos, fallback):F0} m away.");
             item.Position     = fallback;
             item.FacePosition = item.FishingFallbackFace;
             item.FishingFallback = null;

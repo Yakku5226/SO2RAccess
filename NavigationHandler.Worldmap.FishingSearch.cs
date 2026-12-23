@@ -2,6 +2,7 @@ using Il2CppGame;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -54,11 +55,11 @@ namespace SO2RAccess
         private string RememberedCreepStop(Vector3 playerPos, float fromStand)
         {
             Vector3 goal = _wmFishBubbleGoal.Position;
-            float toGoal = FlatDistance(playerPos, goal);
+            float toGoal = HorizontalDistance(playerPos, goal);
             string stop = null;
             if (toGoal <= WmFishRememberedReachMeters)
                 stop = "on the remembered bubble point, player check still false";
-            else if (fromStand >= FlatDistance(_autoWalkTarget, goal) + WmFishRememberedOvershootMeters)
+            else if (fromStand >= HorizontalDistance(_autoWalkTarget, goal) + WmFishRememberedOvershootMeters)
                 stop = $"walked past the remembered bubble point ({toGoal:F1} m away)";
             if (stop != null && _wmFishBubbleGoal.Facing.sqrMagnitude > 0.5f)
                 _wmFishWaterBearing = _wmFishBubbleGoal.Facing.normalized;
@@ -112,7 +113,7 @@ namespace SO2RAccess
 
         /// <summary>True while a failed stand-still nearby forbids the next one (search only).</summary>
         private bool StandStillBlockedHere(Vector3 playerPos) =>
-            _wmFishSearchActive && FlatDistance(playerPos, _wmFishStillFailPos) < WmFishStillRearmMeters;
+            _wmFishSearchActive && HorizontalDistance(playerPos, _wmFishStillFailPos) < WmFishStillRearmMeters;
 
         /// <summary>
         /// Starts the shore search: lanes parallel to the water bearing, 3 m apart, first
@@ -181,14 +182,14 @@ namespace SO2RAccess
                 return;
             }
 
-            if (FlatDistance(playerPos, _wmFishSearchPoints[_wmFishSearchIndex]) <= WmFishSearchReachMeters)
+            if (HorizontalDistance(playerPos, _wmFishSearchPoints[_wmFishSearchIndex]) <= WmFishSearchReachMeters)
             {
                 _wmFishSearchStallsInRow = 0;
                 _wmFishSearchIndex++;
             }
             else if (Time.time - _wmFishSearchLastCheck >= WmFishWaterCreepStallSeconds)
             {
-                float moved = FlatDistance(playerPos, _wmFishSearchLastPos);
+                float moved = HorizontalDistance(playerPos, _wmFishSearchLastPos);
                 _wmFishSearchLastPos   = playerPos;
                 _wmFishSearchLastCheck = Time.time;
                 if (moved < WmFishWaterCreepStallDist)

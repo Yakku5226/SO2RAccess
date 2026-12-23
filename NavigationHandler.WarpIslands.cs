@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Il2CppGame;
 using UnityEngine;
+using static SO2RAccess.FlatGeometry;
+using static SO2RAccess.Compass;
 
 namespace SO2RAccess
 {

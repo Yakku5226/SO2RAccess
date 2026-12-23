@@ -2,6 +2,8 @@ using Il2CppGame;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static SO2RAccess.FlatGeometry;
+using static SO2RAccess.Compass;
 
 namespace SO2RAccess
 {
@@ -384,7 +386,7 @@ namespace SO2RAccess
                 return false;
             Vector3 end = _pathCorners[_pathCorners.Length - 1];
             return !IsOnTargetLevel(end.y, target)
-                || FlatDistance(end, target) > GuidePartialShortMeters;
+                || HorizontalDistance(end, target) > GuidePartialShortMeters;
         }
 
         /// <summary>A partial route ending farther than this from the target (m) "falls short".</summary>
@@ -416,7 +418,7 @@ namespace SO2RAccess
                     || Vector3.Distance(item.Position, _guideTarget) < 0.5f))
                 return true;
             return item.Label == _guideLabel
-                && FlatDistance(item.Position, _guideTarget) < GuideSameTargetMeters;
+                && HorizontalDistance(item.Position, _guideTarget) < GuideSameTargetMeters;
         }
 
         #endregion
@@ -637,7 +639,7 @@ namespace SO2RAccess
             // NPCs, a target just off the mesh) ends short of it, and the last
             // few meters still have to be described.
             if (_guideLegs.Count == 0
-                || FlatDistance(_guideLegs[_guideLegs.Count - 1], target) > minLegLength)
+                || HorizontalDistance(_guideLegs[_guideLegs.Count - 1], target) > minLegLength)
             {
                 _guideLegs.Add(target);
             }
@@ -660,7 +662,7 @@ namespace SO2RAccess
             Vector3 from = playerPos;
             for (int i = 0; i < _guideLegs.Count - 1; )
             {
-                if (FlatDistance(from, _guideLegs[i]) < minLegLength)
+                if (HorizontalDistance(from, _guideLegs[i]) < minLegLength)
                 {
                     _guideLegs.RemoveAt(i);
                     continue;
@@ -678,7 +680,7 @@ namespace SO2RAccess
         private void AdvanceGuideLeg(Vector3 playerPos)
         {
             while (_guideLegIndex < _guideLegs.Count - 1
-                   && FlatDistance(playerPos, _guideLegs[_guideLegIndex]) <= GuideLegReachedRadius)
+                   && HorizontalDistance(playerPos, _guideLegs[_guideLegIndex]) <= GuideLegReachedRadius)
             {
                 _guideLegIndex++;
             }
@@ -715,7 +717,7 @@ namespace SO2RAccess
             bool reworded = !first && sector != _guideSpokenSector
                 && Mathf.Abs(Mathf.DeltaAngle(_guideSpokenBearing, bearing)) >= GuideTurnDegrees;
             bool closeIn = _guideLegIndex == _guideLegs.Count - 1
-                && FlatDistance(playerPos, aim) <= GuideCloseMeters;
+                && HorizontalDistance(playerPos, aim) <= GuideCloseMeters;
             float speakGap = closeIn ? GuideCloseSpeakGap : GuideMinSpeakGap;
 
             if (first || (reworded && sinceSpoke >= speakGap))
@@ -740,7 +742,7 @@ namespace SO2RAccess
             // (direction and distance) so a player who lost the thread while
             // fighting or listening to a pickup is fully re-oriented.
             if (GuideRemindInterval > 0f && sinceSpoke >= GuideRemindInterval
-                && FlatDistance(playerPos, _guideLastSpeakPos) >= GuideRemindMinMove)
+                && HorizontalDistance(playerPos, _guideLastSpeakPos) >= GuideRemindMinMove)
             {
                 _guideLastSpeakTime = Time.time;
                 _guideLastSpeakPos  = playerPos;
@@ -756,7 +758,7 @@ namespace SO2RAccess
         /// </summary>
         private int GuideMeters(Vector3 playerPos, Vector3 aim)
         {
-            float d = FlatDistance(playerPos, aim);
+            float d = HorizontalDistance(playerPos, aim);
             if (!_guideOnWorldmap || d < 20f) return Mathf.Max(1, Mathf.RoundToInt(d));
             int step = d < 100f ? 5 : 10;
             return Mathf.RoundToInt(d / step) * step;
@@ -774,7 +776,7 @@ namespace SO2RAccess
         /// </summary>
         private bool IsAtGuideTarget(Vector3 playerPos)
         {
-            if (FlatDistance(playerPos, _guideStillPos) > 0.2f)
+            if (HorizontalDistance(playerPos, _guideStillPos) > 0.2f)
             {
                 _guideStillPos   = playerPos;
                 _guideStillSince = Time.time;
@@ -784,7 +786,7 @@ namespace SO2RAccess
             if (radius == NpcApproachRadius && Time.time - _guideStillSince >= GuideStillSeconds)
                 radius = AutoWalkArrivalRadius;
 
-            return FlatDistance(playerPos, _guideTarget) <= radius
+            return HorizontalDistance(playerPos, _guideTarget) <= radius
                 && Mathf.Abs(_guideTarget.y - playerPos.y) <= ArrivalVerticalTolerance
                 && IsOnTargetLevel(playerPos.y, _guideTarget);
         }
@@ -796,24 +798,6 @@ namespace SO2RAccess
         /// </summary>
         private static bool TryGetPlayerPosition(out Vector3 position)
             => FieldState.TryGetControlPosition(out position);
-
-        /// <summary>Horizontal (XZ) distance between two world positions.</summary>
-        private static float FlatDistance(Vector3 a, Vector3 b)
-        {
-            float dx = a.x - b.x;
-            float dz = a.z - b.z;
-            return Mathf.Sqrt(dx * dx + dz * dz);
-        }
-
-        /// <summary>
-        /// Normalized horizontal direction from one position to another, or
-        /// Vector3.zero when they are effectively the same spot.
-        /// </summary>
-        private static Vector3 FlatDirection(Vector3 from, Vector3 to)
-        {
-            Vector3 d = new Vector3(to.x - from.x, 0f, to.z - from.z);
-            return d.sqrMagnitude < 0.0001f ? Vector3.zero : d.normalized;
-        }
 
         #endregion
     }

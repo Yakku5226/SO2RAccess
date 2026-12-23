@@ -2,6 +2,7 @@ using Il2CppGame;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -163,7 +164,7 @@ namespace SO2RAccess
                 cells++;
                 Vector3 a = grid.GridToWorld(ax, az);
                 a.y = grid.GetHeightM(ax, az);
-                float dSq = FlatDistanceSq(a, stand);
+                float dSq = HorizontalDistanceSq(a, stand);
                 if (dSq > farthest * farthest) farthest = Mathf.Sqrt(dSq);
                 if (dSq >= escapeSq) { walls = Summary(); return false; } // the body got out
                 for (int dx = -1; dx <= 1; dx++)
@@ -250,9 +251,9 @@ namespace SO2RAccess
             float goalExemptSq = ProofGoalExemptMeters * ProofGoalExemptMeters;
             for (int i = 0; i < path.Length - 1; i++)
             {
-                if (FlatDistanceSq(path[i], goal) <= goalExemptSq) continue;
-                bool startZone = FlatDistanceSq(path[i], path[0]) <= startExemptSq
-                    || FlatDistanceSq(path[i], anchorPos) <= startExemptSq;
+                if (HorizontalDistanceSq(path[i], goal) <= goalExemptSq) continue;
+                bool startZone = HorizontalDistanceSq(path[i], path[0]) <= startExemptSq
+                    || HorizontalDistanceSq(path[i], anchorPos) <= startExemptSq;
 
                 Collider blocker;
                 swept++;
@@ -293,7 +294,7 @@ namespace SO2RAccess
                 if (firstWedge == null)
                 {
                     firstWedge = $"'{blocker.name}' L{blocker.gameObject.layer} at " +
-                        $"({path[i].x:F1},{path[i].z:F1}), {Mathf.Sqrt(FlatDistanceSq(path[i], goal)):F0} m from the stand, {why}";
+                        $"({path[i].x:F1},{path[i].z:F1}), {Mathf.Sqrt(HorizontalDistanceSq(path[i], goal)):F0} m from the stand, {why}";
                 }
             }
             return wedges;

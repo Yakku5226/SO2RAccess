@@ -1,6 +1,8 @@
 using Il2CppGame;
 using System;
 using UnityEngine;
+using static SO2RAccess.FlatGeometry;
+using static SO2RAccess.Compass;
 
 namespace SO2RAccess
 {
@@ -109,11 +111,11 @@ namespace SO2RAccess
                     float dy = corners[i + 1].y - corners[i].y;
                     if (targetAbove ? dy < FloorChangeThreshold * 0.5f : dy > -FloorChangeThreshold * 0.5f)
                         continue;
-                    float dxz = FlatDistance(corners[i], corners[i + 1]);
+                    float dxz = HorizontalDistance(corners[i], corners[i + 1]);
                     if (dxz > 0.5f && Mathf.Abs(dy) / dxz < FloorProbeGrid.RampMinRatio) continue;
 
                     Vector3 start = corners[i];
-                    int dist = Mathf.RoundToInt(FlatDistance(playerPos, start));
+                    int dist = Mathf.RoundToInt(HorizontalDistance(playerPos, start));
                     string compass = GetCompassDirection(playerPos, start);
                     return Loc.Get(targetAbove ? "nav_autowalk_route_hint_up" : "nav_autowalk_route_hint_down",
                         meters, dist, compass);

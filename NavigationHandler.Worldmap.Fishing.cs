@@ -1,6 +1,7 @@
 using Il2CppGame;
 using System;
 using UnityEngine;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -196,8 +197,8 @@ namespace SO2RAccess
                 return;
             }
 
-            float toStand = FlatDistance(playerPos, _autoWalkTarget);
-            float crept = FlatDistance(playerPos, _wmFishCreepStart);
+            float toStand = HorizontalDistance(playerPos, _autoWalkTarget);
+            float crept = HorizontalDistance(playerPos, _wmFishCreepStart);
             if (toStand <= WmFishStandTolerance || crept >= WmFishCreepMaxDist
                 || Time.time >= _wmFishCreepDeadline)
             {
@@ -245,7 +246,7 @@ namespace SO2RAccess
             _wmFishStillUntil = Time.time + WmFishBubbleWaitSeconds;
             DebugLogger.LogState(
                 $"NAV WM fishing: player check TRUE at ({playerPos.x:F1},{playerPos.y:F1},{playerPos.z:F1}), " +
-                $"{FlatDistance(playerPos, _autoWalkTarget):F1} m from the stand — standing still for the bubble.");
+                $"{HorizontalDistance(playerPos, _autoWalkTarget):F1} m from the stand — standing still for the bubble.");
             ReleaseStick();
             return true;
         }
@@ -302,7 +303,7 @@ namespace SO2RAccess
                 if (toGoal.sqrMagnitude > 0.01f) bearing = toGoal;
                 DebugLogger.LogState(
                     $"NAV WM fishing: remembered bubble at ({_wmFishBubbleGoal.X:F1},{_wmFishBubbleGoal.Z:F1}), " +
-                    $"{FlatDistance(playerPos, _wmFishBubbleGoal.Position):F1} m away (seen {_wmFishBubbleGoal.Seen}×) — creeping there.");
+                    $"{HorizontalDistance(playerPos, _wmFishBubbleGoal.Position):F1} m away (seen {_wmFishBubbleGoal.Seen}×) — creeping there.");
             }
             _wmFishWaterBearing = bearing.sqrMagnitude < 0.0001f
                 ? player.transform.forward : bearing.normalized;
@@ -326,7 +327,7 @@ namespace SO2RAccess
         /// <summary>One frame of the water creep: stop at a stall (the edge), the distance cap or the deadline.</summary>
         private void UpdateWaterCreep(FieldPlayer player, Vector3 playerPos)
         {
-            float fromStand = FlatDistance(playerPos, _autoWalkTarget);
+            float fromStand = HorizontalDistance(playerPos, _autoWalkTarget);
             // The baked water point is NOT a stop: on a shore without an edge the bubble
             // zone can lie past it. The fixed bearing keeps the aim steady while crossing
             // it; the player check (UpdateStandStill) ends the creep where fishing works.
@@ -341,7 +342,7 @@ namespace SO2RAccess
                 stop = $"no edge met — time cap ({fromStand:F1} m from the stand)";
             if (stop == null && Time.time - _wmFishWaterCreepLastCheck >= WmFishWaterCreepStallSeconds)
             {
-                float moved = FlatDistance(playerPos, _wmFishWaterCreepLastPos);
+                float moved = HorizontalDistance(playerPos, _wmFishWaterCreepLastPos);
                 if (moved < WmFishWaterCreepStallDist)
                 {
                     noEdge = false;
@@ -397,7 +398,7 @@ namespace SO2RAccess
         /// <summary>One frame of the facing sweep.</summary>
         private void UpdateFacingSweep(FieldPlayer player, Vector3 playerPos)
         {
-            float drift = FlatDistance(playerPos, _wmFishFanAnchor);
+            float drift = HorizontalDistance(playerPos, _wmFishFanAnchor);
             bool done = Time.time >= _wmFishHoldUntil || _wmFishFanStep >= WmFishFanDegrees.Length;
             if (done || (!_wmFishNoEdge && drift > WmFishFanMaxDrift))
             {

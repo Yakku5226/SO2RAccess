@@ -2,6 +2,7 @@ using Il2CppGame;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -104,7 +105,7 @@ namespace SO2RAccess
         /// </summary>
         private IReadOnlyList<Vector3> WmRouteGoals(Vector3 target)
         {
-            if (_wmGoalCandidates.Exists(c => FlatDistance(c, target) < 0.01f))
+            if (_wmGoalCandidates.Exists(c => HorizontalDistance(c, target) < 0.01f))
                 return _wmGoalCandidates;
             return new[] { target };
         }
@@ -272,7 +273,7 @@ namespace SO2RAccess
                 DebugLogger.LogState(
                     $"NAV WM enter-trigger: connected ring point at " +
                     $"({best.x:F1},{best.z:F1}), " +
-                    $"{FlatDistance(best, playerPos):F1}m from player " +
+                    $"{HorizontalDistance(best, playerPos):F1}m from player " +
                     $"({mode}, player start regions [{playerSet}], " +
                     $"{rings.Count} triggers, {_wmGoalCandidates.Count} " +
                     $"connected points offered to the pathfinder).");
@@ -286,7 +287,7 @@ namespace SO2RAccess
                     $"NAV WM enter-trigger: no candidate in player start " +
                     $"regions [{playerSet}] ({mode}); using nearest walkable " +
                     $"ring point at ({best.x:F1},{best.z:F1}), " +
-                    $"{FlatDistance(best, playerPos):F1}m from player " +
+                    $"{HorizontalDistance(best, playerPos):F1}m from player " +
                     $"({rings.Count} triggers, {_wmGoalCandidates.Count} " +
                     $"walkable points offered). If no route exists the " +
                     $"pathfinder will reject it honestly.");
@@ -575,7 +576,7 @@ namespace SO2RAccess
             {
                 _wmLastRouteFloorTier = bestPathFloorTier;
                 _wmPathGoal = targetPos;
-                if (FlatDistance(targetPos, nominalTarget) > 0.01f)
+                if (HorizontalDistance(targetPos, nominalTarget) > 0.01f)
                     DebugLogger.LogState(
                         $"NAV WM goal set: the cheapest route ends at ring " +
                         $"point ({targetPos.x:F1},{targetPos.z:F1}), not the " +

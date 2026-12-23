@@ -161,32 +161,14 @@ namespace SO2RAccess
                     // Root menu just landed on a battle/combat skill item.
                     // Don't cache or announce yet — the hook will do that.
                     _battleSkillWasActive = true;
-                    _battleSkillHeadingPending = true;
-                    _battleSkillInnerSelector = null;
-                    _battleSkillListBase = null;
-                    _combatSkillInnerSelector = null;
-                    _combatSkillListBase = null;
-                    _combatSkillLastState = UICampCombatSkillSelector.State.Normal;
-                    _combatSkillToggleLastIndex = -1;
-                    _combatSkillToggleLastIsUse = false;
-                    _lastBattleSkillMenuItem = _lastRootMenuItemName;
-                    _battleSkillCharTab.Reset();
+                    ForgetBattleSkillScreen();
                     DebugLogger.LogState($"CampBattleSkill: heading pending for '{_lastRootMenuItemName}'.");
                 }
                 else if (_lastRootMenuItemName != _lastBattleSkillMenuItem)
                 {
                     // Switched between skill sub-items (e.g. CombatPoint → BattleSkillPoint).
                     // Must re-cache inner selectors since each sub-item uses a different one.
-                    _battleSkillHeadingPending = true;
-                    _battleSkillInnerSelector = null;
-                    _battleSkillListBase = null;
-                    _combatSkillInnerSelector = null;
-                    _combatSkillListBase = null;
-                    _combatSkillLastState = UICampCombatSkillSelector.State.Normal;
-                    _combatSkillToggleLastIndex = -1;
-                    _combatSkillToggleLastIsUse = false;
-                    _lastBattleSkillMenuItem = _lastRootMenuItemName;
-                    _battleSkillCharTab.Reset();
+                    ForgetBattleSkillScreen();
                     DebugLogger.LogState($"CampBattleSkill: sub-item changed to '{_lastRootMenuItemName}', re-caching.");
                 }
 
@@ -217,6 +199,24 @@ namespace SO2RAccess
                 _lastBattleSkillMenuItem = "";
                 _battleSkillCharTab.Reset();
             }
+        }
+
+        /// <summary>
+        /// The menu cursor came to a skill screen (or to another one): the heading is due
+        /// and every selector has to be cached again.
+        /// </summary>
+        private void ForgetBattleSkillScreen()
+        {
+            _battleSkillHeadingPending = true;
+            _battleSkillInnerSelector = null;
+            _battleSkillListBase = null;
+            _combatSkillInnerSelector = null;
+            _combatSkillListBase = null;
+            _combatSkillLastState = UICampCombatSkillSelector.State.Normal;
+            _combatSkillToggleLastIndex = -1;
+            _combatSkillToggleLastIsUse = false;
+            _lastBattleSkillMenuItem = _lastRootMenuItemName;
+            _battleSkillCharTab.Reset();
         }
 
         /// <summary>

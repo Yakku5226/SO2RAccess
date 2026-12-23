@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -204,8 +205,8 @@ namespace SO2RAccess
             if (firstWedge.HasValue)
             {
                 Vector3 w = firstWedge.Value;
-                firstWedgeNote = $" | first wedge {FlatDistance(w, playerPos):F0}m from player, " +
-                    $"{FlatDistance(w, target):F0}m from target";
+                firstWedgeNote = $" | first wedge {HorizontalDistance(w, playerPos):F0}m from player, " +
+                    $"{HorizontalDistance(w, target):F0}m from target";
             }
             sb.AppendLine(
                 $"[RouteAudit] {label}: " +

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using UnityEngine;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -410,39 +411,11 @@ namespace SO2RAccess
             int start = SnapToNode(from), goal = SnapToNode(to);
             if (start < 0 || goal < 0) return false;
 
-            int n = _nodes.Count;
-            var g = new float[n];
-            var came = new int[n];
-            var closed = new bool[n];
-            for (int i = 0; i < n; i++) { g[i] = float.MaxValue; came[i] = -1; }
+            var route = GraphSearch.ShortestPath(_nodes, _adj, start, goal, out _);
+            if (route == null) return false;
 
-            var heap = new MinHeap(256);
-            g[start] = 0f;
-            heap.Push(start, Vector3.Distance(_nodes[start], _nodes[goal]));
-            bool found = false;
-            while (heap.Count > 0)
-            {
-                int cur = heap.Pop();
-                if (cur == goal) { found = true; break; }
-                if (closed[cur]) continue;
-                closed[cur] = true;
-                foreach (int nb in _adj[cur])
-                {
-                    if (closed[nb]) continue;
-                    float t = g[cur] + Vector3.Distance(_nodes[cur], _nodes[nb]);
-                    if (t < g[nb])
-                    {
-                        g[nb] = t; came[nb] = cur;
-                        heap.Push(nb, t + Vector3.Distance(_nodes[nb], _nodes[goal]));
-                    }
-                }
-            }
-            if (!found) return false;
-
-            var pts = new List<Vector3>(64);
-            int node = goal;
-            while (node != -1) { pts.Add(_nodes[node]); node = came[node]; }
-            pts.Reverse();
+            var pts = new List<Vector3>(route.Count + 1);
+            foreach (int node in route) pts.Add(_nodes[node]);
             pts.Add(to); // exact target as the final corner
             corners = pts.ToArray();
             return true;
@@ -490,13 +463,6 @@ namespace SO2RAccess
 
         private (int, int) HashKey(Vector3 p) =>
             (Mathf.FloorToInt(p.x / HashCell), Mathf.FloorToInt(p.z / HashCell));
-
-        /// <summary>Distance in the XZ plane, ignoring height.</summary>
-        private static float HorizontalDistance(Vector3 a, Vector3 b)
-        {
-            float dx = a.x - b.x, dz = a.z - b.z;
-            return Mathf.Sqrt(dx * dx + dz * dz);
-        }
 
         /// <summary>Number of undirected edges (each stored twice in the adjacency lists).</summary>
         private int EdgeCount()
@@ -733,27 +699,8 @@ namespace SO2RAccess
         }
 
         /// <summary>Reads pre-recorded map data embedded in the mod DLL, or null.</summary>
-        private static string ReadEmbedded(string mapId)
-        {
-            try
-            {
-                var asm = System.Reflection.Assembly.GetExecutingAssembly();
-                string suffix = "traversals." + mapId + ".json";
-                foreach (var name in asm.GetManifestResourceNames())
-                {
-                    if (!name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) continue;
-                    using var s = asm.GetManifestResourceStream(name);
-                    if (s == null) return null;
-                    using var r = new StreamReader(s);
-                    return r.ReadToEnd();
-                }
-            }
-            catch (Exception ex)
-            {
-                MelonLoader.MelonLogger.Msg($"[SO2RAccess] TRAVERSAL embedded read error: {ex.Message}");
-            }
-            return null;
-        }
+        private static string ReadEmbedded(string mapId) =>
+            EmbeddedText.Read($"traversals.{mapId}.json", "TRAVERSAL");
 
         private sealed class TraversalData
         {
@@ -764,40 +711,6 @@ namespace SO2RAccess
             public List<int[]> ClimbEdges { get; set; }
             /// <summary>Verified bridges from a fresh trail to an older breadcrumb. Optional/back-compat.</summary>
             public List<int[]> Bridges { get; set; }
-        }
-
-        // ── Minimal binary min-heap (shared with FloorProbeGrid) ─────────────
-        internal sealed class MinHeap
-        {
-            private int[] _items; private float[] _prio; private int _count;
-            public int Count => _count;
-            public MinHeap(int cap) { _items = new int[cap]; _prio = new float[cap]; }
-            public void Push(int item, float prio)
-            {
-                if (_count == _items.Length)
-                { Array.Resize(ref _items, _count * 2); Array.Resize(ref _prio, _count * 2); }
-                int i = _count++; _items[i] = item; _prio[i] = prio;
-                while (i > 0) { int p = (i - 1) / 2; if (_prio[p] <= _prio[i]) break; Swap(i, p); i = p; }
-            }
-            public int Pop()
-            {
-                int top = _items[0]; _count--;
-                _items[0] = _items[_count]; _prio[0] = _prio[_count];
-                int i = 0;
-                while (true)
-                {
-                    int l = 2 * i + 1, r = 2 * i + 2, s = i;
-                    if (l < _count && _prio[l] < _prio[s]) s = l;
-                    if (r < _count && _prio[r] < _prio[s]) s = r;
-                    if (s == i) break; Swap(i, s); i = s;
-                }
-                return top;
-            }
-            private void Swap(int a, int b)
-            {
-                (int ti, float tp) = (_items[a], _prio[a]);
-                _items[a] = _items[b]; _prio[a] = _prio[b]; _items[b] = ti; _prio[b] = tp;
-            }
         }
     }
 }

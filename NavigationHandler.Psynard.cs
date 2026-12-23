@@ -2,6 +2,7 @@ using Il2CppGame;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -116,7 +117,7 @@ namespace SO2RAccess
             _staticIsAutoWalking = true;   // the stick postfixes inject only while this is set
             _staticCameraStickX  = 0f;     // the mount's camera task follows on its own
 
-            float dist = FlatDistance(mountPos, target);
+            float dist = HorizontalDistance(mountPos, target);
             // Flight milestones are always-on log lines (like [WMReach]); the
             // per-second heading/stick diagnostics stay debug-only.
             MelonLoader.MelonLogger.Msg(
@@ -179,7 +180,7 @@ namespace SO2RAccess
                 return;
             }
 
-            float dist = FlatDistance(mountPos, _flyTarget);
+            float dist = HorizontalDistance(mountPos, _flyTarget);
             if (dist <= FlyArrivalRadius)
             {
                 string label = _flyLabel;
@@ -388,7 +389,7 @@ namespace SO2RAccess
                     Vector3 spot = data.PsynardPosition;
                     if (spot == Vector3.zero) continue;
 
-                    float entranceSq = FlatDistanceSq(data.Position, symbolPos);
+                    float entranceSq = HorizontalDistanceSq(data.Position, symbolPos);
                     DebugLogger.LogState(
                         $"NAV FLY: landing candidate {data.MapjumpID} → {data.ToFieldmapID}: " +
                         $"entrance ({data.Position.x:F1},{data.Position.z:F1}) {Mathf.Sqrt(entranceSq):F0} m " +
@@ -417,12 +418,6 @@ namespace SO2RAccess
                 DebugLogger.LogState($"NAV FLY: landing spot lookup failed: {ex.Message}");
                 return false;
             }
-        }
-
-        private static float FlatDistanceSq(Vector3 a, Vector3 b)
-        {
-            float dx = a.x - b.x, dz = a.z - b.z;
-            return dx * dx + dz * dz;
         }
 
         // --------------------------------------------------------------------
@@ -467,7 +462,7 @@ namespace SO2RAccess
                 if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
                 forward.Normalize();
                 Vector3 approach = ChoosePsynardApproach(mountPos, forward, out string side);
-                float dist = FlatDistance(playerPos, mountPos);
+                float dist = HorizontalDistance(playerPos, mountPos);
 
                 _categories[CAT_INTERACTABLE].Add(new NavItem
                 {

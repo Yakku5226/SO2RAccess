@@ -201,26 +201,7 @@ namespace SO2RAccess
         }
 
         /// <summary>Reads the seed file embedded in the mod DLL, or null.</summary>
-        private static string ReadEmbedded(WorldmapID wmID)
-        {
-            try
-            {
-                var asm = System.Reflection.Assembly.GetExecutingAssembly();
-                string suffix = $"stands.bubbles_{WorldmapFishingStands.MapName(wmID)}.json";
-                foreach (var name in asm.GetManifestResourceNames())
-                {
-                    if (!name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) continue;
-                    using var s = asm.GetManifestResourceStream(name);
-                    if (s == null) return null;
-                    using var reader = new StreamReader(s);
-                    return reader.ReadToEnd();
-                }
-            }
-            catch (Exception ex)
-            {
-                MelonLoader.MelonLogger.Msg($"[SO2RAccess] Bubble memory embedded read error: {ex.Message}");
-            }
-            return null;
-        }
+        private static string ReadEmbedded(WorldmapID wmID) =>
+            EmbeddedText.Read($"stands.bubbles_{WorldmapFishingStands.MapName(wmID)}.json", "Bubble memory");
     }
 }

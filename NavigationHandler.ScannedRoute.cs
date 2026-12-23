@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.AI;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -90,7 +91,7 @@ namespace SO2RAccess
             if (corners == null || corners.Length == 0) return true;
             Vector3 end = corners[corners.Length - 1];
             return !IsOnTargetLevel(end.y, target)
-                || FlatDistance(end, target) > GuidePartialShortMeters;
+                || HorizontalDistance(end, target) > GuidePartialShortMeters;
         }
 
         /// <summary>

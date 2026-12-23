@@ -15,7 +15,7 @@
   </PropertyGroup>
   <PropertyGroup><Root>..\..\</Root></PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(Root)ObstacleDetour.cs;$(Root)TraversalGraph.cs;$(Root)TextUtil.cs;$(Root)Loc.cs;$(Root)LocLoader.cs" Link="Mod\%(Filename)%(Extension)" />
+    <Compile Include="$(Root)ObstacleDetour.cs;$(Root)TraversalGraph.cs;$(Root)GraphSearch.cs;$(Root)FlatGeometry.cs;$(Root)EmbeddedText.cs;$(Root)TextUtil.cs;$(Root)Loc.cs;$(Root)LocLoader.cs" Link="Mod\%(Filename)%(Extension)" />
     <Compile Include="$(Root)WorldmapPathfinder*.cs;$(Root)WorldmapGridFormat.cs;$(Root)WorldmapTravelMode.cs" Link="Mod\%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(Root)grids\*.grid.gz" LogicalName="SO2RAccess.grids.%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(Root)traversals\*.json" LogicalName="SO2RAccess.traversals.%(Filename)%(Extension)" />

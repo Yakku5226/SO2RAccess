@@ -3,6 +3,7 @@ using MelonLoader;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static SO2RAccess.Compass;
 
 namespace SO2RAccess
 {

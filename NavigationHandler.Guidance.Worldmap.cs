@@ -2,6 +2,8 @@ using Il2CppGame;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static SO2RAccess.FlatGeometry;
+using static SO2RAccess.Compass;
 
 namespace SO2RAccess
 {
@@ -369,7 +371,7 @@ namespace SO2RAccess
         /// <summary>True when a sample along the chord lands on a cell blocked for the mode.</summary>
         private static bool ChordCrossesBlockedCell(Vector3 p, Vector3 q, WorldmapTravelMode mode)
         {
-            float len = FlatDistance(p, q);
+            float len = HorizontalDistance(p, q);
             int steps = Mathf.CeilToInt(len / GuideWmChordSampleStep);
             for (int i = 1; i < steps; i++)
             {
@@ -377,18 +379,6 @@ namespace SO2RAccess
                 if (!WorldmapPathfinder.IsWalkableWorld(at, mode)) return true;
             }
             return false;
-        }
-
-        /// <summary>Horizontal distance from p to segment a–b; t is the position along it (0..1).</summary>
-        private static float DistanceToSegment(Vector3 p, Vector3 a, Vector3 b, out float t)
-        {
-            float abx = b.x - a.x, abz = b.z - a.z;
-            float apx = p.x - a.x, apz = p.z - a.z;
-            float lenSq = abx * abx + abz * abz;
-            t = lenSq < 1e-6f ? 0f : Mathf.Clamp01((apx * abx + apz * abz) / lenSq);
-            float cx = a.x + abx * t - p.x;
-            float cz = a.z + abz * t - p.z;
-            return Mathf.Sqrt(cx * cx + cz * cz);
         }
 
         /// <summary>Start point of leg i: the previous leg's end, or where the route was planned.</summary>
@@ -451,7 +441,7 @@ namespace SO2RAccess
             float reached = _wmTightTerrain ? GuideWmTightLegReachedRadius : GuideWmLegReachedRadius;
             while (_guideLegIndex < _guideLegs.Count - 1)
             {
-                if (FlatDistance(playerPos, _guideLegs[_guideLegIndex]) <= reached)
+                if (HorizontalDistance(playerPos, _guideLegs[_guideLegIndex]) <= reached)
                 {
                     _guideLegIndex++;
                     continue;
@@ -657,7 +647,7 @@ namespace SO2RAccess
 
                 // At the ring point the route is done; the prompt appears while
                 // walking on toward the town itself, so aim there and say so.
-                if (!_guideWmEntranceSpoken && FlatDistance(playerPos, _guideWmGoal) <= GuideWmEntranceRadius)
+                if (!_guideWmEntranceSpoken && HorizontalDistance(playerPos, _guideWmGoal) <= GuideWmEntranceRadius)
                 {
                     _guideWmEntranceSpoken = true;
                     _guideLegs.Clear();
@@ -678,7 +668,7 @@ namespace SO2RAccess
             bool fishing = _guideCategoryIndex == CAT_INTERACTABLE && _guideWmFishing;
             if (fishing)
             {
-                float toStand = FlatDistance(playerPos, _guideWmGoal);
+                float toStand = HorizontalDistance(playerPos, _guideWmGoal);
                 // The prompt of another spot can be up at the start; same rule as
                 // auto-walk (UpdateWorldmapAutoWalk).
                 if (FieldPromptHandler.FishPromptShowing
@@ -731,7 +721,7 @@ namespace SO2RAccess
 
             bool isInteractable = _guideCategoryIndex == CAT_CHEST || _guideCategoryIndex == CAT_INTERACTABLE;
             float radius = isInteractable ? InteractableArrivalRadius : AutoWalkArrivalRadius;
-            if (FlatDistance(playerPos, _guideTarget) <= radius
+            if (HorizontalDistance(playerPos, _guideTarget) <= radius
                 && Mathf.Abs(_guideTarget.y - playerPos.y) <= ArrivalVerticalTolerance)
             {
                 ArriveWorldmapGuide("within radius");
