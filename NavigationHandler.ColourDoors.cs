@@ -50,6 +50,12 @@ namespace SO2RAccess
         /// <summary>Name prefix of the doors opened by a lever beside them.</summary>
         private const string LeverDoorPrefix = "ev_leverdoor";
 
+        /// <summary>
+        /// Name prefix of the maze's doors without a lever (B2, log
+        /// 2026-12-23_scanned_stairs.log), built like the lever doors.
+        /// </summary>
+        private const string MazeDoorPrefix = "ev_door";
+
         /// <summary>Maps with lever doors: the Maze of Tribulations.</summary>
         private const string LeverDoorMaps = "MF_0051";
 

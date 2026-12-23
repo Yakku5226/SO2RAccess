@@ -59,6 +59,8 @@ namespace SO2RAccess
         // --- Screen 2a: Train switch selector (toggle ON/OFF per party member) ---
         private static UICampSpecialSkillSwitchSelector _icTrainSwitchSelector;
         private static int _icTrainSwitchLastIndex = -1;
+        /// <summary>Positions of all ON/OFF switches at the last look, to notice a change.</summary>
+        private static string _icTrainSwitchStates = "";
 
         // --- Screen 2a: Scout action selector (Search/Escape/Nothing) ---
         private static UICampSpecialSkillScoutSelector _icScoutSelector;
@@ -91,6 +93,8 @@ namespace SO2RAccess
         private static readonly SubScreenState _icResultState = new SubScreenState();
         /// <summary>Time.time after which the result index reset takes effect (animation delay).</summary>
         private static float _icResultReadyTime;
+        /// <summary>The game's cursor still stands on a row of the previous result.</summary>
+        private static bool _icResultCursorStale;
 
         // --- Hook data ---
         private static string _icPendingSkillName;

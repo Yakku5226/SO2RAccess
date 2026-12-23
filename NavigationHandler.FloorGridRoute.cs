@@ -6,7 +6,7 @@ namespace SO2RAccess
 {
     public partial class NavigationHandler
     {
-        #region Floor-grid routes (discovery only — spoken, never driven)
+        #region Floor-grid routes (spoken only; auto-walk uses NavigationHandler.ScannedRoute.cs)
 
         /// <summary>
         /// The floor grid for the current field map, built on first use and kept
@@ -26,6 +26,7 @@ namespace SO2RAccess
             _floorGrid = null;
             _floorGridMapId = null;
             _floorGridBuildFailed = false;
+            ClearScannedStretch();
         }
 
         /// <summary>

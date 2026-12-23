@@ -178,7 +178,6 @@ namespace SO2RAccess
             _battleSkillSettingSelector = __instance.battleSkillSettingSelector;
             _battleSkillEquipListSel = null;
             _battleSkillEquipListBase = null;
-            _battleSkillPickerListBase = null;
             _battleSkillEquipLastIndex = -1;
             _battleSkillSettingState.Reset();
 

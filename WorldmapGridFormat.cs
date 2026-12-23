@@ -180,6 +180,31 @@ namespace SO2RAccess
                 return null;
             }
 
+            var grid = ReadGridFile(filePath, mapName);
+            if (grid != null || EmbeddedGridName(mapName) == null) return grid;
+
+            // Damaged, for example by a kill or a full disk while it was unpacked.
+            // Kept under another name: it might be a developer's own bake.
+            string damaged = Path.ChangeExtension(filePath, ".damaged.grid");
+            try
+            {
+                File.Move(filePath, damaged, true);
+            }
+            catch (Exception ex)
+            {
+                MelonLoader.MelonLogger.Error(
+                    $"[GridGen] The damaged grid could not be set aside: {ex.Message}");
+                return null;
+            }
+            MelonLoader.MelonLogger.Warning(
+                $"[GridGen] The {mapName} grid was unreadable. Kept as {damaged}, unpacking it again.");
+            return TryExtractEmbeddedGrid(mapName, dir, filePath)
+                ? ReadGridFile(filePath, mapName) : null;
+        }
+
+        /// <summary>Reads a grid file, or null (with the reason in the log) when it is unusable.</summary>
+        private static CachedGrid ReadGridFile(string filePath, string mapName)
+        {
             try
             {
                 using var stream = new FileStream(filePath, FileMode.Open);
@@ -190,7 +215,7 @@ namespace SO2RAccess
                 bool isLegacy = magicStr == MagicLegacy;
                 if (!isV2 && !isLegacy)
                 {
-                    DebugLogger.LogState(
+                    MelonLoader.MelonLogger.Warning(
                         $"[GridGen] Unsupported grid file (expected {MagicV2} " +
                         $"or {MagicLegacy}, got {magicStr}). Regenerate with F9.");
                     return null;
@@ -318,7 +343,7 @@ namespace SO2RAccess
             }
             catch (Exception ex)
             {
-                DebugLogger.LogState($"[GridGen] Load error: {ex.Message}");
+                MelonLoader.MelonLogger.Error($"[GridGen] Load error for {filePath}: {ex.Message}");
                 return null;
             }
         }
@@ -333,36 +358,48 @@ namespace SO2RAccess
         private static bool TryExtractEmbeddedGrid(string mapName, string dir,
             string filePath)
         {
+            string resource = EmbeddedGridName(mapName);
+            if (resource == null)
+            {
+                DebugLogger.LogState($"[GridGen] No embedded grid resource for {mapName}.");
+                return false;
+            }
+
+            // Through a temp file: a kill or a full disk half way must not leave a
+            // truncated grid under the real name.
+            string tmp = filePath + ".tmp";
             try
             {
-                var asm = System.Reflection.Assembly.GetExecutingAssembly();
-                string suffix = $"grids.worldmap_{mapName}.grid.gz";
-                foreach (var name in asm.GetManifestResourceNames())
-                {
-                    if (!name.EndsWith(suffix,
-                        StringComparison.OrdinalIgnoreCase)) continue;
-                    using var res = asm.GetManifestResourceStream(name);
-                    if (res == null) return false;
-                    Directory.CreateDirectory(dir);
-                    using var gz = new System.IO.Compression.GZipStream(
-                        res, System.IO.Compression.CompressionMode.Decompress);
-                    using var outFs = new FileStream(filePath, FileMode.Create);
+                Directory.CreateDirectory(dir);
+                using (var res = System.Reflection.Assembly.GetExecutingAssembly()
+                    .GetManifestResourceStream(resource))
+                using (var gz = new System.IO.Compression.GZipStream(
+                    res, System.IO.Compression.CompressionMode.Decompress))
+                using (var outFs = new FileStream(tmp, FileMode.Create))
                     gz.CopyTo(outFs);
-                    MelonLoader.MelonLogger.Msg(
-                        $"[GridGen] Extracted embedded {mapName} grid " +
-                        $"to {filePath}");
-                    return true;
-                }
-                DebugLogger.LogState(
-                    $"[GridGen] No embedded grid resource for {mapName}.");
+                File.Move(tmp, filePath, true);
+                MelonLoader.MelonLogger.Msg(
+                    $"[GridGen] Extracted embedded {mapName} grid to {filePath}");
+                return true;
             }
             catch (Exception ex)
             {
-                MelonLoader.MelonLogger.Warning(
+                MelonLoader.MelonLogger.Error(
                     $"[GridGen] Embedded grid extraction failed: {ex.Message}");
+                try { File.Delete(tmp); }
+                catch (Exception cleanup)
+                {
+                    MelonLoader.MelonLogger.Warning($"[GridGen] {tmp} was left behind: {cleanup.Message}");
+                }
+                return false;
             }
-            return false;
         }
+
+        /// <summary>Name of the grid shipped inside the DLL for a map, or null.</summary>
+        private static string EmbeddedGridName(string mapName) =>
+            Array.Find(
+                System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceNames(),
+                n => n.EndsWith($"grids.worldmap_{mapName}.grid.gz", StringComparison.OrdinalIgnoreCase));
 
         /// <summary>Holds a loaded cached grid with its metadata and the
         /// per-travel-mode passability API used by the pathfinder.</summary>

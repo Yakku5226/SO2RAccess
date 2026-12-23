@@ -372,6 +372,7 @@ namespace SO2RAccess
                     _choiceTexts[i] = "";
                 }
             }
+            StatuePuzzle.DescribeChoices(_choiceTexts);
         }
 
         /// <summary>

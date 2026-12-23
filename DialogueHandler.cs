@@ -138,6 +138,7 @@ namespace SO2RAccess
                 if (string.IsNullOrEmpty(cleanMessage)) return;
 
                 NoteMessage(__instance, cleanMessage);
+                StatuePuzzle.NoteMessage(cleanMessage);
 
                 // Associate the speaker's display name with the speaking NPC so the
                 // navigation list can show "Elderly person" instead of "Grandfather 2".

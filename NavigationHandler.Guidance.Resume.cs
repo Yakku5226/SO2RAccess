@@ -37,6 +37,7 @@ namespace SO2RAccess
         private Vector3  _guideResumeWmCentre;
         private Vector3? _guideResumeWmFace;
         private bool     _guideResumeWmFishing;
+        private LocalityID _guideResumeWmLocality;
         private bool     _guideResumeWmFloorTier;
 
         #endregion
@@ -62,6 +63,7 @@ namespace SO2RAccess
                 _guideResumeWmCentre      = _guideWmCentre;
                 _guideResumeWmFace        = _guideWmFace;
                 _guideResumeWmFishing     = _guideWmFishing;
+                _guideResumeWmLocality    = _guideWmLocality;
                 _guideResumeWmFloorTier   = _guideWmFloorTier;
                 try { _guideResumeMapId = FieldManager.Instance?.currentFieldmapID ?? FieldmapID.INVALID; }
                 catch { _guideResumeMapId = FieldmapID.INVALID; }
@@ -80,6 +82,7 @@ namespace SO2RAccess
             _guideResumeOnWorldmap = false;
             _guideResumeWmFace     = null;
             _guideResumeWmFishing  = false;
+            _guideResumeWmLocality = LocalityID.INVALID;
         }
 
         /// <summary>
@@ -152,6 +155,7 @@ namespace SO2RAccess
                 Centre    = _guideResumeWmCentre,
                 Face      = _guideResumeWmFace,
                 Fishing   = _guideResumeWmFishing,
+                Locality  = _guideResumeWmLocality,
                 FloorTier = _guideResumeWmFloorTier
             };
             ClearGuideResume();
@@ -180,6 +184,7 @@ namespace SO2RAccess
             public Vector3  Goal;
             public Vector3  Centre;
             public Vector3? Face;
+            public LocalityID Locality;
             public bool     Fishing;
             public bool     FloorTier;
         }

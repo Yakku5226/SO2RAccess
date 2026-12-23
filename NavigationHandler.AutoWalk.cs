@@ -238,7 +238,9 @@ namespace SO2RAccess
             // Fresh carve-oscillation (livelock) state for this walk.
             ResetLivelockState();
 
-            _walkStartMessage = Loc.Get("nav_autowalk_start", item.Label);
+            _unverifiedSpoken = !_isWorldmap && _lastPathUnverified;
+            _walkStartMessage = Loc.Get(
+                _unverifiedSpoken ? "nav_autowalk_start_unverified" : "nav_autowalk_start", item.Label);
             ScreenReader.Say(_walkStartMessage);
             if (item.IsFishing) WarnIfNoFishingSkill();
             DebugLogger.LogState(
@@ -261,6 +263,8 @@ namespace SO2RAccess
             // The movement-key / stick / scene-change cancel gestures reach a
             // flight through here too (Main sees one IsAutoWalking).
             CancelAutoFly();
+            // Before the early return: a new map must never inherit holes.
+            _carverPool.DeactivateAll();
             if (!_isAutoWalking) return;
             _isAutoWalking         = false;
             _autoWalkArrived       = false;
@@ -285,8 +289,6 @@ namespace SO2RAccess
             _isAvoidingObstacle         = false;
             _avoidanceAttempt           = 0;
             _isWorldmap                 = false;
-            // Stop carving (also covers scene change — Main.OnSceneWasLoaded cancels).
-            _carverPool.DeactivateAll();
             _carveForceRecalcAt         = 0f;
             _carveRefreshTimer          = 0f;
             _carvePeriodicTimer         = 0f;
@@ -577,6 +579,9 @@ namespace SO2RAccess
             _isAvoidingObstacle  = false;
             _pathCorners         = null;
             _breadcrumbsAfterExitRefusal = false;
+            // The holes around people serve a running walk only; left behind they
+            // make targets look unreachable.
+            _carverPool.DeactivateAll();
             _spatialSensor.Reset();
         }
 
@@ -1028,9 +1033,21 @@ namespace SO2RAccess
             bool allowPartial = false, bool isCounter = false,
             bool skipComfortTier = false)
         {
+            if (TryStayOnStretch(playerPos, targetPos)) return true; // ScannedRoute.cs
+            _lastPathUnverified = false;
+            _lastPathEndsOverLedge = false;
             bool ok = CalculateAndStorePathCore(playerPos, targetPos, allowPartial,
                 isCounter, skipComfortTier);
-            if (ok) return true;
+            if (ok)
+            {
+                // A walk that only now has to leave the proven way says so.
+                if (_lastPathUnverified && _isAutoWalking && !_unverifiedSpoken)
+                {
+                    _unverifiedSpoken = true;
+                    ScreenReader.Say(Loc.Get("nav_guide_unverified_switch"), interrupt: false);
+                }
+                return true;
+            }
 
             // Disconnection safety net: if carving markers are active and no path was
             // found, the carved holes may have sealed the only lane. Retry once on the
@@ -1087,6 +1104,7 @@ namespace SO2RAccess
 
             Vector3[] corners;
             bool fromTraversal = false;
+            int unverifiedFrom = -1;
             _lastPathBlockedByExit = false;
             _lastPathBlockedByWarp = false;
             _lastPathBlockedByBarrier = false;
@@ -1126,6 +1144,18 @@ namespace SO2RAccess
                     corners = tcWall;
                     fromTraversal = true;
                 }
+                // 1c. It ends on the floor under (or over) the target: an exit up
+                //     a stairway without NavMesh was pinned to the ground below it
+                //     (Maze of Tribulations B2, 2026-12-23).
+                else if (!isCounter && corners.Length > 0
+                    && Mathf.Abs(corners[corners.Length - 1].y - targetPos.y) >= FloorChangeThreshold
+                    && TryRightFloorRoute(playerPos, targetPos, corners[corners.Length - 1].y,
+                        out var rightFloor, out bool walked, out unverifiedFrom))
+                {
+                    corners = rightFloor;
+                    fromTraversal = walked;
+                    _lastPathUnverified = !walked;
+                }
             }
             // 2. A recorded traversal route (dungeons the player has walked). The
             //    waypoints are real walked positions, so the route is walkable.
@@ -1138,21 +1168,46 @@ namespace SO2RAccess
             {
                 corners = tc;
                 fromTraversal = true;
+                // 2b. It only ends above the target: not a way there. The old
+                //     route stays when the scan finds nothing better.
+                if (EndsOverLedge(tc))
+                {
+                    _lastPathEndsOverLedge = true;
+                    DebugLogger.LogState("NAV: the breadcrumb route ends on a ledge above the target.");
+                    if (TryScannedRoute(playerPos, targetPos, out var overLedge, out unverifiedFrom))
+                    {
+                        corners = overLedge;
+                        fromTraversal = false;
+                        _lastPathEndsOverLedge = false;
+                        _lastPathUnverified = true;
+                    }
+                }
             }
             // 3. Partial NavMesh path, only when allowed (e.g. counter NPCs).
             else
             {
                 if (!allowPartial) return false;
-                if (!SampleNavMeshFloorAware(playerPos, out NavMeshHit playerHit))
-                    return false;
-                if (!SampleNavMeshFloorAware(targetPos, out NavMeshHit targetHit))
-                    return false;
-                NavMesh.CalculatePath(playerHit.position, targetHit.position,
-                    NavMesh.AllAreas, _navPath);
-                if (_navPath.status == NavMeshPathStatus.PathInvalid)
-                    return false;
-                corners = CopyCorners(_navPath);
-                _lastPathWasPartial = _navPath.status == NavMeshPathStatus.PathPartial;
+                corners = null;
+                if (SampleNavMeshFloorAware(playerPos, out NavMeshHit playerHit)
+                    && SampleNavMeshFloorAware(targetPos, out NavMeshHit targetHit))
+                {
+                    NavMesh.CalculatePath(playerHit.position, targetHit.position,
+                        NavMesh.AllAreas, _navPath);
+                    if (_navPath.status != NavMeshPathStatus.PathInvalid)
+                    {
+                        corners = CopyCorners(_navPath);
+                        _lastPathWasPartial = _navPath.status == NavMeshPathStatus.PathPartial;
+                    }
+                }
+                // 4. No proven way at all: a scanned stretch may fill the gap.
+                if (!isCounter && EndsShortOf(corners, targetPos)
+                    && TryScannedRoute(playerPos, targetPos, out var scanned, out unverifiedFrom))
+                {
+                    corners = scanned;
+                    _lastPathWasPartial = false;
+                    _lastPathUnverified = true;
+                }
+                if (corners == null) return false;
             }
 
             // Hard map-exit barrier. NavMesh paths are tested whole; recorded
@@ -1188,6 +1243,7 @@ namespace SO2RAccess
             }
             if (HasFlowerPuzzle) AnnounceBridgeCrossings(corners, targetPos);
 
+            _unverifiedFromCorner = unverifiedFrom;
             StorePath(corners, targetPos, fromTraversal);
             return true;
         }
@@ -1530,6 +1586,9 @@ namespace SO2RAccess
         /// </summary>
         private bool TryStartObstacleAvoidance(Vector3 playerPos)
         {
+            // Detours lead over the NavMesh, away from a scanned stretch.
+            if (OnUnverifiedStretch) return false;
+
             // Determine the direction we were heading toward.
             Vector3 headingDir;
             if (_pathCorners != null && _pathCornerIndex < _pathCorners.Length)

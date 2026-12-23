@@ -54,6 +54,10 @@ namespace SO2RAccess
         private const float SimplifySampleStep = 0.75f;
         /// <summary>A straight cut is walkable when every sample finds floor within this of the line's height (m).</summary>
         private const float SimplifyLineY = 1.0f;
+        /// <summary>The same, tighter, for a stretch auto-walk follows (m).</summary>
+        private const float StretchLineY = 0.6f;
+        /// <summary>Floor higher above a target than this belongs to the level over it (m).</summary>
+        private const float StretchMaxAboveTarget = 1.5f;
         /// <summary>Ramp candidates kept per build (nearest to the build centre).</summary>
         public const int MaxCandidates = 12;
         /// <summary>Unity layer of the player capsule (excluded from probing).</summary>
@@ -525,10 +529,10 @@ namespace SO2RAccess
 
         /// <summary>
         /// True when every sample along the straight line between two nodes has
-        /// grid floor of the same component within <see cref="SimplifyLineY"/> of
+        /// grid floor of the same component within <paramref name="lineY"/> of
         /// the line's own height — no gap, no cliff, no wall top in between.
         /// </summary>
-        private bool LineWalkable(int a, int b)
+        private bool LineWalkable(int a, int b, float lineY = SimplifyLineY)
         {
             Vector3 p = _pos[a], q = _pos[b];
             float dist = Vector3.Distance(p, q);
@@ -536,10 +540,88 @@ namespace SO2RAccess
             for (int k = 1; k < steps; k++)
             {
                 Vector3 s = Vector3.Lerp(p, q, (float)k / steps);
-                int node = FindNode(s, CellSize * 0.75f, SimplifyLineY);
+                int node = FindNode(s, CellSize * 0.75f, lineY);
                 if (node < 0 || _comp[node] != _comp[a]) return false;
             }
             return true;
+        }
+
+        /// <summary>
+        /// The shortest stretch of floor that ends at <paramref name="target"/> and
+        /// begins at a place <paramref name="isJoin"/> accepts. Searches from the
+        /// target outwards, so it stops at the nearest such place. Every step is
+        /// checked with <paramref name="walkable"/> in walking direction, because
+        /// the grid's own links know heights only, not walls or railings.
+        /// <paramref name="corners"/> runs from the join to the exact target.
+        /// </summary>
+        public bool TryStretchTo(Vector3 target, float maxLength, float budgetMs,
+            Func<Vector3, Vector3, bool> walkable, Func<Vector3, bool> isJoin,
+            out Vector3[] corners, out float length, out string why)
+        {
+            corners = null;
+            length = 0f;
+            int goal = FindNode(target, RouteSnapXz, RouteSnapYTarget);
+            if (goal < 0) { why = "no floor near the target"; return false; }
+            if (_pos[goal].y - target.y > StretchMaxAboveTarget)
+            {
+                why = "the only floor near the target is above it";
+                return false;
+            }
+
+            var sw = Stopwatch.StartNew();
+            var dist = new Dictionary<int, float> { [goal] = 0f };
+            var next = new Dictionary<int, int>();
+            var closed = new HashSet<int>();
+            var heap = new TraversalGraph.MinHeap(256);
+            heap.Push(goal, 0f);
+            while (heap.Count > 0)
+            {
+                if (sw.Elapsed.TotalMilliseconds > budgetMs)
+                {
+                    why = $"time limit after {closed.Count} cells";
+                    return false;
+                }
+                int cur = heap.Pop();
+                if (!closed.Add(cur)) continue;
+                if (isJoin(_pos[cur]))
+                {
+                    length = dist[cur];
+                    var path = new List<int> { cur };
+                    while (path[path.Count - 1] != goal) path.Add(next[path[path.Count - 1]]);
+                    corners = StraightenStretch(path, walkable, target);
+                    why = null;
+                    return true;
+                }
+                foreach (int nb in _adj[cur])
+                {
+                    if (closed.Contains(nb)) continue;
+                    float d = dist[cur] + Vector3.Distance(_pos[cur], _pos[nb]);
+                    if (d > maxLength || (dist.TryGetValue(nb, out float old) && old <= d)) continue;
+                    if (!walkable(_pos[nb], _pos[cur])) continue;
+                    dist[nb] = d;
+                    next[nb] = cur;
+                    heap.Push(nb, d);
+                }
+            }
+            why = $"no proven place within {maxLength:F0} m, {closed.Count} cells reached";
+            return false;
+        }
+
+        /// <summary>Drops the cells a straight, checked line can skip and adds the exact target.</summary>
+        private Vector3[] StraightenStretch(List<int> path, Func<Vector3, Vector3, bool> walkable, Vector3 target)
+        {
+            var result = new List<Vector3> { _pos[path[0]] };
+            int i = 0;
+            while (i < path.Count - 1)
+            {
+                int j = Mathf.Min(path.Count - 1, i + SimplifyLookahead);
+                while (j > i + 1 && !(LineWalkable(path[i], path[j], StretchLineY)
+                                      && walkable(_pos[path[i]], _pos[path[j]]))) j--;
+                result.Add(_pos[path[j]]);
+                i = j;
+            }
+            result.Add(target);
+            return result.ToArray();
         }
 
         /// <summary>

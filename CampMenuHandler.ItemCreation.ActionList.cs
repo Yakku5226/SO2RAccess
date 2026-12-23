@@ -276,8 +276,11 @@ namespace SO2RAccess
                 int charCount = _icTrainSwitchSelector.currentDataCount;
                 if (charCount <= 0) return true; // Train active but no data yet.
 
-                if (idx == _icTrainSwitchLastIndex) return true;
+                // Confirm flips a switch without moving the cursor.
+                string states = ReadTrainSwitchStates(charCount);
+                if (idx == _icTrainSwitchLastIndex && states == _icTrainSwitchStates) return true;
                 _icTrainSwitchLastIndex = idx;
+                _icTrainSwitchStates = states;
 
                 // Total items = characters + "All On" + "All Off".
                 int totalCount = charCount + 2;
@@ -332,6 +335,16 @@ namespace SO2RAccess
             }
 
             return true;
+        }
+
+        /// <summary>The cursor positions of the party members' ON/OFF switches, as one string.</summary>
+        private static string ReadTrainSwitchStates(int charCount)
+        {
+            var rows = _icTrainSwitchSelector.groupSelectorList;
+            int count = Math.Min(rows?.Count ?? 0, charCount);
+            var states = new StringBuilder(count);
+            for (int i = 0; i < count; i++) states.Append(rows[i]?.CurrentIndex ?? -1);
+            return states.ToString();
         }
 
         /// <summary>
@@ -658,11 +671,9 @@ namespace SO2RAccess
                 }
                 else if (createCount <= 0 && prevCount > 0)
                 {
-                    // Exiting Create mode (cancelled or executing).
-                    // Schedule result index reset with delay so the result animation
-                    // has time to play before the screen reader announces.
-                    _icResultReadyTime = UnityEngine.Time.time + 1.5f;
-                    DebugLogger.LogState("CampIC: Create mode exited, result delayed 1.5s.");
+                    // Cancelled or executed. A result announces itself when its
+                    // screen comes to the front.
+                    DebugLogger.LogState("CampIC: Create mode exited.");
                 }
             }
             catch (Exception ex)

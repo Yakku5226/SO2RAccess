@@ -116,6 +116,9 @@ namespace SO2RAccess
         /// <summary>True when the directions lead to a fishing spot (arrival = the game's bubble).</summary>
         private bool _guideWmFishing;
 
+        /// <summary>The place directions lead to, for finding its entrances again after a landing.</summary>
+        private LocalityID _guideWmLocality;
+
         /// <summary>True when the accepted route used the 0.50 m floor tier (re-plans skip the comfort pass).</summary>
         private bool _guideWmFloorTier;
 
@@ -161,6 +164,7 @@ namespace SO2RAccess
 
             _guideWmCentre    = item.Position;
             _guideWmFace      = item.FacePosition;
+            _guideWmLocality  = item.Locality;
             _guideWmFishing   = item.IsFishing;
             _guideWmRaw       = null;
             _guideWmStraight  = false;
@@ -216,6 +220,7 @@ namespace SO2RAccess
             _isWorldmap       = true; // the planner reads it
             _guideWmCentre    = resume.Centre;
             _guideWmFace      = resume.Face;
+            _guideWmLocality  = resume.Locality;
             _guideWmFishing   = resume.Fishing;
             _guideWmFloorTier = resume.FloorTier;
             _guideWmRaw       = null;
@@ -520,7 +525,8 @@ namespace SO2RAccess
         /// stuck re-plan stamps the spot first and, after too many, gives the
         /// route up for a straight bearing. Rate limited; returns true when it ran.
         /// </summary>
-        private bool ReplanWorldmapGuide(Vector3 playerPos, string reason, Vector3? stampDir, bool announce)
+        private bool ReplanWorldmapGuide(Vector3 playerPos, string reason, Vector3? stampDir, bool announce,
+            bool routeRequired = false)
         {
             if (Time.time - _guideWmLastReplanTime < GuideWmReplanMinGap) return false;
             _guideWmLastReplanTime = Time.time;
@@ -551,7 +557,7 @@ namespace SO2RAccess
             if (path == null || path.Length == 0)
             {
                 DebugLogger.LogState($"NAV WM guidance: re-plan ({reason}) found no route.");
-                if (stampDir.HasValue) GiveUpWorldmapRoute("no route after stuck");
+                if (stampDir.HasValue || routeRequired) GiveUpWorldmapRoute($"no route after {reason}");
                 return true;
             }
 
@@ -597,6 +603,7 @@ namespace SO2RAccess
             var mode = WorldmapTravel.CurrentMode();
             if (mode == _guideWmMode) return;
             DebugLogger.LogState($"NAV WM guidance: travel mode {_guideWmMode} -> {mode}.");
+            bool landed = _guideWmMode == WorldmapTravelMode.Psynard;
             _guideWmMode = mode;
 
             if (mode == WorldmapTravelMode.Psynard)
@@ -617,7 +624,16 @@ namespace SO2RAccess
             _guideWmLastReplanTime = -100f;
             ResetGuideSpeech();
             ScreenReader.SayHeading(Loc.Get("nav_guide_wm_mode_changed", _guideLabel));
-            ReplanWorldmapGuide(playerPos, "travel mode", null, announce: false);
+
+            // In the air the goal is the town's centre. On the ground it has to be
+            // an entrance, chosen from where the player landed.
+            if (landed && _guideCategoryIndex == CAT_LOCATION)
+            {
+                _guideWmGoal = ComputeEnterTriggerTarget(_guideWmCentre, _guideWmLocality, playerPos);
+                _guideTarget = _guideWmGoal;
+                _guideWmEntranceSpoken = false;
+            }
+            ReplanWorldmapGuide(playerPos, "travel mode", null, announce: false, routeRequired: true);
         }
 
         #endregion
@@ -662,13 +678,16 @@ namespace SO2RAccess
             bool fishing = _guideCategoryIndex == CAT_INTERACTABLE && _guideWmFishing;
             if (fishing)
             {
-                if (FieldPromptHandler.FishPromptShowing)
+                float toStand = FlatDistance(playerPos, _guideWmGoal);
+                // The prompt of another spot can be up at the start; same rule as
+                // auto-walk (UpdateWorldmapAutoWalk).
+                if (FieldPromptHandler.FishPromptShowing
+                    && (_guideWmFishHolding || toStand <= WmFishBubbleArrivalMeters))
                 {
                     ArriveWorldmapGuide("fishing prompt shown");
                     return true;
                 }
 
-                float toStand = FlatDistance(playerPos, _guideWmGoal);
                 if (_guideWmFishHolding)
                 {
                     if (toStand > GuideWmFishLeaveMeters)
@@ -690,6 +709,14 @@ namespace SO2RAccess
 
                 if (toStand <= InteractableArrivalRadius)
                 {
+                    // No fishing from a mount: the prompt would never come.
+                    if (WorldmapTravel.CurrentMode() != WorldmapTravelMode.Foot)
+                    {
+                        string mountedLabel = _guideLabel;
+                        StopGuidance("fishing stand reached while mounted");
+                        ScreenReader.Say(Loc.Get("nav_autowalk_arrived_fish_mounted", mountedLabel));
+                        return true;
+                    }
                     _guideWmFishHolding   = true;
                     _guideWmFishReachedAt = Time.time;
                     Vector3 water = _guideWmFace ?? _guideWmCentre;

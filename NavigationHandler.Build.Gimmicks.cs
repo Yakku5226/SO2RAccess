@@ -98,6 +98,8 @@ namespace SO2RAccess
                         $"listed={listable} pos=({pos.x:F1},{pos.y:F1},{pos.z:F1}){DescribeGimmick(kind, gimmick)}{puzzleNote}");
 
                     if (!listable) continue;
+                    // The label changes when a statue is turned; the identity does not.
+                    if (kind == InteractableKind.Statue) identity = "statue:" + PositionKey(pos);
                     hits.Add(new GimmickHit
                     {
                         Kind = kind, Obj = gimmick, Pos = pos, TypeName = typeName,
@@ -169,6 +171,7 @@ namespace SO2RAccess
         /// </summary>
         private void BuildGimmicks(List<GimmickHit> hits, Vector3 playerPos)
         {
+            RefreshStatues(hits, playerPos); // also with none: forgets the last map's
             if (hits.Count == 0) return;
 
             // Boulders are numbered first, nearest = 1, so a switch's "boulder N"
@@ -237,6 +240,8 @@ namespace SO2RAccess
                         item.Label = panelLabel;
                     else if (info.AlwaysNumbered || countByKind[item.Kind] > 1)
                         item.Label = NumberedLabel(item, info, GetStableNumber(info.NumberGroup, item));
+                    if (item.Kind == InteractableKind.Statue)
+                        item.Label = StatuePuzzle.Label(item.Identity, item.Label);
                     // Group and state notes after the number, before any "no path"
                     // mark: "Switch 3, boulder 2, pressed, no path".
                     if (item.GroupIdentity != null)
@@ -257,6 +262,21 @@ namespace SO2RAccess
                     DebugLogger.LogGameValue("NAV:GIMMICK",
                         $"listed [{item.Label}] kind={item.Kind} dist={item.Distance:F1}");
             }
+        }
+
+        /// <summary>
+        /// Hands the statues to <see cref="StatuePuzzle"/>, numbered nearest first, so
+        /// that one statue's label can name another.
+        /// </summary>
+        private void RefreshStatues(List<GimmickHit> hits, Vector3 playerPos)
+        {
+            string group = InteractableRegistry.Info(InteractableKind.Statue).NumberGroup;
+            var statues = hits.Where(h => h.Kind == InteractableKind.Statue)
+                .OrderBy(h => Vector3.Distance(playerPos, h.Pos))
+                .Select(h => (h.Identity,
+                    GetStableNumber(group, new NavItem { Identity = h.Identity, Position = h.Pos }), h.Pos, h.Obj))
+                .ToList();
+            StatuePuzzle.Refresh(FieldManager.Instance?.currentFieldmapID ?? FieldmapID.INVALID, statues);
         }
 
         /// <summary>The unnumbered label: the game's prompt text for a ledge, else the kind's Loc text.</summary>

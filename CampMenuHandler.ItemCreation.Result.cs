@@ -15,20 +15,9 @@ namespace SO2RAccess
         {
             if (_icResultSelector == null) return;
 
-            // Detect a freshly appeared result and schedule its announcement. The
-            // create-count flow (PollCreateMode) handles regular item creation, but
-            // appraisal bypasses it — so trigger off the result list gaining content.
-            // Both paths funnel through the single _icResultReadyTime, so a regular
-            // creation that fires both still resets LastIndex once -> one announcement.
+            // The screen coming to the front schedules the announcement
+            // (OnStackTopChanged); changed content is the second signal.
             DetectNewResult();
-
-            // Delayed reset: wait for result animation before announcing.
-            if (_icResultReadyTime > 0f && UnityEngine.Time.time >= _icResultReadyTime)
-            {
-                _icResultState.LastIndex = -1;
-                _icResultReadyTime = 0f;
-                DebugLogger.LogState("CampIC: result index reset after delay.");
-            }
 
             bool isActive;
             try { isActive = _icResultSelector.gameObject.activeInHierarchy; }
@@ -51,14 +40,34 @@ namespace SO2RAccess
 
             if (!shouldPoll) return;
 
+            // A new result waits a moment for its list; until then the cursor still
+            // stands where the previous result left it.
+            bool announceNew = _icResultReadyTime > 0f;
+            if (announceNew && UnityEngine.Time.time < _icResultReadyTime) return;
+            _icResultReadyTime = 0f;
+
             try
             {
                 var listBase = _icResultSelector.TryCast<UIListSelectorBase>();
                 if (listBase == null) return;
 
                 int idx = listBase.currentIndex;
-                if (idx == _icResultState.LastIndex) return;
-                _icResultState.LastIndex = idx;
+                if (announceNew)
+                {
+                    // The game puts the cursor on the first row only 4 to 5 seconds
+                    // later, so that row is read now and not again at the reset.
+                    _icResultState.LastIndex = idx;
+                    _icResultCursorStale = idx != 0;
+                    idx = 0;
+                }
+                else
+                {
+                    if (idx == _icResultState.LastIndex) return;
+                    _icResultState.LastIndex = idx;
+                    bool isReset = _icResultCursorStale && idx == 0;
+                    _icResultCursorStale = false;
+                    if (isReset) return;
+                }
 
                 var list = listBase.currentDataList;
                 int count = list?.Count ?? 0;
@@ -92,17 +101,9 @@ namespace SO2RAccess
         }
 
         /// <summary>
-        /// Detects when the result list gains a new result (e.g. an appraisal outcome)
-        /// by watching its first item's content signature, and schedules the
-        /// announcement via the shared <see cref="_icResultReadyTime"/>. Regular item
-        /// creation is handled by the create-count flow (PollCreateMode); appraisal
-        /// bypasses that, so this is what makes its result speak. Both paths write the
-        /// single _icResultReadyTime, so a creation that triggers both still resets the
-        /// cursor once -> one announcement.
-        ///
-        /// Known limitation: two appraisals in a row that yield an identical result
-        /// string won't re-announce the second (no content change to detect). Distinct
-        /// results — the normal case — always read.
+        /// Detects a changed result list by the signature of its first item and
+        /// schedules the announcement. The same item created twice in a row has the
+        /// same signature; that case is covered by <see cref="OnStackTopChanged"/>.
         /// </summary>
         private void DetectNewResult()
         {
@@ -111,13 +112,17 @@ namespace SO2RAccess
             if (sig == _icResultSeenSig) return;
             _icResultSeenSig = sig;
 
-            if (!string.IsNullOrEmpty(sig))
-            {
-                // Small delay lets the result view settle; the ready-time handler then
-                // resets LastIndex so the poll reads the result item.
-                _icResultReadyTime = UnityEngine.Time.time + 0.5f;
-                DebugLogger.LogState($"CampIC: new result detected ({sig}), announce scheduled.");
-            }
+            if (!string.IsNullOrEmpty(sig)) ScheduleResult($"content {sig}");
+        }
+
+        /// <summary>
+        /// Lets the first row of a new result be read after a short delay, which gives
+        /// the result list time to fill.
+        /// </summary>
+        private static void ScheduleResult(string reason)
+        {
+            _icResultReadyTime = UnityEngine.Time.time + 0.5f;
+            DebugLogger.LogState($"CampIC: new result ({reason}), announce scheduled.");
         }
 
         /// <summary>
@@ -131,6 +136,8 @@ namespace SO2RAccess
         private static void SeedResultStateOnEntry()
         {
             _icResultSeenSig = GetResultSignature();
+            _icResultReadyTime = 0f;
+            _icResultCursorStale = false;
             try
             {
                 var listBase = _icResultSelector?.TryCast<UIListSelectorBase>();

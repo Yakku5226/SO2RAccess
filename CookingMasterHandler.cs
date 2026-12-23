@@ -51,6 +51,10 @@ namespace SO2RAccess
         private const float HudPollSeconds = 0.25f;
         private static int _lastTimerSeconds = -1;
         private static int _lastTimerThreshold = int.MaxValue;
+        /// <summary>The clock has been seen counting down in this match.</summary>
+        private static bool _timerRunning;
+        /// <summary>How late a time mark may still be called by its name (seconds).</summary>
+        private const int TimerCallTolerance = 2;
         private static readonly int[] TimerThresholds = { 120, 60, 30, 10 };
         private static int _lastEnemyScore = -1;
         private static int _lastPlayerScore = -1;
@@ -323,6 +327,7 @@ namespace SO2RAccess
         {
             _lastTimerSeconds = -1;
             _lastTimerThreshold = int.MaxValue;
+            _timerRunning = false;
             _lastEnemyScore = -1;
             _lastPlayerScore = -1;
             _lastPlayerPressureStep = -1;
@@ -462,19 +467,46 @@ namespace SO2RAccess
             int seconds = TimerSeconds();
             if (seconds < 0) return;
 
-            // The clock was reset upwards: a new match.
-            if (_lastTimerSeconds >= 0 && seconds > _lastTimerSeconds + 5) _lastTimerThreshold = int.MaxValue;
+            int previous = _lastTimerSeconds;
             _lastTimerSeconds = seconds;
 
-            foreach (int threshold in TimerThresholds)
+            // Before a match the text still holds a placeholder, which made a false
+            // "2 minutes left". The clock is believed once it has counted down.
+            if (previous < 0 || seconds > previous + 5)
             {
-                if (threshold >= _lastTimerThreshold || seconds > threshold) continue;
-                _lastTimerThreshold = threshold;
-                ScreenReader.SayQueued(threshold >= 60
-                    ? Loc.Get("cook_time_minutes", threshold / 60)
-                    : Loc.Get("cook_time_seconds", threshold));
-                break;
+                _timerRunning = false;
+                return;
             }
+            if (!_timerRunning)
+            {
+                if (seconds >= previous) return;
+                _timerRunning = true;
+                _lastTimerThreshold = PassedThreshold(previous);
+            }
+
+            int passed = PassedThreshold(seconds);
+            if (passed >= _lastTimerThreshold) return;
+            _lastTimerThreshold = passed;
+
+            // Cooking hides the clock for a while; afterwards the exact time is the
+            // honest answer, not a mark passed long ago.
+            string text;
+            if (passed - seconds > TimerCallTolerance)
+                text = Loc.Get("cook_status_time", $"{seconds / 60}:{seconds % 60:00}");
+            else if (passed == 60)
+                text = Loc.Get("cook_time_minute");
+            else
+                text = passed > 60 ? Loc.Get("cook_time_minutes", passed / 60) : Loc.Get("cook_time_seconds", passed);
+            ScreenReader.SayQueued(text);
+        }
+
+        /// <summary>The lowest time mark already reached, int.MaxValue when none is.</summary>
+        private static int PassedThreshold(int seconds)
+        {
+            int passed = int.MaxValue;
+            foreach (int threshold in TimerThresholds)
+                if (seconds <= threshold) passed = Math.Min(passed, threshold);
+            return passed;
         }
 
         /// <summary>Seconds left from the "mm:ss" clock text, -1 when unreadable.</summary>

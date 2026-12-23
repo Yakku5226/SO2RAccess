@@ -311,6 +311,11 @@ namespace SO2RAccess
             if (!_allyHpState.TryGetValue(ptr, out int prevState))
                 prevState = 0; // Assume healthy at battle start
 
+            // Healing and revival happen between hits and never come through here, so
+            // the health just before this hit counts when it was better.
+            if (ptr == _preDamageVictimPtr)
+                prevState = Math.Min(prevState, GetHpThresholdState(_preDamageHp, hpMax));
+
             _allyHpState[ptr] = currentState;
 
             // Only announce downward transitions (health getting worse).

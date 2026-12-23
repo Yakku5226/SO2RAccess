@@ -276,6 +276,7 @@ namespace SO2RAccess
                 DebugLogger.LogState($"NAV guidance: NavMesh error: {ex.Message}");
                 routed = false;
             }
+            unverified = routed && _lastPathUnverified;
 
             if ((!routed || GuideRouteFallsShort(target)) && !_lastPathBlockedByExit
                 && TryFloorGridRoute(playerPos, target, out var gridCorners, out _)
@@ -373,6 +374,7 @@ namespace SO2RAccess
         /// </summary>
         private bool GuideRouteFallsShort(Vector3 target)
         {
+            if (_lastPathEndsOverLedge) return true;
             if (!_lastPathWasPartial || _pathCorners == null || _pathCorners.Length == 0)
                 return false;
             Vector3 end = _pathCorners[_pathCorners.Length - 1];
@@ -512,7 +514,13 @@ namespace SO2RAccess
                     _guideRouteLost = false;
                     DebugLogger.LogState("NAV guidance: route recovered.");
                 }
-                if (_guideUnverified)
+                if (_lastPathUnverified && !_guideUnverified)
+                {
+                    _guideUnverified = true;
+                    ScreenReader.Say(Loc.Get("nav_guide_unverified_switch"));
+                    _guideLastSpeakTime = Time.time;
+                }
+                else if (_guideUnverified && !_lastPathUnverified)
                 {
                     _guideUnverified = false;
                     DebugLogger.LogState("NAV guidance: a walked/NavMesh route now exists — leaving the floor-grid route.");

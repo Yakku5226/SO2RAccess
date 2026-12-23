@@ -40,6 +40,15 @@ namespace SO2RAccess
         private static bool _available = false;
         private static bool _initialized = false;
 
+        /// <summary>Tolk itself loaded; a screen reader started later can still be found.</summary>
+        private static bool _tolkLoaded = false;
+
+        /// <summary>Unscaled time from which the next search for a screen reader is allowed.</summary>
+        private static float _nextDetectTime = 0f;
+
+        /// <summary>Pause between two searches while none is running (seconds).</summary>
+        private const float DetectRetrySeconds = 3f;
+
         /// <summary>
         /// True while an unattended developer run is going on: messages are still logged,
         /// but nothing is sent to the screen reader.
@@ -102,17 +111,8 @@ namespace SO2RAccess
             try
             {
                 Tolk_Load();
-                _available = Tolk_IsLoaded() && Tolk_HasSpeech();
-
-                if (_available)
-                {
-                    IntPtr srNamePtr = Tolk_DetectScreenReader();
-                    string srName = srNamePtr != IntPtr.Zero
-                        ? Marshal.PtrToStringUni(srNamePtr)
-                        : "Unknown";
-                    MelonLogger.Msg($"Screen reader detected: {srName}");
-                }
-                else
+                _tolkLoaded = Tolk_IsLoaded();
+                if (!DetectScreenReader())
                 {
                     MelonLogger.Warning("No screen reader detected or Tolk not available.");
                 }
@@ -129,6 +129,40 @@ namespace SO2RAccess
             }
 
             _initialized = true;
+        }
+
+        /// <summary>
+        /// Looks for a running screen reader and remembers the result in
+        /// <see cref="_available"/>. May throw when Tolk is missing or damaged.
+        /// </summary>
+        private static bool DetectScreenReader()
+        {
+            if (!_tolkLoaded) return _available = false;
+            IntPtr srNamePtr = Tolk_DetectScreenReader();
+            _available = Tolk_HasSpeech();
+            if (_available)
+                MelonLogger.Msg("Screen reader detected: " + (srNamePtr != IntPtr.Zero
+                    ? Marshal.PtrToStringUni(srNamePtr) : "Unknown"));
+            return _available;
+        }
+
+        /// <summary>
+        /// The game may have been started before the screen reader, so a message that
+        /// cannot be spoken looks for one again, at most every few seconds.
+        /// </summary>
+        private static void RetryDetection()
+        {
+            if (!_tolkLoaded || Time.unscaledTime < _nextDetectTime) return;
+            _nextDetectTime = Time.unscaledTime + DetectRetrySeconds;
+            try
+            {
+                DetectScreenReader();
+            }
+            catch (Exception ex)
+            {
+                _tolkLoaded = false;
+                MelonLogger.Error($"Screen reader detection failed: {ex.Message}");
+            }
         }
 
         /// <summary>
@@ -171,7 +205,9 @@ namespace SO2RAccess
             _lastMessage = text;
             _lastMessageTime = now;
 
-            if (!_available || Muted) return;
+            if (Muted) return;
+            if (!_available) RetryDetection();
+            if (!_available) return;
 
             try
             {
@@ -234,6 +270,7 @@ namespace SO2RAccess
             catch { }
 
             _initialized = false;
+            _tolkLoaded = false;
             _available = false;
         }
 

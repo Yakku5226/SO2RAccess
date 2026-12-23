@@ -50,7 +50,13 @@ namespace SO2RAccess
         private static UICampBattleSkillSettingSelector _battleSkillSettingSelector = null;
         private static UICampBattleSkillEquipListSelector _battleSkillEquipListSel = null;
         private static UIListSelectorBase _battleSkillEquipListBase = null;
-        private static UIListSelectorBase _battleSkillPickerListBase = null;
+        // Choosing a skill for a button: which button is said once, on entry. The panel
+        // fires twice there about 10 ms apart, first for the top row and then for the row
+        // the cursor is on, so the entry readout waits a moment and the last one is spoken.
+        private static bool _pickerEntryPending = false;
+        private static string _pickerEntryText = null;
+        private static float _pickerEntryTime = 0f;
+        private const float PickerEntryDelay = 0.06f;
         private static int _battleSkillEquipLastIndex = -1;
         private static readonly SubScreenState _battleSkillSettingState = new SubScreenState();
 
@@ -243,6 +249,15 @@ namespace SO2RAccess
         /// </summary>
         private static void FlushPendingBattleSkillInfo()
         {
+            if (_pickerEntryText != null
+                && UnityEngine.Time.unscaledTime - _pickerEntryTime >= PickerEntryDelay)
+            {
+                string entry = _pickerEntryText;
+                _pickerEntryText = null;
+                _pickerEntryPending = false;
+                if (IsRootBattleSkillMenu()) ScreenReader.Say(_battleSkillCharTab.Decorate(entry));
+            }
+
             if (_battleSkillRootInfo == null) return;
 
             if (!IsRootBattleSkillMenu())
@@ -320,7 +335,6 @@ namespace SO2RAccess
                     {
                         _battleSkillEquipListSel = null;
                         _battleSkillEquipListBase = null;
-                        _battleSkillPickerListBase = null;
                         _battleSkillEquipLastIndex = -1;
                         _battleSkillSettingCharTab.Reset();
                         _battleSkillRootInfo = null;
@@ -336,19 +350,17 @@ namespace SO2RAccess
                             _battleSkillEquipListSel  = _battleSkillSettingSelector.equipListSelector;
                             _battleSkillEquipListBase  = _battleSkillEquipListSel?.TryCast<UIListSelectorBase>();
                         }
-                        if (_battleSkillPickerListBase == null)
-                        {
-                            var pickerSel              = _battleSkillSettingSelector.battleSkillListSelector;
-                            _battleSkillPickerListBase  = pickerSel?.TryCast<UIListSelectorBase>();
-                        }
                     }
                     return;
                 }
 
-                // In Equip state: poll slot list. In SelectBattleSkill: hook handles it.
+                // In Equip state: poll slot list. In SelectBattleSkill: hook handles it (DescribePickerRow).
                 var state = _battleSkillSettingSelector.currentState;
                 if (state == UICampBattleSkillSettingSelector.State.Equip)
                 {
+                    _pickerEntryPending = true;
+                    _pickerEntryText = null;
+
                     // L1/R1 switch which party member's button assignments are shown.
                     // Force the slot to re-read — it now belongs to the new character.
                     if (TrackCharacterTab(_battleSkillSettingCharTab,
@@ -368,7 +380,6 @@ namespace SO2RAccess
                 _battleSkillSettingSelector = null;
                 _battleSkillEquipListSel = null;
                 _battleSkillEquipListBase = null;
-                _battleSkillPickerListBase = null;
                 _battleSkillEquipLastIndex = -1;
                 _battleSkillSettingState.Reset();
             }
@@ -451,7 +462,7 @@ namespace SO2RAccess
         /// Routes to different announcement builders based on menu context:
         ///   Root (Camp → BattleSkill): detailed tactical readout via BuildRootBattleSkillAnnouncement.
         ///   Enhance (Camp → Enhance → BattleSkillPoint/CombatPoint): upgrade-focused via BuildEnhanceBattleSkillAnnouncement.
-        ///   Assignment picker (root only): prefixed with "Assigning to [button]".
+        ///   Assignment picker (root only): the same readout with the button and the position.
         /// </summary>
         private static void BattleSkillInfoPresenter_Set_Postfix(UIBattleSkillInformationData data)
         {
@@ -461,156 +472,119 @@ namespace SO2RAccess
             bool isEnhance = IsEnhanceBattleSkillMenu();
             if (!isRoot && !isEnhance) return;
 
-            bool levelingActive = (isRoot || isEnhance) && _battleSkillOuterSelector != null;
-
-            bool settingActive = isRoot &&
-                _battleSkillSettingSelector != null &&
-                _battleSkillSettingSelector.gameObject.activeInHierarchy;
-
-            if (!levelingActive && !settingActive) return;
+            if (_battleSkillOuterSelector == null) return;
 
             try
             {
-                // --- Leveling screen ---
-                if (levelingActive)
+                // On first hook fire: cache inner selectors and announce heading.
+                if (_battleSkillHeadingPending)
                 {
-                    // On first hook fire: cache inner selectors and announce heading.
-                    if (_battleSkillHeadingPending)
-                    {
-                        _battleSkillHeadingPending = false;
-                        CacheBattleSkillInnerSelectors();
-                    }
-
-                    // An L1/R1 character switch rebuilds the list and re-fires this
-                    // presenter for the new character's first skill. Detecting it here,
-                    // rather than in the frame poll, means the name is prefixed onto that
-                    // skill instead of arriving as a second utterance that cuts it off.
-                    PollBattleSkillCharacterTab();
-
-                    if (isRoot)
-                    {
-                        // Root: detailed tactical readout.
-                        string targetStr = ResolveCurrentSkillTargetType();
-
-                        DebugLogger.LogGameValue("CampBattleSkill.root",
-                            $"name='{data.battleSkillName}' lv={data.skillLevel}/{data.skillLevelMax} " +
-                            $"mp={data.consumeMP} dmgType={data.damageSpeciallyType} target='{targetStr}' " +
-                            $"range='{data.rangeDescription}' effect='{data.effectDescription}' " +
-                            $"desc='{data.battleSkillDescription}'");
-
-                        string result = BuildRootBattleSkillAnnouncement(data, targetStr);
-
-                        if (IsRootSlotListShowing())
-                        {
-                            // The slot poll runs a few milliseconds from now and speaks
-                            // this together with the button name — see the field comment.
-                            _battleSkillRootInfo = result;
-                            _battleSkillRootInfoTime = UnityEngine.Time.time;
-                        }
-                        else if (!string.IsNullOrEmpty(result))
-                        {
-                            string use = DescribeSpellUse(data.battleSkillName);
-                            if (use.Length > 0) result = $"{result} {use}";
-                            ScreenReader.Say(_battleSkillCharTab.Decorate(result));
-                        }
-                    }
-                    else
-                    {
-                        // Enhance: upgrade-focused readout.
-                        int pointCost = 0;
-                        bool isMax = false;
-                        string balance = "";
-                        int listSkillLevel = 0;
-                        int listSkillLevelMax = 0;
-
-                        if (_combatSkillInnerSelector != null && _combatSkillListBase != null)
-                        {
-                            var items = _combatSkillInnerSelector.itemDataList;
-                            int total = items?.Count ?? 0;
-                            int idx   = _combatSkillListBase.currentIndex;
-                            if (total > 0 && idx >= 0 && idx < total)
-                            {
-                                pointCost = items[idx].consumeBP;
-                                isMax     = items[idx].isLevelMax;
-                                listSkillLevel = items[idx].skillLevel;
-                                // Look up max level from game parameter data
-                                try
-                                {
-                                    var csParam = ParameterManager.Instance?.GetCombatSkillParameter(
-                                        items[idx].combatSkillID);
-                                    if (csParam?.levelupBp != null)
-                                        listSkillLevelMax = csParam.levelupBp.Count;
-                                }
-                                catch (Exception ex)
-                                {
-                                    DebugLogger.LogState(
-                                        $"CombatSkill max level lookup failed: {ex.Message}");
-                                }
-                            }
-                            balance = ReadSkillPointBalance(_combatSkillInnerSelector);
-                        }
-                        else if (_battleSkillInnerSelector != null && _battleSkillListBase != null)
-                        {
-                            var items = _battleSkillInnerSelector.itemDataList;
-                            int total = items?.Count ?? 0;
-                            int idx   = _battleSkillListBase.currentIndex;
-                            if (total > 0 && idx >= 0 && idx < total)
-                            {
-                                pointCost = items[idx].consumeBP;
-                                isMax     = items[idx].isLevelMax;
-                            }
-                            balance = ReadSkillPointBalance(_battleSkillInnerSelector);
-                        }
-
-                        bool isCombat = _lastRootMenuItemName == "CombatPoint";
-
-                        DebugLogger.LogGameValue("CampBattleSkill.enhance",
-                            $"name='{data.battleSkillName}' lv={data.skillLevel}/{data.skillLevelMax} " +
-                            $"listLv={listSkillLevel}/{listSkillLevelMax} " +
-                            $"mp={data.consumeMP} cost={pointCost} isMax={isMax} balance='{balance}' " +
-                            $"isCombat={isCombat} bonuses={data.bonusDataList?.Count ?? 0}");
-
-                        string result = BuildEnhanceBattleSkillAnnouncement(
-                            data, pointCost, isMax, balance, isCombat,
-                            listSkillLevel, listSkillLevelMax);
-                        if (!string.IsNullOrEmpty(result))
-                            ScreenReader.Say(_battleSkillCharTab.Decorate(result));
-                    }
-                    return;
+                    _battleSkillHeadingPending = false;
+                    CacheBattleSkillInnerSelectors();
                 }
 
-                // --- Setting screen skill picker (root only) ---
-                var settingState = _battleSkillSettingSelector.currentState;
-                if (settingState != UICampBattleSkillSettingSelector.State.SelectBattleSkill)
-                    return;
+                // An L1/R1 character switch rebuilds the list and re-fires this
+                // presenter for the new character's first skill. Detecting it here,
+                // rather than in the frame poll, means the name is prefixed onto that
+                // skill instead of arriving as a second utterance that cuts it off.
+                PollBattleSkillCharacterTab();
 
-                // Read the button name from the currently selected equip slot.
-                string buttonName = "";
-                var slotData = _battleSkillEquipListSel?.GetCurrentData();
-                if (slotData != null)
-                    buttonName = StripTags(slotData.categoryName ?? "");
-
-                DebugLogger.LogGameValue("CampBattleSkillSetting.picker",
-                    $"button='{buttonName}' name='{data.battleSkillName}' " +
-                    $"lv={data.skillLevel}/{data.skillLevelMax} mp={data.consumeMP}");
-
-                var sb = new StringBuilder();
-                if (!string.IsNullOrEmpty(buttonName))
-                    sb.Append(Loc.Get("camp_battleskill_setting_assigning", buttonName)).Append(". ");
-                AppendSkillInfo(sb, data);
-
-                if (_battleSkillPickerListBase != null)
+                if (isRoot)
                 {
-                    int pickerIdx   = _battleSkillPickerListBase.currentIndex;
-                    var pickerList  = _battleSkillPickerListBase.currentDataList;
-                    int pickerTotal = pickerList?.Count ?? 0;
-                    if (pickerTotal > 0 && pickerIdx >= 0)
-                        sb.Append(Loc.Get("camp_battleskill_position", pickerIdx + 1, pickerTotal));
-                }
+                    // Root: detailed tactical readout.
+                    string targetStr = ResolveSkillTargetType(data.battleSkillName);
 
-                string result3 = sb.ToString().Trim();
-                if (!string.IsNullOrEmpty(result3))
-                    ScreenReader.Say(result3);
+                    DebugLogger.LogGameValue("CampBattleSkill.root",
+                        $"name='{data.battleSkillName}' lv={data.skillLevel}/{data.skillLevelMax} " +
+                        $"mp={data.consumeMP} dmgType={data.damageSpeciallyType} target='{targetStr}' " +
+                        $"range='{data.rangeDescription}' effect='{data.effectDescription}' " +
+                        $"desc='{data.battleSkillDescription}'");
+
+                    string result = BuildRootBattleSkillAnnouncement(data, targetStr);
+
+                    if (IsRootSlotListShowing())
+                    {
+                        // The slot poll runs a few milliseconds from now and speaks
+                        // this together with the button name — see the field comment.
+                        _battleSkillRootInfo = result;
+                        _battleSkillRootInfoTime = UnityEngine.Time.time;
+                    }
+                    else if (!string.IsNullOrEmpty(result))
+                    {
+                        string use = DescribeSpellUse(data.battleSkillName);
+                        if (use.Length > 0) result = $"{result} {use}";
+                        result = DescribePickerRow(result, data.battleSkillName, out bool isEntry);
+                        if (isEntry)
+                        {
+                            if (_pickerEntryText == null) _pickerEntryTime = UnityEngine.Time.unscaledTime;
+                            _pickerEntryText = result;
+                        }
+                        else
+                            ScreenReader.Say(_battleSkillCharTab.Decorate(result));
+                    }
+                }
+                else
+                {
+                    // Enhance: upgrade-focused readout.
+                    int pointCost = 0;
+                    bool isMax = false;
+                    string balance = "";
+                    int listSkillLevel = 0;
+                    int listSkillLevelMax = 0;
+
+                    if (_combatSkillInnerSelector != null && _combatSkillListBase != null)
+                    {
+                        var items = _combatSkillInnerSelector.itemDataList;
+                        int total = items?.Count ?? 0;
+                        int idx   = _combatSkillListBase.currentIndex;
+                        if (total > 0 && idx >= 0 && idx < total)
+                        {
+                            pointCost = items[idx].consumeBP;
+                            isMax     = items[idx].isLevelMax;
+                            listSkillLevel = items[idx].skillLevel;
+                            // Look up max level from game parameter data
+                            try
+                            {
+                                var csParam = ParameterManager.Instance?.GetCombatSkillParameter(
+                                    items[idx].combatSkillID);
+                                if (csParam?.levelupBp != null)
+                                    listSkillLevelMax = csParam.levelupBp.Count;
+                            }
+                            catch (Exception ex)
+                            {
+                                DebugLogger.LogState(
+                                    $"CombatSkill max level lookup failed: {ex.Message}");
+                            }
+                        }
+                        balance = ReadSkillPointBalance(_combatSkillInnerSelector);
+                    }
+                    else if (_battleSkillInnerSelector != null && _battleSkillListBase != null)
+                    {
+                        var items = _battleSkillInnerSelector.itemDataList;
+                        int total = items?.Count ?? 0;
+                        int idx   = _battleSkillListBase.currentIndex;
+                        if (total > 0 && idx >= 0 && idx < total)
+                        {
+                            pointCost = items[idx].consumeBP;
+                            isMax     = items[idx].isLevelMax;
+                        }
+                        balance = ReadSkillPointBalance(_battleSkillInnerSelector);
+                    }
+
+                    bool isCombat = _lastRootMenuItemName == "CombatPoint";
+
+                    DebugLogger.LogGameValue("CampBattleSkill.enhance",
+                        $"name='{data.battleSkillName}' lv={data.skillLevel}/{data.skillLevelMax} " +
+                        $"listLv={listSkillLevel}/{listSkillLevelMax} " +
+                        $"mp={data.consumeMP} cost={pointCost} isMax={isMax} balance='{balance}' " +
+                        $"isCombat={isCombat} bonuses={data.bonusDataList?.Count ?? 0}");
+
+                    string result = BuildEnhanceBattleSkillAnnouncement(
+                        data, pointCost, isMax, balance, isCombat,
+                        listSkillLevel, listSkillLevelMax);
+                    if (!string.IsNullOrEmpty(result))
+                        ScreenReader.Say(_battleSkillCharTab.Decorate(result));
+                }
             }
             catch (Exception ex)
             {
@@ -869,35 +843,91 @@ namespace SO2RAccess
         #region Helper Methods
 
         /// <summary>
-        /// Resolves the current battle skill's target type from ParameterManager.
-        /// Looks up the battleSkillID from the inner selector's current item and
-        /// returns a localized target type string, or empty if unavailable.
+        /// Target type of the skill the Special Arts/Spells screen shows, as localized
+        /// text, or empty. Rows are looked up by name, because the information panel can
+        /// fire before the cursor index moves.
         /// </summary>
-        private static string ResolveCurrentSkillTargetType()
+        private static string ResolveSkillTargetType(string skillName)
         {
+            if (_battleSkillSettingSelector == null || string.IsNullOrEmpty(skillName)) return "";
             try
             {
-                if (_battleSkillInnerSelector == null || _battleSkillListBase == null)
-                    return "";
+                BattleSkillID? skillId = null;
+                if (_battleSkillSettingSelector.currentState == UICampBattleSkillSettingSelector.State.Equip)
+                {
+                    var rows = _battleSkillSettingSelector.equipListSelector
+                        ?.TryCast<UIListSelectorBase>()?.currentDataList;
+                    for (int i = 0; i < (rows?.Count ?? 0) && skillId == null; i++)
+                    {
+                        var row = rows[i]?.TryCast<UICampBattleSkillSettingEquipListItemData>();
+                        if (row != null && row.battleSkillName == skillName) skillId = row.battleSkillID;
+                    }
+                }
+                else
+                {
+                    skillId = FindPickerRow(skillName, out _, out _)?.battleSkillID;
+                }
 
-                var items = _battleSkillInnerSelector.itemDataList;
-                int idx = _battleSkillListBase.currentIndex;
-                if (items == null || idx < 0 || idx >= items.Count)
-                    return "";
-
-                var skillId = items[idx].battleSkillID;
-                var pm = ParameterManager.Instance;
-                if (pm == null) return "";
-
-                var bsParam = pm.GetBattleSkillParameter(skillId);
-                if (bsParam == null) return "";
-
-                return MapTargetType(bsParam.targetType);
+                var parameter = skillId.HasValue
+                    ? ParameterManager.Instance?.GetBattleSkillParameter(skillId.Value) : null;
+                if (parameter != null) return MapTargetType(parameter.targetType);
+                DebugLogger.LogState($"CampBattleSkill: no target type for '{skillName}' (row found: {skillId.HasValue}).");
             }
             catch (Exception ex)
             {
-                DebugLogger.LogState($"ResolveCurrentSkillTargetType failed: {ex.Message}");
-                return "";
+                DebugLogger.LogState($"ResolveSkillTargetType failed: {ex.Message}");
+            }
+            return "";
+        }
+
+        /// <summary>The row of the skill picker with this name, its index and the row count, or null.</summary>
+        private static UIBattleSkillListItemData FindPickerRow(string skillName, out int index, out int count)
+        {
+            var rows = _battleSkillSettingSelector?.battleSkillListSelector
+                ?.TryCast<UIListSelectorBase>()?.currentDataList;
+            count = rows?.Count ?? 0;
+            for (index = 0; index < count; index++)
+            {
+                var row = rows[index]?.TryCast<UIBattleSkillListItemData>();
+                if (row != null && row.battleSkillName == skillName) return row;
+            }
+            index = -1;
+            return null;
+        }
+
+        /// <summary>
+        /// Completes a readout while a skill is being chosen: the position in the list
+        /// and, on entry, the button it is for. <paramref name="isEntry"/> is true until
+        /// the entry readout has been spoken.
+        /// </summary>
+        private static string DescribePickerRow(string text, string skillName, out bool isEntry)
+        {
+            isEntry = false;
+            try
+            {
+                if (_battleSkillSettingSelector == null || _battleSkillSettingSelector.currentState
+                    != UICampBattleSkillSettingSelector.State.SelectBattleSkill) return text;
+
+                if (FindPickerRow(skillName, out int index, out int count) != null)
+                {
+                    var sb = new StringBuilder(text);
+                    TextUtil.AppendPosition(sb, index, count);
+                    text = sb.ToString();
+                }
+
+                if (!_pickerEntryPending) return text;
+                isEntry = true;
+
+                // Commands such as "Set Spells" open the same list without a button.
+                string button = StripTags(_battleSkillSettingSelector.equipListSelector
+                    ?.GetCurrentData()?.categoryName ?? "");
+                return string.IsNullOrEmpty(button) ? text
+                    : $"{Loc.Get("camp_battleskill_setting_assigning", button)}. {text}";
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.LogState($"DescribePickerRow failed: {ex.Message}");
+                return text;
             }
         }
 
@@ -1010,34 +1040,6 @@ namespace SO2RAccess
             }
 
             return bonusNames.Count > 0 ? string.Join(", ", bonusNames) : "";
-        }
-
-        /// <summary>
-        /// Appends battle skill details (name, level, MP cost, description, effect)
-        /// to a StringBuilder. Used by the assignment screen skill picker only.
-        /// </summary>
-        private static void AppendSkillInfo(StringBuilder sb, UIBattleSkillInformationData data,
-            int pointCost = 0, bool isMaxLevel = false, string balance = "")
-        {
-            string name        = data.battleSkillName        ?? "";
-            string description = data.battleSkillDescription ?? "";
-            string effect      = data.effectDescription      ?? "";
-            int levelMax       = data.skillLevelMax;
-            int consumeMP      = data.consumeMP;
-
-            if (!string.IsNullOrEmpty(name))        AppendSentence(sb, name);
-            if (levelMax > 0)
-            {
-                sb.Append(Loc.Get("camp_battleskill_level", data.skillLevel, levelMax));
-                if (isMaxLevel) sb.Append(Loc.Get("camp_skill_max_level"));
-                sb.Append(". ");
-            }
-            if (pointCost > 0 && !isMaxLevel && !string.IsNullOrEmpty(balance))
-                sb.Append(Loc.Get("camp_skill_bp_cost", balance, pointCost)).Append(". ");
-            if (consumeMP > 0)
-                sb.Append(Loc.Get("camp_battleskill_mp", consumeMP)).Append(". ");
-            if (!string.IsNullOrEmpty(description)) AppendSentence(sb, description);
-            if (!string.IsNullOrEmpty(effect))      AppendSentence(sb, effect);
         }
 
         /// <summary>

@@ -96,7 +96,7 @@ namespace SO2RAccess
                 _shortcutMarkers.Clear();
                 var found = UnityEngine.Object.FindObjectsOfType<EventObjectMarker>();
                 for (int i = 0; found != null && i < found.Length; i++)
-                    if (found[i] != null && (IsLeverDoor(found[i].name)
+                    if (found[i] != null && (IsLeverDoor(found[i].name) || IsMazeDoor(map, found[i].name)
                         || found[i].name.StartsWith(ShortcutDoorPrefix, StringComparison.Ordinal)))
                         _shortcutMarkers.Add(found[i].transform);
                 AddUnmarkedLeverDoors(map);
@@ -110,7 +110,7 @@ namespace SO2RAccess
                 if (!_shortcutDoorways.TryGetValue(name, out var doorways) && search)
                 {
                     doorways = FindShortcutDoorways(name, boxes);
-                    if (IsLeverDoor(name)) KeepWholeDoorways(name, doorways, boxes);
+                    if (IsLeafDoor(name)) KeepWholeDoorways(name, doorways, boxes);
                     if (doorways.Count > 0) _shortcutDoorways[name] = doorways;
                 }
 
@@ -125,6 +125,15 @@ namespace SO2RAccess
         }
 
         private static bool IsLeverDoor(string name) => name.StartsWith(LeverDoorPrefix, StringComparison.Ordinal);
+
+        /// <summary>A door of the maze that opens without a lever.</summary>
+        private static bool IsMazeDoor(FieldmapID map, string name) =>
+            name.StartsWith(MazeDoorPrefix, StringComparison.Ordinal)
+            && map.ToString().StartsWith(LeverDoorMaps, StringComparison.Ordinal);
+
+        /// <summary>A door whose leaves swing out, so all of them must stand in the doorway to close it.</summary>
+        private static bool IsLeafDoor(string name) =>
+            IsLeverDoor(name) || name.StartsWith(MazeDoorPrefix, StringComparison.Ordinal);
 
         /// <summary>
         /// Looks for the maze's lever doors by name when none carries an
@@ -148,7 +157,7 @@ namespace SO2RAccess
         {
             for (var t = box.transform; t != null; t = t.parent)
             {
-                if (IsLeverDoor(t.name)) return null;
+                if (IsLeafDoor(t.name)) return null;
                 if (t.name.EndsWith("Door", StringComparison.Ordinal)) return t.name;
             }
             return null;
@@ -282,7 +291,7 @@ namespace SO2RAccess
             };
             var sides = FindColourDoorSides(door, yaw, thick * 0.5f + DoorwaySideMargin);
             // The lever stands right beside its door: carve no further than needed.
-            float carveWidth = door.Lever ? wide + LeverDoorCarveMargin : Mathf.Max(wide, ColourDoorCarveWidth);
+            float carveWidth = IsLeafDoor(name) ? wide + LeverDoorCarveMargin : Mathf.Max(wide, ColourDoorCarveWidth);
             door.Wall = new FlowerBarrier
             {
                 Name     = door.Key,

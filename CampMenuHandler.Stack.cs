@@ -116,6 +116,22 @@ namespace SO2RAccess
                 return;
             }
 
+            // The same item created twice in a row changes nothing in the list, so the
+            // screen coming to the front is what counts.
+            if (IsSelector(_icResultSelector, current))
+            {
+                ScheduleResult("screen shown");
+                return;
+            }
+
+            // A specialty opened from the skill list: its first row is read even when the
+            // cursor stands where it was left.
+            if (IsSelector(_icSkillSelector, previous))
+            {
+                _icTrainSwitchLastIndex = -1;
+                _icScoutLastIndex = -1;
+            }
+
             if (IsSelector(_icSkillSelector, current))
             {
                 // No creation screen is in front any more. Forgetting the last one makes

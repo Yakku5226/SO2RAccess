@@ -959,6 +959,11 @@ namespace SO2RAccess
 
                     if (movedSq < FieldStuckMinMove * FieldStuckMinMove)
                     {
+                        if (OnUnverifiedStretch)
+                        {
+                            GiveUpUnverifiedWalk(playerPos);
+                            return;
+                        }
                         if (!_fieldStuckRecalcAttempted)
                         {
                             // First stuck detection: try recalculating from current position.
