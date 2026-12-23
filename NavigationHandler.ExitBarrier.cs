@@ -126,7 +126,7 @@ namespace SO2RAccess
         /// and walks ended on top of them as "arrived" (2026-12-23). Checked against
         /// the walked routes at 102 known exits: only that one is affected.
         /// </summary>
-        private bool IsOnTargetLevel(float feetY, Vector3 target)
+        internal bool IsOnTargetLevel(float feetY, Vector3 target)
         {
             if (Mathf.Abs(target.y - feetY) >= NavMeshPaths.FloorChangeThreshold) return false;
             if (_ctx.IsWorldmap) return true;

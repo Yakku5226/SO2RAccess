@@ -432,7 +432,7 @@ namespace SO2RAccess
         /// and the player faces it on arrival, where the game's own get-on prompt
         /// takes over.
         /// </summary>
-        private void BuildParkedPsynard(Vector3 playerPos)
+        internal void BuildParkedPsynard(Vector3 playerPos)
         {
             // Always-on log (like [WMReach]): the 2026-09-27 14:4x run had debug
             // off and the row's absence could not be explained.

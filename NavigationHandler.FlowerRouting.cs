@@ -209,7 +209,7 @@ namespace SO2RAccess
         /// <summary>The island holding a target, -1 when it is on none (or the map has no islands).</summary>
         private int IslandOf(Vector3 p)
         {
-            string key = PositionKey(p);
+            string key = NavigationListBuilder.PositionKey(p);
             if (_islandOfPoint.TryGetValue(key, out int cached)) return cached;
             int island = -1;
             if (_ctx.Paths.SampleNavMeshFloorAware(p, out NavMeshHit hit))
@@ -222,7 +222,7 @@ namespace SO2RAccess
         /// <summary>The player's island; probes around the player like any route start.</summary>
         private int IslandOfPlayer(Vector3 p)
         {
-            string key = PositionKey(p);
+            string key = NavigationListBuilder.PositionKey(p);
             if (_islandOfPlayer.TryGetValue(key, out int cached)) return cached;
             int island = -1;
             for (int r = 0; r < _islandReps.Count && island < 0; r++)
@@ -344,7 +344,7 @@ namespace SO2RAccess
         /// </summary>
         private bool IsReachableAroundBarriers(Vector3 playerPos, Vector3 targetPos)
         {
-            if (_bridgeNearEnds.TryGetValue(PositionKey(targetPos), out Vector3 near))
+            if (_bridgeNearEnds.TryGetValue(NavigationListBuilder.PositionKey(targetPos), out Vector3 near))
             {
                 if (OnBridge(playerPos, near, targetPos)) return true;
                 targetPos = near;
@@ -354,7 +354,7 @@ namespace SO2RAccess
 
         /// <summary>True when the target is a bridge crossing chosen from the list; gives its near end.</summary>
         private bool IsBridgeCrossing(Vector3 targetPos, out Vector3 near) =>
-            _bridgeNearEnds.TryGetValue(PositionKey(targetPos), out near);
+            _bridgeNearEnds.TryGetValue(NavigationListBuilder.PositionKey(targetPos), out near);
 
         /// <summary>
         /// True when <paramref name="p"/> is on the bridge from <paramref name="near"/>
@@ -451,7 +451,7 @@ namespace SO2RAccess
         private void AnnounceBridgeCrossings(Vector3[] corners, Vector3 targetPos)
         {
             var roads = BridgesOnRoute(corners);
-            string key = PositionKey(targetPos) + "|" + string.Join(",", roads);
+            string key = NavigationListBuilder.PositionKey(targetPos) + "|" + string.Join(",", roads);
             if (key == _bridgeCrossingSpoken) return;
             _bridgeCrossingSpoken = key;
             if (roads.Count == 0) return;

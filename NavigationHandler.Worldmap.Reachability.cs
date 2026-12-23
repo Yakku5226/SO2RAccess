@@ -19,7 +19,7 @@ namespace SO2RAccess
 
         /// <summary>Reachability verdict for a world-map location in the
         /// player's CURRENT travel mode.</summary>
-        private enum WmReachability
+        internal enum WmReachability
         {
             /// <summary>An entrance is walkable and connected to the player.</summary>
             Reachable,
@@ -48,7 +48,7 @@ namespace SO2RAccess
         /// <summary>Rebuilds <see cref="_wmMapjumpCache"/> with a single
         /// scene scan. Failures leave the cache empty (verdicts degrade to
         /// Unknown → reachable).</summary>
-        private void RefreshWmMapjumpCache()
+        internal void RefreshWmMapjumpCache()
         {
             _wmMapjumpCache.Clear();
             _wmMapjumpCache.AddRange(WorldmapMapjumps.CollectAll());
@@ -178,7 +178,7 @@ namespace SO2RAccess
         /// <paramref name="reason"/> always explains the verdict for the
         /// [WMReach] log.
         /// </summary>
-        private WmReachability ResolveLocationReachability(
+        internal WmReachability ResolveLocationReachability(
             Vector3 locationPos, LocalityID locality, Vector3 playerPos, List<int> playerRegions,
             WorldmapTravelMode mode, out string reason)
         {

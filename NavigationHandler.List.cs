@@ -18,21 +18,12 @@ namespace SO2RAccess
     {
         #region Navigation List UI
 
-        /// <summary>Map the background list was built for (staleness check).</summary>
-        private FieldmapID _listBuiltMapID = FieldmapID.INVALID;
-
-        /// <summary>Time.time when the background list was last built.</summary>
-        private float _listBuiltTime;
-
         /// <summary>
         /// Makes the next list read rebuild (beacon tick or the user's key), as
         /// if the list had aged out. Use when the game changed under the list
         /// without a map change.
         /// </summary>
-        private void MarkListStale() => _listBuiltTime = float.NegativeInfinity;
-
-        /// <summary>World map travel mode the list was built in (reuse is refused after a mount change).</summary>
-        private WorldmapTravelMode _listBuiltTravelMode = WorldmapTravelMode.Foot;
+        private void MarkListStale() => _ctx.ListBuiltTime = float.NegativeInfinity;
 
         /// <summary>
         /// Age at which a category-cycle key rebuilds the background list.
@@ -160,8 +151,8 @@ namespace SO2RAccess
             // force an immediate full rebuild, two 200 ms stalls within half a
             // second in the 2026-09-06 Krosse log). The user's keys keep the
             // old rule — a closed list rebuilds so its cursor starts fresh.
-            float age = Time.time - _listBuiltTime;
-            bool stale = currentMap != _listBuiltMapID
+            float age = Time.time - _ctx.ListBuiltTime;
+            bool stale = currentMap != _ctx.ListBuiltMapID
                 || !AnyCategoryPopulated()
                 || _ctx.ListForceRebuild
                 || (fromUser
@@ -170,26 +161,26 @@ namespace SO2RAccess
             if (!stale) return true;
 
             DebugLogger.LogState(
-                $"NAV modeless rebuild: open={_ctx.IsListOpen} builtMap={_listBuiltMapID} " +
-                $"currentMap={currentMap} age={Time.time - _listBuiltTime:F1}s");
+                $"NAV modeless rebuild: open={_ctx.IsListOpen} builtMap={_ctx.ListBuiltMapID} " +
+                $"currentMap={currentMap} age={Time.time - _ctx.ListBuiltTime:F1}s");
 
             // A routine age refresh on the same map is not logged item by item:
             // the full dump is ~300 lines on a big dungeon floor, and writing it
             // stalled the game 0.6 s every 10 s. First builds, map changes, the
             // user's own opening of a closed list and forced rebuilds (after a
             // warp) still log everything.
-            bool routine = currentMap == _listBuiltMapID && AnyCategoryPopulated()
+            bool routine = currentMap == _ctx.ListBuiltMapID && AnyCategoryPopulated()
                 && !_ctx.ListForceRebuild && !(fromUser && !_ctx.IsListOpen);
             _ctx.ListForceRebuild = false;
-            bool hadSelection = TryGetSelection(out NavItem selected) && currentMap == _listBuiltMapID;
+            bool hadSelection = TryGetSelection(out NavItem selected) && currentMap == _ctx.ListBuiltMapID;
             var buildTimer = System.Diagnostics.Stopwatch.StartNew();
             bool built;
             using (DebugLogger.Mute(routine))
-                built = BuildList();
+                built = _ctx.Builder.BuildList();
             if (routine)
                 DebugLogger.LogState(
                     $"NAV routine refresh: {buildTimer.ElapsedMilliseconds} ms, item log muted " +
-                    $"({string.Join(", ", _buildPhases)}).");
+                    $"({string.Join(", ", _ctx.Builder._buildPhases)}).");
             if (!built)
             {
                 _ctx.IsListOpen = false;
@@ -485,7 +476,7 @@ namespace SO2RAccess
         /// </summary>
         private void ScanAndOpenList()
         {
-            if (!TryReuseWorldmapList() && !BuildList()) return;
+            if (!TryReuseWorldmapList() && !_ctx.Builder.BuildList()) return;
 
             _ctx.IsListOpen = true;
             _ctx.CategoryIndex = FirstNonEmptyCategoryFrom(0);
@@ -526,23 +517,23 @@ namespace SO2RAccess
             {
                 var fm = FieldManager.Instance;
                 if (fm == null || !fm.IsWorldmap()) return false;
-                if (fm.currentFieldmapID != _listBuiltMapID) return false;
+                if (fm.currentFieldmapID != _ctx.ListBuiltMapID) return false;
                 if (_ctx.Categories[CAT_LOCATION].Count == 0) return false;
-                if (Time.time - _listBuiltTime > WorldmapListReuseSeconds) return false;
+                if (Time.time - _ctx.ListBuiltTime > WorldmapListReuseSeconds) return false;
                 // Mounting or dismounting changes the reachability annotations
                 // and the psynard row — a full rebuild, never the stale list
                 // ("Flying to X, unreachable on foot", 2026-09-27 15:11).
-                if (WorldmapTravel.CurrentMode() != _listBuiltTravelMode) return false;
+                if (WorldmapTravel.CurrentMode() != _ctx.ListBuiltTravelMode) return false;
 
                 if (!FieldState.TryGetControlPosition(out Vector3 playerPos)) return false;
 
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 _ctx.IsWorldmap = true;
-                BuildChests(playerPos);
-                BuildEnemies(playerPos);
-                BuildMarkers(fm.FieldLocationPointList, playerPos);
+                _ctx.Builder.BuildChests(playerPos);
+                _ctx.Builder.BuildEnemies(playerPos);
+                _ctx.Builder.BuildMarkers(fm.FieldLocationPointList, playerPos);
                 DebugLogger.LogState(
-                    $"NAV list reused (world map, age {Time.time - _listBuiltTime:F0}s): chests={_ctx.Categories[CAT_CHEST].Count} " +
+                    $"NAV list reused (world map, age {Time.time - _ctx.ListBuiltTime:F0}s): chests={_ctx.Categories[CAT_CHEST].Count} " +
                     $"enemies={_ctx.Categories[CAT_ENEMY].Count} markers={_ctx.Categories[CAT_MARKER].Count} " +
                     $"rescanned in {sw.ElapsedMilliseconds} ms");
                 return true;
@@ -552,166 +543,6 @@ namespace SO2RAccess
                 DebugLogger.LogState($"NAV list reuse failed ({ex.Message}) — full scan instead.");
                 return false;
             }
-        }
-
-        /// <summary>
-        /// Scans the field and populates the category lists. Speaks only on
-        /// failure ("not on a field" / "no items"); success is silent so both
-        /// the gamepad open and the modeless rebuild can choose their own
-        /// announcements. Records which map and when the list was built.
-        /// Returns true when at least one item was found.
-        /// </summary>
-        private bool BuildList()
-        {
-            try
-            {
-                var fm = FieldManager.Instance;
-                if (fm == null)
-                {
-                    ScreenReader.Say(Loc.Get("nav_not_in_field"));
-                    return false;
-                }
-
-                // The psynard counts: while flying there is no control player,
-                // the mount itself is where the party is.
-                if (!FieldState.TryGetControlPosition(out Vector3 playerPos))
-                {
-                    ScreenReader.Say(Loc.Get("nav_not_in_field"));
-                    return false;
-                }
-
-                FieldmapID mapID     = fm.currentFieldmapID;
-                _ctx.IsWorldmap = fm.IsWorldmap();
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-
-                // Active warp panels are walls for every reachability test below.
-                RefreshWarpState(fm);
-                // Closed flower-puzzle barriers likewise (FlowerPuzzle.cs).
-                RefreshFlowerPuzzle(fm, announce: false);
-                RefreshRoomPuzzle(fm); // RoomPuzzle.cs
-
-                _buildPhases.Clear();
-                _buildPhaseEnd = 0;
-                MarkBuildPhase(sw, "wall state");
-
-                // Forget the stable numbers when entering a new map — numbers
-                // restart from 1 in distance order there. A battle keeps the
-                // map ID, so numbers survive fights.
-                if (_listBuiltMapID != mapID)
-                {
-                    _ctx.StableNumbers.Clear();
-                    DebugLogger.LogState($"NAV numbering: reset for new map {mapID}.");
-                }
-
-                // Start from nothing. The builders each clear their own category
-                // EXCEPT Interactables (fishing spots and interactable objects are
-                // appended by two builders); closing the list used to clear it
-                // for them, and once the list was kept across closes (2026-09-06)
-                // the interactables piled up on every rebuild — on fields too.
-                for (int i = 0; i < CAT_COUNT; i++) _ctx.Categories[i].Clear();
-
-                DebugLogger.LogState(
-                    $"NAV scan start. map={mapID} worldmap={_ctx.IsWorldmap} " +
-                    $"playerPos=({playerPos.x:F1},{playerPos.y:F1},{playerPos.z:F1})");
-
-                if (_ctx.IsWorldmap)
-                {
-                    // World map: locations (from game data), fishing spots,
-                    // nearby chests/enemies, and the undiscovered landmarks the
-                    // game places there (six on Expel). Skip NPCs, exits, events,
-                    // save points, stairs, doors, warps — these are either
-                    // absent or redundant with Locations.
-                    BuildWorldmapLocations(playerPos, fm.WorldmapID);
-                    BuildChests(playerPos);
-                    BuildEnemies(playerPos);
-                    BuildMarkers(fm.FieldLocationPointList, playerPos);
-                    BuildFishingSpots(playerPos);
-                    BuildParkedPsynard(playerPos); // NavigationHandler.Psynard.cs
-                    LogWorldmapObjectSurvey(fm);
-                }
-                else
-                {
-                    // Field map: full scan as before.
-                    BuildNpcs(playerPos, mapID);
-                    MarkBuildPhase(sw, "npcs");
-                    BuildChests(playerPos);
-                    MarkBuildPhase(sw, "chests");
-                    BuildExits(playerPos);
-                    BuildCrossings(mapID, playerPos); // NavigationHandler.Crossings.cs
-                    MarkBuildPhase(sw, "exits");
-                    BuildMarkers(fm.FieldLocationPointList, playerPos);
-                    BuildEvents(playerPos);
-                    MarkBuildPhase(sw, "markers+events");
-                    EventTableLog.LogSubEventTable(mapID); // debug-only: all stages + unlock conditions
-                    BuildSavePoints(fm.FieldSavePointList, playerPos);
-                    BuildFishingSpots(playerPos);
-                    MarkBuildPhase(sw, "saves+fishing");
-                    BuildEnemies(playerPos);
-                    MarkBuildPhase(sw, "enemies");
-                    BuildStairs(fm.FieldStairsList, playerPos);
-                    BuildDoors(fm.FieldDoorList, playerPos);
-                    MarkBuildPhase(sw, "stairs+doors");
-                    // One scan of the game's gimmick list feeds the climb points
-                    // and every other interactable kind (Interactables, Stairs,
-                    // Warp Points, Doors) — after the builders that clear those
-                    // categories.
-                    var gimmickHits = CollectGimmickHits(fm);
-                    BuildClimbPoints(gimmickHits, mapID, playerPos);
-                    BuildGimmicks(gimmickHits, playerPos);
-                    MarkBuildPhase(sw, "gimmicks");
-                    BuildFlowerPuzzle(playerPos);
-                    BuildColourDoors(playerPos);
-                    BuildPuzzleRooms(playerPos);
-                    MarkBuildPhase(sw, "puzzle doors");
-                }
-
-                int totalItems = 0;
-                for (int i = 0; i < CAT_COUNT; i++) totalItems += _ctx.Categories[i].Count;
-
-                DebugLogger.LogState(
-                    $"NAV list built. npcs={_ctx.Categories[CAT_NPC].Count} " +
-                    $"chests={_ctx.Categories[CAT_CHEST].Count} " +
-                    $"exits={_ctx.Categories[CAT_EXIT].Count} " +
-                    $"markers={_ctx.Categories[CAT_MARKER].Count} " +
-                    $"events={_ctx.Categories[CAT_EVENT].Count} " +
-                    $"saves={_ctx.Categories[CAT_SAVE].Count} " +
-                    $"enemies={_ctx.Categories[CAT_ENEMY].Count} " +
-                    $"stairs={_ctx.Categories[CAT_STAIRS].Count} " +
-                    $"doors={_ctx.Categories[CAT_DOOR].Count} " +
-                    $"warps={_ctx.Categories[CAT_WARP].Count} " +
-                    $"interactables={_ctx.Categories[CAT_INTERACTABLE].Count} " +
-                    $"locations={_ctx.Categories[CAT_LOCATION].Count} " +
-                    $"in {sw.ElapsedMilliseconds} ms");
-
-                _listBuiltMapID = mapID;
-                _listBuiltTime  = Time.time;
-                _listBuiltTravelMode = _ctx.IsWorldmap ? WorldmapTravel.CurrentMode() : WorldmapTravelMode.Foot;
-
-                if (totalItems == 0)
-                {
-                    ScreenReader.Say(Loc.Get("nav_no_items"));
-                    return false;
-                }
-                return true;
-            }
-            catch (Exception ex)
-            {
-                MelonLogger.Error($"NavigationHandler.BuildList: {ex.Message}");
-                return false;
-            }
-        }
-
-        /// <summary>Milliseconds per part of the last list build, for the debug log.</summary>
-        private readonly List<string> _buildPhases = new List<string>();
-        private long _buildPhaseEnd;
-
-        /// <summary>Notes how long the part of the list build that just ended took.</summary>
-        private void MarkBuildPhase(System.Diagnostics.Stopwatch timer, string name)
-        {
-            if (!Main.DebugMode) return;
-            long now = timer.ElapsedMilliseconds;
-            _buildPhases.Add($"{name} {now - _buildPhaseEnd}");
-            _buildPhaseEnd = now;
         }
 
         private bool IsFieldFree() => FieldState.IsFieldFree();

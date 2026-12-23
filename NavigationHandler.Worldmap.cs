@@ -23,10 +23,10 @@ namespace SO2RAccess
         private const float WorldmapStuckMinMove = 1.5f;
 
         /// <summary>Max distance to show chests on the world map.</summary>
-        private const float WorldmapChestMaxDistance = 200f;
+        internal const float WorldmapChestMaxDistance = 200f;
 
         /// <summary>Max distance to show enemies on the world map.</summary>
-        private const float WorldmapEnemyMaxDistance = 150f;
+        internal const float WorldmapEnemyMaxDistance = 150f;
 
         // --- Tight-terrain following (cave-mouth / rocky pinch threading) ---
         // The grid pathfinder already routes correctly through body-width gaps; the
@@ -609,7 +609,7 @@ namespace SO2RAccess
         /// filled by the location builder. Lets a walk or directions that only carry the
         /// label, also across a battle, compare the real name with the enter prompt.
         /// </summary>
-        private static readonly Dictionary<string, string> _placeNameByLabel = new();
+        internal static readonly Dictionary<string, string> _placeNameByLabel = new();
 
         /// <summary>
         /// True only when the world-map "Press X to enter" prompt currently on screen belongs

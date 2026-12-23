@@ -109,7 +109,7 @@ namespace SO2RAccess
                 DebugLogger.LogState($"NAV WM beacon refresh: map read failed ({ex.Message})");
                 return false;
             }
-            if (current != _listBuiltMapID || _ctx.Categories[CAT_LOCATION].Count == 0) return false;
+            if (current != _ctx.ListBuiltMapID || _ctx.Categories[CAT_LOCATION].Count == 0) return false;
 
             // The flag is cleared by CancelAutoWalk; the chest scan needs it.
             _ctx.IsWorldmap = true;
@@ -122,7 +122,7 @@ namespace SO2RAccess
             try
             {
                 bool hadSelection = TryGetSelection(out NavItem selected);
-                BuildChests(playerPos);
+                _ctx.Builder.BuildChests(playerPos);
                 if (_ctx.CategoryIndex == CAT_CHEST) RestoreSelection(hadSelection, selected);
             }
             catch (Exception ex)

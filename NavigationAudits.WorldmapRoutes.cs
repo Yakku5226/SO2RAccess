@@ -57,7 +57,7 @@ namespace SO2RAccess
             int wallMask = AuditWallMask(player, sb);
 
             // Same list build the nav menu uses (logs its own [WMReach] lines).
-            _ctx.Nav.BuildWorldmapLocations(playerPos, fm.WorldmapID);
+            _ctx.Builder.BuildWorldmapLocations(playerPos, fm.WorldmapID);
             _ctx.Nav.EnsureWmMapjumpCache("route audit");
             var locations = _ctx.Categories[CAT_LOCATION];
             sb.AppendLine($"[RouteAudit] {locations.Count} locations to audit; " +
@@ -293,6 +293,5 @@ namespace SO2RAccess
             sb.AppendLine($"[RouteAudit] {note}");
             return mask;
         }
-
     }
 }

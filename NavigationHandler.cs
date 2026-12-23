@@ -50,16 +50,6 @@ namespace SO2RAccess
         /// <summary>Spoken name of the selected category in the active language.</summary>
         private string CurrentCategoryName => Loc.Get(CategoryNameKeys[_ctx.CategoryIndex]);
 
-        /// <summary>The game text language the names in <see cref="_mapNameCache"/> are in.</summary>
-        private static int _mapNameLanguage = -1;
-
-        /// <summary>
-        /// Cache of resolved map names from the game's ConstFieldParameter data.
-        /// Populated on first lookup per FieldmapID, persists for the session.
-        /// </summary>
-        private static readonly Dictionary<string, string> _mapNameCache =
-            new Dictionary<string, string>();
-
         /// <summary>
         /// Horizontal distance in world units at which auto-run considers the target reached.
         /// Set to 1.8 units — close enough to be within typical NPC conversation range.
@@ -78,7 +68,7 @@ namespace SO2RAccess
         /// across the counter). Farther means the path ended somewhere else,
         /// e.g. on a disconnected island, and must not be announced as arrival.
         /// </summary>
-        private const float CounterReachRadius = 4.0f;
+        internal const float CounterReachRadius = 4.0f;
 
         /// <summary>
         /// Approach radius for NPCs — how close the walk TRIES to get before
@@ -341,6 +331,7 @@ namespace SO2RAccess
             _ctx = new NavigationContext(this);
             _ctx.Audits = new NavigationAudits(_ctx);
             _ctx.Paths = new NavMeshPaths(_ctx);
+            _ctx.Builder = new NavigationListBuilder(_ctx);
             _bridgePath = new NavMeshPath();
             _ctx.Traversal.BridgeVerifier = VerifyBreadcrumbBridge;
         }
@@ -1216,7 +1207,7 @@ namespace SO2RAccess
         private static float ApproachRadius(int categoryIndex, CrossingKind crossing)
         {
             if (crossing == CrossingKind.Talk) return NpcApproachRadius;
-            if (crossing == CrossingKind.WalkIn) return CrossingArrivalRadius;
+            if (crossing == CrossingKind.WalkIn) return NavigationListBuilder.CrossingArrivalRadius;
             if (categoryIndex == CAT_CHEST || categoryIndex == CAT_SAVE || categoryIndex == CAT_INTERACTABLE)
                 return InteractableArrivalRadius;
             return categoryIndex == CAT_NPC ? NpcApproachRadius : AutoWalkArrivalRadius;

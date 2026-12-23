@@ -234,7 +234,7 @@ namespace SO2RAccess
 
             var doorEntry = new ColourDoor
             {
-                Key       = "door11:" + PositionKey(pos),
+                Key       = "door11:" + NavigationListBuilder.PositionKey(pos),
                 Position  = pos,
                 Locked    = !open,
             };
@@ -364,14 +364,14 @@ namespace SO2RAccess
                     ? Loc.Get(door.Lever ? "nav_lever_door" : "nav_gimmick_door")
                     : string.Join(", ", Loc.Get("nav_gimmick_door"), ColourNames(door)),
             });
-            NameSameItemsBySide(items, "nav_name_n");
+            NavigationListBuilder.NameSameItemsBySide(items, "nav_name_n");
             var names = new Dictionary<string, string>();
             foreach (var item in items) names[item.Identity] = item.Label;
             return names;
         }
 
         /// <summary>True when a colour panel stands within reach of this lamp.</summary>
-        private static bool HasColourPanelNear(Il2CppSystem.Collections.Generic.List<FieldGimmickBase> list, Vector3 lamp)
+        internal static bool HasColourPanelNear(Il2CppSystem.Collections.Generic.List<FieldGimmickBase> list, Vector3 lamp)
         {
             for (int i = 0; i < list.Count; i++)
             {
@@ -389,7 +389,7 @@ namespace SO2RAccess
         /// the west panel switched the east panel's yellow off), so the colour
         /// alone cannot tell two panels apart; the side does.
         /// </summary>
-        private Dictionary<string, string> ColourPanelLabels(List<GimmickHit> hits)
+        internal Dictionary<string, string> ColourPanelLabels(List<NavigationListBuilder.GimmickHit> hits)
         {
             var labels = new Dictionary<string, string>();
             var items  = new List<NavItem>();
@@ -403,9 +403,9 @@ namespace SO2RAccess
                 DebugLogger.LogState(
                     $"NAV:DOOR11 panel id={panel.GimmickID} pos=({hit.Pos.x:F1},{hit.Pos.z:F1}) {states[states.Count - 1]}");
             }
-            NameSameItemsBySide(items, "nav_name_n");
+            NavigationListBuilder.NameSameItemsBySide(items, "nav_name_n");
             for (int i = 0; i < items.Count; i++)
-                labels[PositionKey(items[i].Position)] = string.Join(", ", items[i].Label, states[i]);
+                labels[NavigationListBuilder.PositionKey(items[i].Position)] = string.Join(", ", items[i].Label, states[i]);
             return labels;
         }
 
@@ -431,7 +431,7 @@ namespace SO2RAccess
         /// door's row leads to the reachable side of the doorway. Must run after
         /// the builders that clear the category.
         /// </summary>
-        private void BuildColourDoors(Vector3 playerPos)
+        internal void BuildColourDoors(Vector3 playerPos)
         {
             if (!HasColourDoors) return;
             var items = new List<NavItem>();
@@ -453,7 +453,7 @@ namespace SO2RAccess
                 });
                 DebugLogger.LogState($"NAV:DOOR11 [{items[items.Count - 1].Label}] {door.Detail}");
             }
-            SortAndFilterUnreachable(items, playerPos, keepUnreachable: true);
+            _ctx.Builder.SortAndFilterUnreachable(items, playerPos, keepUnreachable: true);
             _ctx.Categories[CAT_DOOR].AddRange(items);
         }
 

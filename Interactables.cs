@@ -65,7 +65,7 @@ namespace SO2RAccess
         public string LabelKey { get; }
         /// <summary>Loc key of the numbered label ("Switch {0}"); for a game-labelled kind the generic "{0} {1}".</summary>
         public string NumberedLabelKey { get; }
-        /// <summary>Stable-number group, one sequence per kind (see NavigationHandler.GetStableNumber).</summary>
+        /// <summary>Stable-number group, one sequence per kind (see _ctx.Builder.GetStableNumber).</summary>
         public string NumberGroup { get; }
         /// <summary>Beacon cue for this kind, null for silence.</summary>
         public NavCueKind? Beacon { get; }

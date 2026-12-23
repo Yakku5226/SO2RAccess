@@ -6,10 +6,8 @@ using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    internal sealed partial class NavigationListBuilder
     {
-        #region Climb Points
-
         /// <summary>
         /// Two climb-point targets closer than this are the same ladder seen twice
         /// (live gimmick object vs. placement-table entry).
@@ -230,27 +228,5 @@ namespace SO2RAccess
                 parts.Add($"({list[i].x:F1},{list[i].y:F1},{list[i].z:F1})");
             return "[" + string.Join(" ", parts) + "]";
         }
-
-        /// <summary>
-        /// When more than one item carries the plain label for <paramref name="key"/>,
-        /// relabels them "label 1", "label 2"... in list order using <paramref name="nKey"/>.
-        /// </summary>
-        private static void NumberDuplicateLabels(List<NavItem> items, string key, string nKey)
-        {
-            string plain = Loc.Get(key);
-            int count = items.FindAll(it => it.Label == plain).Count;
-            if (count < 2) return;
-
-            int n = 1;
-            for (int i = 0; i < items.Count; i++)
-            {
-                if (items[i].Label != plain) continue;
-                var item = items[i];
-                item.Label = Loc.Get(nKey, n++);
-                items[i] = item;
-            }
-        }
-
-        #endregion
     }
 }

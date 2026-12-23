@@ -7,8 +7,6 @@ namespace SO2RAccess
 {
     internal sealed partial class NavigationAudits
     {
-        #region Wall-probe audit (F11, debug mode)
-
         /// <summary>Edges shorter than this cannot be judged (probe step is 0.75 m).</summary>
         private const float WallAuditMinEdge = 0.5f;
 
@@ -180,7 +178,5 @@ namespace SO2RAccess
             }
             return sampled == 0 ? 0 : Mathf.RoundToInt(100f * withWall / sampled);
         }
-
-        #endregion
     }
 }

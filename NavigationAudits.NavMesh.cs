@@ -7,8 +7,6 @@ namespace SO2RAccess
 {
     internal sealed partial class NavigationAudits
     {
-        #region NavMesh audit (F11, debug mode, field maps)
-
         /// <summary>How far (m) a breadcrumb may sit from the NavMesh and still count as on it.</summary>
         private const float NavMeshAuditSnapRadius = 0.6f;
         /// <summary>Height difference (m) above which a NavMesh sample is another floor, not this one.</summary>
@@ -91,7 +89,5 @@ namespace SO2RAccess
                 $"(skipped {skippedDrops} jump-downs, {unjudged} with an end off the mesh), {ms:F0} ms");
             ScreenReader.Say(Loc.Get("debug_navmeshaudit_result", misses, nodes.Count, cuts, judged), false);
         }
-
-        #endregion
     }
 }

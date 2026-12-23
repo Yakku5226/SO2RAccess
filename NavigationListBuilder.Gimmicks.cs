@@ -7,12 +7,10 @@ using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    internal sealed partial class NavigationListBuilder
     {
-        #region Field gimmicks (one scan for every kind)
-
         /// <summary>One live gimmick the registry recognised, with its position read once.</summary>
-        private struct GimmickHit
+        internal struct GimmickHit
         {
             public InteractableKind Kind;
             public FieldGimmickBase Obj;
@@ -35,7 +33,7 @@ namespace SO2RAccess
         /// triggers are dropped here; the climb points (FieldGimmick03) are
         /// returned too and consumed by <see cref="BuildClimbPoints"/>.
         /// </summary>
-        private List<GimmickHit> CollectGimmickHits(FieldManager fm)
+        internal List<GimmickHit> CollectGimmickHits(FieldManager fm)
         {
             var hits = new List<GimmickHit>();
             Il2CppSystem.Collections.Generic.List<FieldGimmickBase> list = null;
@@ -60,7 +58,7 @@ namespace SO2RAccess
                     var kind = InteractableRegistry.Classify(gimmick, out string typeName);
                     if (kind == InteractableKind.WarpPanel && !warpStateLogged)
                     {
-                        LogWarpPuzzleState();
+                        NavigationHandler.LogWarpPuzzleState();
                         warpStateLogged = true;
                     }
                     Vector3 pos = gimmick.transform.position;
@@ -81,7 +79,7 @@ namespace SO2RAccess
                         puzzleNote = " colour door: listed by BuildColourDoors";
                     }
                     // The lamp beside a colour panel: one row for both, the panel's.
-                    if (typeName == "FieldGimmick11Switch" && HasColourPanelNear(list, pos))
+                    if (typeName == "FieldGimmick11Switch" && NavigationHandler.HasColourPanelNear(list, pos))
                     {
                         listable = false;
                         puzzleNote = " lamp of a colour panel: the panel is listed";
@@ -219,12 +217,12 @@ namespace SO2RAccess
 
             // Warp panels are labelled with colour, active state and landing spot
             // (NavigationHandler.WarpPanels.cs); inactive ones sort last.
-            var warpPanels = WarpPanelsByPosition(hits);
-            var activeWarpColour = _activeWarpColour;   // set by RefreshWarpState this build
+            var warpPanels = NavigationHandler.WarpPanelsByPosition(hits);
+            var activeWarpColour = _ctx.Nav._activeWarpColour;   // set by RefreshWarpState this build
             var inactiveWarps = new HashSet<string>();
 
             // Colour panels are named by side and current colour (ColourDoors.cs).
-            var colourPanels = ColourPanelLabels(hits);
+            var colourPanels = _ctx.Nav.ColourPanelLabels(hits);
 
             foreach (var pair in byPlacement)
             {
@@ -240,7 +238,7 @@ namespace SO2RAccess
                     if (item.Kind == InteractableKind.WarpPanel
                         && warpPanels.TryGetValue(PositionKey(item.Position), out var panel))
                     {
-                        item.Label = WarpPanelLabel(panel, GetStableNumber(info.NumberGroup, item),
+                        item.Label = _ctx.Nav.WarpPanelLabel(panel, GetStableNumber(info.NumberGroup, item),
                             activeWarpColour, out bool inactive);
                         if (inactive) inactiveWarps.Add(PositionKey(item.Position));
                     }
@@ -342,7 +340,7 @@ namespace SO2RAccess
                                $"disableFlags={EventTableLog.FormatFlags(pickup.DisableFlagList)}";
                     }
                     case InteractableKind.WarpPanel:
-                        return DescribeWarpPanel(gimmick);
+                        return NavigationHandler.DescribeWarpPanel(gimmick);
                     case InteractableKind.Ledge:
                     {
                         var contact = gimmick.TryCast<FieldGimmick01>();
@@ -359,7 +357,5 @@ namespace SO2RAccess
                 return $" (details failed: {ex.Message})";
             }
         }
-
-        #endregion
     }
 }

@@ -88,7 +88,7 @@ namespace SO2RAccess
         private NavMeshCarverPool _barrierCarvers;
         private string _carvedBarrierKey = "";
 
-        /// <summary>Crossing target (far end, by <see cref="PositionKey"/>) → near end, set at list build.</summary>
+        /// <summary>Crossing target (far end, by <see cref="NavigationListBuilder.PositionKey"/>) → near end, set at list build.</summary>
         private readonly Dictionary<string, Vector3> _bridgeNearEnds = new Dictionary<string, Vector3>();
 
         /// <summary>True on a map with the flower-bridge puzzle.</summary>
@@ -114,7 +114,7 @@ namespace SO2RAccess
         /// last read on the same map. On any other map the lists empty and the
         /// carvers are removed.
         /// </summary>
-        private void RefreshFlowerPuzzle(FieldManager fm, bool announce)
+        internal void RefreshFlowerPuzzle(FieldManager fm, bool announce)
         {
             var oldBarriers = new List<FlowerBarrier>(_flowerBarriers);
             var oldBridges  = new List<FlowerBridge>(_flowerBridges);
@@ -337,7 +337,7 @@ namespace SO2RAccess
         /// listed when unreachable ("…, no path"). Must run after the builders
         /// that clear those categories (after BuildGimmicks).
         /// </summary>
-        private void BuildFlowerPuzzle(Vector3 playerPos)
+        internal void BuildFlowerPuzzle(Vector3 playerPos)
         {
             _bridgeNearEnds.Clear();
             _bridgeCrossingSpoken = null;   // a fresh list: the next walk says its crossings again
@@ -356,7 +356,7 @@ namespace SO2RAccess
                     Distance = Vector3.Distance(playerPos, pos),
                     Identity = BarrierIdentity(barrier.Name),
                 };
-                int n = GetStableNumber(BarrierNumberGroup, item);
+                int n = _ctx.Builder.GetStableNumber(BarrierNumberGroup, item);
                 item.Label = string.Join(", ", Loc.Get("nav_barrier_n", n),
                     Loc.Get(barrier.Closed ? "nav_barrier_closed" : "nav_barrier_open"));
                 barriers.Add(item);
@@ -380,7 +380,7 @@ namespace SO2RAccess
                 Vector3 far  = aNear ? endB : endA;
                 int hops = aNear ? hopsA : hopsB;
                 bool reachA = hopsA < int.MaxValue, reachB = hopsB < int.MaxValue;
-                _bridgeNearEnds[PositionKey(far)] = near;
+                _bridgeNearEnds[NavigationListBuilder.PositionKey(far)] = near;
 
                 var item = new NavItem
                 {
@@ -389,7 +389,7 @@ namespace SO2RAccess
                     Distance = Vector3.Distance(playerPos, near),
                     Identity = BridgeIdentity(bridge.Road),
                 };
-                int n = GetStableNumber(BridgeNumberGroup, item);
+                int n = _ctx.Builder.GetStableNumber(BridgeNumberGroup, item);
                 item.Label = string.Join(", ", Loc.Get("nav_bridge_n", n),
                     Loc.Get(bridge.Bloom ? "nav_bridge_bloom" : "nav_bridge_bare"),
                     Loc.Get("nav_bridge_crosses", GetCompassDirection(near, far)));
@@ -401,8 +401,8 @@ namespace SO2RAccess
             }
 
             // Sorting by distance keeps the nearest first; the filter only marks.
-            SortAndFilterUnreachable(barriers, playerPos, keepUnreachable: true);
-            SortAndFilterUnreachable(bridges, playerPos, keepUnreachable: true);
+            _ctx.Builder.SortAndFilterUnreachable(barriers, playerPos, keepUnreachable: true);
+            _ctx.Builder.SortAndFilterUnreachable(bridges, playerPos, keepUnreachable: true);
             _ctx.Categories[CAT_DOOR].AddRange(barriers);
             _ctx.Categories[CAT_INTERACTABLE].AddRange(bridges);
 

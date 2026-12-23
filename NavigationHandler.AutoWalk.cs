@@ -612,7 +612,7 @@ namespace SO2RAccess
             return true;
         }
 
-        private bool IsReachable(Vector3 playerPos, Vector3 targetPos)
+        internal bool IsReachable(Vector3 playerPos, Vector3 targetPos)
         {
             // World map: connected-region compare for the current travel
             // mode (replaces the old straight-line CalcHeight ocean check,
@@ -667,7 +667,7 @@ namespace SO2RAccess
         /// that ends far away means the NPC is on another island — e.g. the
         /// Field of Wisdom switches, only reachable through warp panels.
         /// </summary>
-        private bool IsCounterInReach(Vector3 playerPos, Vector3 npcPos, out float endGap)
+        internal bool IsCounterInReach(Vector3 playerPos, Vector3 npcPos, out float endGap)
         {
             endGap = -1f;
             if (_ctx.IsWorldmap || IsReachable(playerPos, npcPos)) return true;

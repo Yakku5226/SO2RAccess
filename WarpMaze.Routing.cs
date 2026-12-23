@@ -48,7 +48,7 @@ namespace SO2RAccess
         private bool _warpTwoColour;
 
         /// <summary>The colour the next warp can use on a two-colour map; null otherwise.</summary>
-        private FieldGimmick09PanelColor? _activeWarpColour;
+        internal FieldGimmick09PanelColor? _activeWarpColour;
 
         /// <summary>
         /// Re-reads the warp panels of the current map: whether they use two
@@ -56,7 +56,7 @@ namespace SO2RAccess
         /// panels. Called at every list build and after every warp. On any other
         /// map (or the world map) the carvers are removed.
         /// </summary>
-        private void RefreshWarpState(FieldManager fm)
+        internal void RefreshWarpState(FieldManager fm)
         {
             var previous = new List<Vector3>(_activeWarpPanels);
             _activeWarpPanels.Clear();

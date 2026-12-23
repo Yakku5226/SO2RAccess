@@ -8,8 +8,6 @@ namespace SO2RAccess
 {
     internal sealed partial class NavigationAudits
     {
-        #region Floor map dump (F11, debug mode, field maps)
-
         /// <summary>Raster step of the text floor map (m per character).</summary>
         private const float FloorMapCell = 0.75f;
         /// <summary>A wall face this close to a cell centre paints the cell as wall.</summary>
@@ -266,7 +264,5 @@ namespace SO2RAccess
             }
             MelonLogger.Msg($"[SO2RAccess] [FLOORMAP] {listed} of {total} solid colliders in the drawn area listed.");
         }
-
-        #endregion
     }
 }

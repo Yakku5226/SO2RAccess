@@ -116,7 +116,7 @@ namespace SO2RAccess
         /// <summary>The room of any place on the map; the player's place is probed like a route start.</summary>
         private int DoorRoomOf(Vector3 position, bool isPlayer)
         {
-            string key = PositionKey(position);
+            string key = NavigationListBuilder.PositionKey(position);
             if (_doorRoomOfPoint.TryGetValue(key, out int known)) return known;
             int found = _ctx.Paths.SampleNavMeshFloorAware(position, out NavMeshHit hit) ? DoorRoomAt(hit.position) : -1;
             for (int room = 0; isPlayer && found < 0 && room < _doorRoomReps.Count; room++)
@@ -223,7 +223,7 @@ namespace SO2RAccess
         /// locked doors explains why it cannot be reached. Neighbouring doors of
         /// the same colour are named once.
         /// </summary>
-        private string BlockedByDoorsLabel(string label, Vector3 playerPos, Vector3 targetPos)
+        internal string BlockedByDoorsLabel(string label, Vector3 playerPos, Vector3 targetPos)
         {
             var doors = LockedDoorsTo(playerPos, targetPos);
             if (doors == null || doors.Count == 0) return null;

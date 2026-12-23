@@ -30,7 +30,7 @@ namespace SO2RAccess
         private const int MaxWarpIslandBuilds = 3;
 
         /// <summary>The islands of the current map; null when it is no two-colour warp maze.</summary>
-        private WarpIslandMap WarpIslands =>
+        internal WarpIslandMap WarpIslands =>
             _warpTwoColour && _warpIslandMapId == _warpStateMap ? _warpIslandMap : null;
 
         /// <summary>
@@ -67,7 +67,7 @@ namespace SO2RAccess
         }
 
         /// <summary>The spoken letter of the island at a position, null when unknown or not in a maze.</summary>
-        private string IslandLetterAt(Vector3 position)
+        internal string IslandLetterAt(Vector3 position)
         {
             int island = WarpIslands?.IslandAt(position) ?? WarpIslandMap.Unknown;
             return island == WarpIslandMap.Unknown ? null : WarpIslandMap.Letter(island);
@@ -91,30 +91,10 @@ namespace SO2RAccess
         /// True when an unreachable thing stands on the player's own island: an
         /// active panel blocks the way.
         /// </summary>
-        private bool OnPlayersIsland(Vector3 playerPos, Vector3 position)
+        internal bool OnPlayersIsland(Vector3 playerPos, Vector3 position)
         {
             string here = IslandLetterAt(playerPos);
             return here != null && here == IslandLetterAt(position);
-        }
-
-        /// <summary>
-        /// Marks a listed item as unreachable. The label gets ", no path", except
-        /// in a maze with known islands, where <see cref="IslandPlace"/> says
-        /// more when the item is spoken, and behind locked colour doors, where
-        /// the label names those doors (DoorRoutes.cs).
-        /// </summary>
-        private void MarkUnreachable(ref NavItem item, Vector3 playerPos)
-        {
-            item.Unreachable = true;
-            string letter = IslandLetterAt(item.Position);
-            if (letter == null)
-            {
-                item.ArrivalLabel ??= item.Label;
-                item.Label = BlockedByDoorsLabel(item.Label, playerPos, item.Position)
-                             ?? Loc.Get("nav_label_nopath", item.Label);
-            }
-            else
-                DebugLogger.LogState($"NAV:ISLAND '{item.Label}' is on island {letter}.");
         }
 
         /// <summary>

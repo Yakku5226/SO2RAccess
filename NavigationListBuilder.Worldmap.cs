@@ -1,20 +1,17 @@
-using HarmonyLib;
 using Il2CppGame;
 using MelonLoader;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using UnityEngine.AI;
 using static SO2RAccess.FlatGeometry;
 using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
-    // Partial class fragment of NavigationHandler.Build: World-map location scanning (BuildWorldmapLocations + mapjump diagnostic).
-    public partial class NavigationHandler
+    // Partial class fragment of NavigationListBuilder: World-map location scanning (BuildWorldmapLocations + mapjump diagnostic).
+    internal sealed partial class NavigationListBuilder
     {
-        #region Private — Build
         /// <summary>True when the game has spawned a map icon for this locality (what a sighted player sees).</summary>
         private static bool HasRuntimeSymbol(WorldmapSymbol[] runtimeSymbols, LocalityID localityID)
         {
@@ -168,8 +165,8 @@ namespace SO2RAccess
             var playerRegions = new List<int>();
             WorldmapPathfinder.GetStartRegionIds(
                 playerPos, travelMode, playerRegions);
-            RefreshWmMapjumpCache();
-            if (_wmMapjumpCache.Count == 0)
+            _ctx.Nav.RefreshWmMapjumpCache();
+            if (_ctx.Nav._wmMapjumpCache.Count == 0)
                 DebugLogger.LogState(
                     "NAV WM list build: mapjump scan found no map jumps (right after a map " +
                     "load the town colliders may not exist yet) — reachability verdicts fail " +
@@ -263,11 +260,11 @@ namespace SO2RAccess
                     // disconnection annotates; every unknown stays plain
                     // (treated as reachable). Every verdict is logged with
                     // its reason so false annotations are diagnosable.
-                    var verdict = ResolveLocationReachability(
+                    var verdict = _ctx.Nav.ResolveLocationReachability(
                         pos, localityID, playerPos, playerRegions, travelMode,
                         out string reachReason);
                     string plainLabel = label;
-                    if (verdict == WmReachability.Unreachable)
+                    if (verdict == NavigationHandler.WmReachability.Unreachable)
                     {
                         label = Loc.Get(
                             travelMode == WorldmapTravelMode.Bunny
@@ -276,8 +273,8 @@ namespace SO2RAccess
                             label);
                     }
                     // Walks carry the plain label, the list the marked one: both must be known.
-                    _placeNameByLabel[label] = TextUtil.StripTags(name).Trim();
-                    _placeNameByLabel[plainLabel] = _placeNameByLabel[label];
+                    NavigationHandler._placeNameByLabel[label] = TextUtil.StripTags(name).Trim();
+                    NavigationHandler._placeNameByLabel[plainLabel] = NavigationHandler._placeNameByLabel[label];
                     MelonLoader.MelonLogger.Msg(
                         $"[WMReach] {name}: {verdict} ({travelMode}) — " +
                         $"{reachReason}");
@@ -581,7 +578,5 @@ namespace SO2RAccess
                 DebugLogger.LogState(
                     $"NAV WM survey error: {ex.Message}");
             }
-        }
-        #endregion
-    }
+        }    }
 }

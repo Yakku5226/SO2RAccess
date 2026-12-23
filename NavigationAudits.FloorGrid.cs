@@ -9,8 +9,6 @@ namespace SO2RAccess
 {
     internal sealed partial class NavigationAudits
     {
-        #region Floor-grid audit (F11, debug mode, field maps)
-
         /// <summary>Breadcrumb ↔ grid-node match tolerance, horizontal (m). Half a cell diagonal.</summary>
         private const float AuditMatchXz = 1.1f;
         /// <summary>Breadcrumb ↔ grid-node match tolerance, vertical (m).</summary>
@@ -397,7 +395,5 @@ namespace SO2RAccess
                     $"footDist={dist:F0}m {dir} on='{c.FootCollider}'");
             }
         }
-
-        #endregion
     }
 }

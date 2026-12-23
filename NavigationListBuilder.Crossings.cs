@@ -8,13 +8,11 @@ using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
-    // Partial class fragment of NavigationHandler: CROSSINGS — ways to another
+    // Partial class fragment of NavigationListBuilder: CROSSINGS — ways to another
     // map that are not a door or gate (FieldMapjumpCollision) and so never
     // showed up under Exits.
-    public partial class NavigationHandler
+    internal sealed partial class NavigationListBuilder
     {
-        #region Crossings
-
         /// <summary>
         /// The known crossings, by the map they start on and the exact name of the
         /// object that starts them. A fixed list on purpose: the game marks the
@@ -36,7 +34,7 @@ namespace SO2RAccess
         private const float CrossingStepIn = 0.8f;
 
         /// <summary>Arrival radius (m) on a walk-in crossing: the normal radius would stop outside the trigger.</summary>
-        private const float CrossingArrivalRadius = 0.4f;
+        internal const float CrossingArrivalRadius = 0.4f;
 
         /// <summary>
         /// Adds this map's crossings to the Exits category. A crossing is listed
@@ -62,7 +60,7 @@ namespace SO2RAccess
 
                     var item = new NavItem
                     {
-                        Label    = Loc.Get("nav_crossing", ResolveMapName(destination)),
+                        Label    = Loc.Get("nav_crossing", MapNames.ResolveMapName(destination)),
                         Distance = Vector3.Distance(playerPos, spot.Value),
                         Position = spot.Value,
                         Crossing = kind,
@@ -128,7 +126,5 @@ namespace SO2RAccess
             }
             return null;
         }
-
-        #endregion
     }
 }

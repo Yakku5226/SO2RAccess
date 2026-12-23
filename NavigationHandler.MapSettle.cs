@@ -44,9 +44,6 @@ namespace SO2RAccess
         private float _exitWatchUntil = float.NegativeInfinity;
         private float _exitWatchNextPoll;
 
-        /// <summary>Map-exit triggers the last list build found (<see cref="BuildExits"/>); -1 = none built yet.</summary>
-        private int _listExitCount = -1;
-
         /// <summary>
         /// Called from <c>Main.OnSceneWasLoaded</c>: holds automatic list builds
         /// until the new scene has settled (see the region notes).
@@ -87,13 +84,13 @@ namespace SO2RAccess
         {
             if (Time.time > _exitWatchUntil || Time.time < _exitWatchNextPoll) return;
             _exitWatchNextPoll = Time.time + ExitWatchPollSeconds;
-            if (_listExitCount < 0 || _ctx.IsWorldmap || !ListBuiltForCurrentMap()) return;
+            if (_ctx.ListExitCount < 0 || _ctx.IsWorldmap || !ListBuiltForCurrentMap()) return;
 
             int live = LiveExits().Count;
-            if (live == _listExitCount) return;
+            if (live == _ctx.ListExitCount) return;
             DebugLogger.LogState(
-                $"NAV:EXITWATCH {live} map exits in the scene, the list has {_listExitCount} — list marked stale.");
-            _listExitCount = live;   // one refresh per change, not one per poll
+                $"NAV:EXITWATCH {live} map exits in the scene, the list has {_ctx.ListExitCount} — list marked stale.");
+            _ctx.ListExitCount = live;   // one refresh per change, not one per poll
             MarkListStale();
         }
 
@@ -121,7 +118,7 @@ namespace SO2RAccess
             try
             {
                 var fm = FieldManager.Instance;
-                return fm != null && fm.currentFieldmapID == _listBuiltMapID;
+                return fm != null && fm.currentFieldmapID == _ctx.ListBuiltMapID;
             }
             catch (Exception ex)
             {

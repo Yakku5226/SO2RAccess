@@ -1,23 +1,19 @@
-using HarmonyLib;
 using Il2CppGame;
-using MelonLoader;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.AI;
 using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
-    // Partial class fragment of NavigationHandler.Build: Enemy scanning + type naming (BuildEnemies, GetEnemyTypeName).
-    public partial class NavigationHandler
+    // Partial class fragment of NavigationListBuilder: Enemy scanning + type naming (BuildEnemies, GetEnemyTypeName).
+    internal sealed partial class NavigationListBuilder
     {
-        #region Private — Build
         /// <summary>
         /// Scans for FieldEnemy objects and builds the Enemies category.
         /// Resolves enemy names from party data via ParameterManager + TextManager.
         /// </summary>
-        private void BuildEnemies(Vector3 playerPos)
+        internal void BuildEnemies(Vector3 playerPos)
         {
             _ctx.Categories[CAT_ENEMY].Clear();
 
@@ -37,7 +33,7 @@ namespace SO2RAccess
                 float   dist = Vector3.Distance(playerPos, pos);
 
                 // World map: skip distant enemies.
-                if (_ctx.IsWorldmap && dist > WorldmapEnemyMaxDistance) continue;
+                if (_ctx.IsWorldmap && dist > NavigationHandler.WorldmapEnemyMaxDistance) continue;
 
                 // Get symbol type for difficulty label
                 string typeName = "";
@@ -152,7 +148,6 @@ namespace SO2RAccess
             _ctx.Categories[CAT_ENEMY].AddRange(items);
         }
 
-
         /// <summary>Returns a friendly name for the enemy symbol type.</summary>
         private static string GetEnemyTypeName(FieldEnemySymbolType type)
         {
@@ -172,7 +167,5 @@ namespace SO2RAccess
                 default:
                     return "";
             }
-        }
-        #endregion
-    }
+        }    }
 }

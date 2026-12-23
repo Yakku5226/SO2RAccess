@@ -1,18 +1,14 @@
-using HarmonyLib;
 using Il2CppGame;
-using MelonLoader;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.AI;
 using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
-    // Partial class fragment of NavigationHandler.Build: NPC scanning + name resolution (BuildNpcs, ResolveNpcName, QualifyNpcName, ParseNpcCodeName).
-    public partial class NavigationHandler
+    // Partial class fragment of NavigationListBuilder: NPC scanning + name resolution (BuildNpcs, ResolveNpcName, QualifyNpcName, ParseNpcCodeName).
+    internal sealed partial class NavigationListBuilder
     {
-        #region Private — Build
         /// <summary>
         /// Scans for NPCs in the current field.
         /// Resolves each NPC's display name via ConstNpcParameter position matching
@@ -274,7 +270,7 @@ namespace SO2RAccess
                 string objectLabel = ParseCheckObjectCodeName(resolvedCodeName);
                 if (objectLabel != null)
                 {
-                    objectLabel = WisdomSwitchNote(resolvedCodeName, objectLabel);
+                    objectLabel = NavigationHandler.WisdomSwitchNote(resolvedCodeName, objectLabel);
                     DebugLogger.LogState(
                         $"NAV: check object '{resolvedCodeName}' → '{objectLabel}'");
                     return objectLabel;
@@ -415,6 +411,76 @@ namespace SO2RAccess
             }
             return null;
         }
-        #endregion
+        /// <summary>
+        /// Returns true for NPC types that represent interactable objects
+        /// (switches, beds, inspection points) rather than characters.
+        /// These go into the Interactables nav category instead of NPCs.
+        /// </summary>
+        private static bool IsInteractableNpcType(NpcType type)
+        {
+            return type switch
+            {
+                NpcType.CHECK => true,
+                NpcType.BED   => true,
+                _             => false
+            };
+        }
+
+        /// <summary>
+        /// Returns true for NPC types that are commonly placed behind counters
+        /// or barriers (shops, inns, guilds). These NPCs should not be filtered
+        /// by NavMesh reachability because the game allows interaction over
+        /// the counter even though no walkable path exists.
+        /// </summary>
+        private static bool IsFunctionalNpcType(NpcType type)
+        {
+            return type switch
+            {
+                NpcType.INN            => true,
+                NpcType.SHOP_EQUIPMENT => true,
+                NpcType.SHOP_ITEM      => true,
+                NpcType.SHOP_FOOD      => true,
+                NpcType.GUILD          => true,
+                NpcType.FISH_COLLECTOR => true,
+                NpcType.FACILITY       => true,
+                _                      => false
+            };
+        }
+
+        // Localized NPC category label. Callers that need to detect the generic
+        // fallback compare against Loc.Get("nav_npc_cat_generic") — never a literal,
+        // so the comparison stays consistent in every language.
+        private static string GetNpcCategory(NpcType type)
+        {
+            return Loc.Get(type switch
+            {
+                NpcType.INN            => "nav_npc_cat_innkeeper",
+                NpcType.SHOP_EQUIPMENT => "nav_npc_cat_equipment_shop",
+                NpcType.SHOP_ITEM      => "nav_npc_cat_item_shop",
+                NpcType.SHOP_FOOD      => "nav_npc_cat_food_shop",
+                NpcType.GUILD          => "nav_npc_cat_guild",
+                NpcType.FISH_COLLECTOR => "nav_npc_cat_collector",
+                NpcType.FACILITY       => "nav_npc_cat_facility",
+                NpcType.CHECK          => "nav_npc_cat_switch",
+                NpcType.BED            => "nav_npc_cat_bed",
+                NpcType.PSYNARD        => "nav_npc_cat_psynard",
+                _                      => "nav_npc_cat_generic"
+            });
+        }
+
+        private static Il2CppSystem.Collections.Generic.List<ConstNpcParameter> TryGetNpcParams(
+            FieldmapID mapID)
+        {
+            try
+            {
+                return ParameterManager.Instance?.GetNpcParameter(mapID);
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.LogState(
+                    $"NAV: TryGetNpcParams failed for map {mapID}: {ex.Message}");
+                return null;
+            }
+        }
     }
 }

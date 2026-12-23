@@ -65,7 +65,7 @@ namespace SO2RAccess
         /// 4). A pressed switch lights up on screen, so "pressed" is fair to
         /// say. Returns <paramref name="label"/> unchanged anywhere else.
         /// </summary>
-        private static string WisdomSwitchNote(string codeName, string label)
+        internal static string WisdomSwitchNote(string codeName, string label)
         {
             try
             {
@@ -101,14 +101,14 @@ namespace SO2RAccess
         /// The warp panels among the gimmick hits, keyed by position, so the list
         /// builder can find the game object behind a NavItem.
         /// </summary>
-        private static Dictionary<string, FieldGimmick09> WarpPanelsByPosition(List<GimmickHit> hits)
+        internal static Dictionary<string, FieldGimmick09> WarpPanelsByPosition(List<NavigationListBuilder.GimmickHit> hits)
         {
             var panels = new Dictionary<string, FieldGimmick09>();
             foreach (var hit in hits)
             {
                 if (hit.Kind != InteractableKind.WarpPanel) continue;
                 var panel = hit.Obj.TryCast<FieldGimmick09>();
-                if (panel != null) panels[PositionKey(hit.Pos)] = panel;
+                if (panel != null) panels[NavigationListBuilder.PositionKey(hit.Pos)] = panel;
             }
             return panels;
         }
@@ -122,7 +122,7 @@ namespace SO2RAccess
         /// the colour is unknown. <paramref name="inactive"/> reports a panel of
         /// the colour that is switched off.
         /// </summary>
-        private string WarpPanelLabel(FieldGimmick09 panel, int number,
+        internal string WarpPanelLabel(FieldGimmick09 panel, int number,
             FieldGimmick09PanelColor? active, out bool inactive)
         {
             inactive = false;
@@ -167,7 +167,7 @@ namespace SO2RAccess
         /// the player (distance and compass from the panel), and the colour and
         /// name of its renderers' materials.
         /// </summary>
-        private static string DescribeWarpPanel(FieldGimmickBase gimmick)
+        internal static string DescribeWarpPanel(FieldGimmickBase gimmick)
         {
             if (!DebugLogger.Enabled) return "";
             var panel = gimmick.TryCast<FieldGimmick09>();
@@ -230,7 +230,7 @@ namespace SO2RAccess
         /// Once per list build on a map with warp panels: the saved "previous
         /// panel colour" and the six Field of Wisdom crystal (switch) flags.
         /// </summary>
-        private static void LogWarpPuzzleState()
+        internal static void LogWarpPuzzleState()
         {
             if (!DebugLogger.Enabled) return;
 

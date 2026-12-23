@@ -72,7 +72,7 @@ namespace SO2RAccess
         }
 
         /// <summary>Loads the rooms on a new map, then reads the panels and speaks what changed.</summary>
-        private void RefreshRoomPuzzle(FieldManager fm)
+        internal void RefreshRoomPuzzle(FieldManager fm)
         {
             try
             {
@@ -249,8 +249,8 @@ namespace SO2RAccess
 
         private static string RoomName(PuzzleRoom room) => Loc.Get("room_n", room.Number);
 
-        /// <summary>Adds the rooms to Interactables. Must run after <see cref="BuildGimmicks"/>, which clears it.</summary>
-        private void BuildPuzzleRooms(Vector3 playerPos)
+        /// <summary>Adds the rooms to Interactables. Must run after <see cref="NavigationListBuilder.BuildGimmicks"/>, which clears it.</summary>
+        internal void BuildPuzzleRooms(Vector3 playerPos)
         {
             if (_puzzleRooms.Count == 0) return;
             var here = RoomAt(playerPos) ?? NearestRoom(playerPos);
@@ -277,7 +277,7 @@ namespace SO2RAccess
                 });
                 DebugLogger.LogState($"NAV:ROOM id {room.Id} col {room.Col} row {room.Row} target {target}: {items[items.Count - 1].Label}");
             }
-            SortAndFilterUnreachable(items, playerPos, keepUnreachable: true);
+            _ctx.Builder.SortAndFilterUnreachable(items, playerPos, keepUnreachable: true);
             _ctx.Categories[CAT_INTERACTABLE].AddRange(items);
         }
 

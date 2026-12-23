@@ -59,6 +59,18 @@ namespace SO2RAccess
         /// </summary>
         public Dictionary<string, Dictionary<string, int>> StableNumbers { get; } = new();
 
+        /// <summary>The map the list was built for.</summary>
+        public FieldmapID ListBuiltMapID { get; set; } = FieldmapID.INVALID;
+
+        /// <summary>When the list was built (Time.time); negative infinity = rebuild at the next key.</summary>
+        public float ListBuiltTime { get; set; }
+
+        /// <summary>On the world map: the way of travel the list was built for.</summary>
+        public WorldmapTravelMode ListBuiltTravelMode { get; set; } = WorldmapTravelMode.Foot;
+
+        /// <summary>Map exits the scene had when the list was built, -1 before the first build.</summary>
+        public int ListExitCount { get; set; } = -1;
+
         // CURRENT ROUTE
 
         /// <summary>Reusable NavMeshPath object — allocated once, reused for every path calculation.</summary>
@@ -163,6 +175,9 @@ namespace SO2RAccess
 
         /// <summary>Questions to the game's NavMesh</summary>
         public NavMeshPaths Paths { get; set; }
+
+        /// <summary>Fills the navigation list</summary>
+        public NavigationListBuilder Builder { get; set; }
 
         /// <summary>Starts with an empty list and no map.</summary>
         public NavigationContext(NavigationHandler nav)
