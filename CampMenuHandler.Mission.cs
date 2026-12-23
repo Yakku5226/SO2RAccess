@@ -20,6 +20,7 @@ namespace SO2RAccess
         private static UIListSelectorBase _missionListBase;
         private static readonly SubScreenState _missionState = new SubScreenState();
         private static int _missionLastCategory = -1;
+        private static float _missionNextFindTime;
 
         #endregion
 
@@ -52,7 +53,9 @@ namespace SO2RAccess
             if (_lastRootMenuItemName != "MissionList") return;
             if (_missionSelector == null)
             {
-                TryFindMissionWindow();
+                var window = UiFinder.FindGameWindow<UIMissionWindow>(
+                    UIDefine.WindowType.Mission, ref _missionNextFindTime, "CampMission");
+                if (window != null) _missionSelector = window.missionListSelector;
                 if (_missionSelector == null) return;
             }
 
@@ -100,42 +103,6 @@ namespace SO2RAccess
             {
                 MelonLogger.Warning($"CampMenuHandler.UpdateMissionList: {ex.Message}");
                 _missionListBase = null;
-            }
-        }
-
-        /// <summary>
-        /// Fallback to find the mission window via GameUIManager or FindObjectOfType.
-        /// </summary>
-        private static void TryFindMissionWindow()
-        {
-            try
-            {
-                var guiMgr = GameUIManager.Instance;
-                if (guiMgr != null)
-                {
-                    var wc = guiMgr.GetWindow(UIDefine.WindowType.Mission);
-                    if (wc != null)
-                    {
-                        var window = wc.TryCast<UIMissionWindow>();
-                        if (window != null)
-                        {
-                            _missionSelector = window.missionListSelector;
-                            DebugLogger.LogState("CampMission: found window via GetWindow.");
-                            return;
-                        }
-                    }
-                }
-
-                var found = UnityEngine.Object.FindObjectOfType<UIMissionWindow>();
-                if (found != null)
-                {
-                    _missionSelector = found.missionListSelector;
-                    DebugLogger.LogState("CampMission: found window via FindObjectOfType.");
-                }
-            }
-            catch (Exception ex)
-            {
-                DebugLogger.LogState($"CampMission find error: {ex.Message}");
             }
         }
 
