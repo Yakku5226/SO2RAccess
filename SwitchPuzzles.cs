@@ -56,9 +56,6 @@ namespace SO2RAccess
 
         private readonly Dictionary<int, List<Boulder>> _bouldersBySwitch = new Dictionary<int, List<Boulder>>();
 
-        /// <summary>Number of boulders read; 0 on a map without this puzzle kind.</summary>
-        public int BoulderCount { get; private set; }
-
         /// <summary>
         /// Reads every boulder in the game's gimmick list and indexes it by the
         /// switches that feed it. Objects that are not boulders are skipped
@@ -94,7 +91,6 @@ namespace SO2RAccess
                     if (subs != null)
                         for (int s = 0; s < subs.Count; s++) boulder.SubSwitches.Add(subs[s]);
 
-                    model.BoulderCount++;
                     model.Link(boulder.MainSwitch, boulder);
                     foreach (int sub in boulder.SubSwitches) model.Link(sub, boulder);
                     DebugLogger.LogGameValue("NAV:PUZZLE", $"boulder {boulder}");

@@ -366,41 +366,7 @@ namespace SO2RAccess
                             $"Recalculating path (attempt {_wmRecalcCount}, " +
                             $"{_wmBlockedPositions.Count} blocked zones).");
 
-                        // Diagnostic: log what's around the stuck position.
-                        try
-                        {
-                            var stuckColliders = UnityEngine.Physics.OverlapSphere(
-                                playerPos, 5f);
-                            if (stuckColliders != null)
-                            {
-                                foreach (var col in stuckColliders)
-                                {
-                                    if (col == null || col.isTrigger) continue;
-                                    string cName = col.gameObject?.name ?? "?";
-                                    int cLayer = col.gameObject?.layer ?? -1;
-                                    string cTag = col.gameObject?.tag ?? "?";
-                                    // Get closest point on collider to player
-                                    Vector3 closest = col.ClosestPoint(playerPos);
-                                    float closestDist = Vector3.Distance(playerPos, closest);
-                                    DebugLogger.LogState(
-                                        $"NAV stuck collider: name=\"{cName}\" " +
-                                        $"layer={cLayer} tag=\"{cTag}\" " +
-                                        $"closestDist={closestDist:F2} " +
-                                        $"closest=({closest.x:F1},{closest.y:F1},{closest.z:F1}) " +
-                                        $"bounds={col.bounds.size}");
-                                }
-                            }
-
-                            // Also log CalcHeight at player pos and toward target.
-                            float hHere = GameUtility.CalcHeight(playerPos, out bool sHere, 50f);
-                            Vector3 ahead = playerPos + (_autoWalkTarget - playerPos).normalized * 3f;
-                            float hAhead = GameUtility.CalcHeight(ahead, out bool sAhead, 50f);
-                            DebugLogger.LogState(
-                                $"NAV stuck terrain: here={hHere:F2}({(sHere ? "Y" : "N")}) " +
-                                $"3m ahead={hAhead:F2}({(sAhead ? "Y" : "N")}) " +
-                                $"diff={Mathf.Abs(hAhead - hHere):F2}");
-                        }
-                        catch { }
+                        LogStuckSurroundings(playerPos);
 
                         // If we got stuck but THIS location's enter prompt is already up, the
                         // player is in the enter-trigger ring — announce arrival rather than
@@ -748,6 +714,46 @@ namespace SO2RAccess
                 allowPartial: true, isCounter: item.IsCounterNpc);
             _wmSweepGoalZoneStrict = false;
             return fallbackPlanned;
+        }
+
+        /// <summary>Debug log only: the colliders and the terrain around the spot where a walk got stuck.</summary>
+        private void LogStuckSurroundings(Vector3 playerPos)
+        {
+            if (!DebugLogger.Enabled) return;
+            try
+            {
+                var stuckColliders = UnityEngine.Physics.OverlapSphere(
+                    playerPos, 5f);
+                if (stuckColliders != null)
+                {
+                    foreach (var col in stuckColliders)
+                    {
+                        if (col == null || col.isTrigger) continue;
+                        string cName = col.gameObject?.name ?? "?";
+                        int cLayer = col.gameObject?.layer ?? -1;
+                        string cTag = col.gameObject?.tag ?? "?";
+                        // Get closest point on collider to player
+                        Vector3 closest = col.ClosestPoint(playerPos);
+                        float closestDist = Vector3.Distance(playerPos, closest);
+                        DebugLogger.LogState(
+                            $"NAV stuck collider: name=\"{cName}\" " +
+                            $"layer={cLayer} tag=\"{cTag}\" " +
+                            $"closestDist={closestDist:F2} " +
+                            $"closest=({closest.x:F1},{closest.y:F1},{closest.z:F1}) " +
+                            $"bounds={col.bounds.size}");
+                    }
+                }
+
+                // Also log CalcHeight at player pos and toward target.
+                float hHere = GameUtility.CalcHeight(playerPos, out bool sHere, 50f);
+                Vector3 ahead = playerPos + (_autoWalkTarget - playerPos).normalized * 3f;
+                float hAhead = GameUtility.CalcHeight(ahead, out bool sAhead, 50f);
+                DebugLogger.LogState(
+                    $"NAV stuck terrain: here={hHere:F2}({(sHere ? "Y" : "N")}) " +
+                    $"3m ahead={hAhead:F2}({(sAhead ? "Y" : "N")}) " +
+                    $"diff={Mathf.Abs(hAhead - hHere):F2}");
+            }
+            catch { }
         }
 
         #endregion

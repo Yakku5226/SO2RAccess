@@ -196,7 +196,8 @@ namespace SO2RAccess
         /// </summary>
         private void UpdateSkillLearning()
         {
-            if (_slSelector == null) return;
+            // Reached from the camp menu only; opening the camp resets this state.
+            if (!IsCampOpen || _slSelector == null) return;
 
             bool isActive;
             try { isActive = _slSelector.gameObject.activeInHierarchy; }

@@ -286,7 +286,13 @@ namespace SO2RAccess
             wall.Size     = new Vector3(ColourDoorCarveWidth, ColourDoorCarveHeight, BarrierMinCarveThickness);
             wall.HasBox   = true;
 
-            var probe = WallProbe.ProbeDirection(sides.A, through, len, describe: true);
+            // An open door is never a wall, so its doorway is only probed for the log.
+            if (!door.Locked && !DebugLogger.Enabled)
+            {
+                note = "open, not probed";
+                return wall;
+            }
+            var probe = WallProbe.ProbeDirection(sides.A, through, len, describe: DebugLogger.Enabled);
             bool blocked = probe.HasObstacle && probe.Distance < len - WallAuditSlack;
             wall.Closed = door.Locked && blocked;
             note = $"sides=({sides.A.x:F1},{sides.A.z:F1})/({sides.B.x:F1},{sides.B.z:F1}) " +

@@ -514,6 +514,7 @@ namespace SO2RAccess
                         $"{goalExempt:F0} m of the stand, no start exemption within {strictGoalZone:F0} m of it.");
                 }
 
+                bool sweptClean = false;
                 for (int round = 0; round < 2 && bestPath != null; round++)
                 {
                     int wedges = CountRouteWedges(
@@ -521,7 +522,7 @@ namespace SO2RAccess
                         markBlocked: true,
                         startExemptDist: endpointExempt,
                         strictGoalZoneDist: strictGoalZone);
-                    if (wedges == 0) break;
+                    if (wedges == 0) { sweptClean = true; break; }
 
                     DebugLogger.LogState(
                         $"NAV WM route sweep round {round}: {wedges} " +
@@ -553,7 +554,8 @@ namespace SO2RAccess
                     }
                 }
 
-                if (bestPath != null &&
+                // Only a route re-planned in the last round has not been swept yet.
+                if (bestPath != null && !sweptClean &&
                     CountRouteWedges(bestPath, targetPos,
                         goalExempt, markBlocked: false,
                         startExemptDist: endpointExempt,
