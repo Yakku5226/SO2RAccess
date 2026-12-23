@@ -47,6 +47,18 @@ namespace SO2RAccess
         /// <summary>Name prefix of the scene objects that are shortcut doors.</summary>
         private const string ShortcutDoorPrefix = "ev_shortcutdoor";
 
+        /// <summary>Name prefix of the doors opened by a lever beside them.</summary>
+        private const string LeverDoorPrefix = "ev_leverdoor";
+
+        /// <summary>Maps with lever doors: the Maze of Tribulations.</summary>
+        private const string LeverDoorMaps = "MF_0051";
+
+        /// <summary>Highest door number tried when lever doors are looked up by name.</summary>
+        private const int LeverDoorMaxNumber = 4;
+
+        /// <summary>How much wider than its leaves a closed lever door is carved (m).</summary>
+        private const float LeverDoorCarveMargin = 1f;
+
         /// <summary>One colour-locked door as read this poll.</summary>
         private sealed class ColourDoor
         {
@@ -56,6 +68,8 @@ namespace SO2RAccess
             public bool    Locked;
             /// <summary>A shortcut door: no colour, spoken as closed instead of locked.</summary>
             public bool    Shortcut;
+            /// <summary>A shortcut door opened by a lever, spoken as "Lever door".</summary>
+            public bool    Lever;
             /// <summary>Loc keys of every colour it asks for; empty when unknown.</summary>
             public List<string> ColourKeys = new List<string>();
             /// <summary>The same colours as one bit per slot, for the route search.</summary>
@@ -77,7 +91,7 @@ namespace SO2RAccess
 
         private readonly List<ColourDoor> _colourDoors = new List<ColourDoor>();
         private readonly Dictionary<string, ColourDoorSides> _colourDoorSides = new Dictionary<string, ColourDoorSides>();
-        private readonly List<EventObjectMarker> _shortcutMarkers = new List<EventObjectMarker>();
+        private readonly List<Transform> _shortcutMarkers = new List<Transform>();
         private readonly Dictionary<string, Vector3> _shortcutCentres = new Dictionary<string, Vector3>();
         private FieldmapID _colourDoorMap = FieldmapID.INVALID;
         private float _colourDoorMapSince;
@@ -89,6 +103,9 @@ namespace SO2RAccess
 
         /// <summary>True while at least one of them is locked.</summary>
         private bool AnyColourDoorLocked => _colourDoors.Exists(d => d.Locked);
+
+        /// <summary>True when every door that is shut is a closed one without a colour lock.</summary>
+        private bool OnlyClosedDoorsShut => !_colourDoors.Exists(d => d.Locked && !d.Shortcut);
 
         /// <summary>
         /// Re-reads the colour-locked doors of the current map. Called by
@@ -116,7 +133,7 @@ namespace SO2RAccess
                 if (!fm.IsWorldmap())
                 {
                     ReadColourDoors(fm, map);
-                    ReadShortcutDoors(search: !announce);
+                    ReadShortcutDoors(map, search: !announce);
                 }
             }
             catch (Exception ex)
@@ -330,7 +347,7 @@ namespace SO2RAccess
                 Identity = door.Key,
                 Position = door.Position,
                 Label    = door.ColourKeys.Count == 0
-                    ? Loc.Get("nav_gimmick_door")
+                    ? Loc.Get(door.Lever ? "nav_lever_door" : "nav_gimmick_door")
                     : string.Join(", ", Loc.Get("nav_gimmick_door"), ColourNames(door)),
             });
             NameSameItemsBySide(items, "nav_name_n");

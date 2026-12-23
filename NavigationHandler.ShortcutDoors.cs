@@ -8,7 +8,7 @@ namespace SO2RAccess
 {
     public partial class NavigationHandler
     {
-        #region Shortcut doors (scene objects "ev_shortcutdoor_NN") — Phynal
+        #region Shortcut doors ("ev_shortcutdoor_NN", Phynal) and lever doors ("ev_leverdoor_NN", Maze of Tribulations)
 
         // Phynal 8F, 2026-12-22 (log logs/2026-12-22_phynal_8F_stuck.log): the
         // middle of ALL wall boxes under the marker lay in the free room 6 m from
@@ -18,6 +18,9 @@ namespace SO2RAccess
         // The points where it does are remembered, because the NavMesh is gone
         // from the doorway as soon as it is carved; the door is closed for as
         // long as its boxes still cover those points.
+        // Lever doors (Maze of Tribulations B1, log 2026-12-23_batch3_maze.log)
+        // are built the same way and handled here too. Their leaves may swing out
+        // over walkable floor, so they need every leaf in one doorway to be closed.
 
         /// <summary>Spacing of the test points inside a wall box (m).</summary>
         private const float DoorwaySampleStep = 0.5f;
@@ -66,6 +69,8 @@ namespace SO2RAccess
             public List<Vector3> Points = new List<Vector3>();
             /// <summary>Bounds of its boxes when it was found.</summary>
             public Bounds Bounds;
+            /// <summary>Names of the door leaves its boxes belong to.</summary>
+            public HashSet<string> Leaves = new HashSet<string>();
         }
 
         /// <summary>Marker name → its doorways, kept for the map visit.</summary>
@@ -82,7 +87,7 @@ namespace SO2RAccess
         /// battle reloads the scene), never on every poll. A marker without a
         /// blocked doorway is listed as open and looked at again on each search.
         /// </summary>
-        private void ReadShortcutDoors(bool search)
+        private void ReadShortcutDoors(FieldmapID map, bool search)
         {
             bool reloaded = _shortcutMarkers.Exists(m => m == null);
             if (reloaded) _shortcutReloadedAt = Time.unscaledTime;
@@ -91,8 +96,10 @@ namespace SO2RAccess
                 _shortcutMarkers.Clear();
                 var found = UnityEngine.Object.FindObjectsOfType<EventObjectMarker>();
                 for (int i = 0; found != null && i < found.Length; i++)
-                    if (found[i] != null && found[i].name.StartsWith(ShortcutDoorPrefix, StringComparison.Ordinal))
-                        _shortcutMarkers.Add(found[i]);
+                    if (found[i] != null && (IsLeverDoor(found[i].name)
+                        || found[i].name.StartsWith(ShortcutDoorPrefix, StringComparison.Ordinal)))
+                        _shortcutMarkers.Add(found[i].transform);
+                AddUnmarkedLeverDoors(map);
             }
 
             foreach (var marker in _shortcutMarkers)
@@ -103,6 +110,7 @@ namespace SO2RAccess
                 if (!_shortcutDoorways.TryGetValue(name, out var doorways) && search)
                 {
                     doorways = FindShortcutDoorways(name, boxes);
+                    if (IsLeverDoor(name)) KeepWholeDoorways(name, doorways, boxes);
                     if (doorways.Count > 0) _shortcutDoorways[name] = doorways;
                 }
 
@@ -116,8 +124,56 @@ namespace SO2RAccess
             }
         }
 
+        private static bool IsLeverDoor(string name) => name.StartsWith(LeverDoorPrefix, StringComparison.Ordinal);
+
+        /// <summary>
+        /// Looks for the maze's lever doors by name when none carries an
+        /// <see cref="EventObjectMarker"/> (not yet proven that they do).
+        /// </summary>
+        private void AddUnmarkedLeverDoors(FieldmapID map)
+        {
+            if (!map.ToString().StartsWith(LeverDoorMaps, StringComparison.Ordinal)
+                || _shortcutMarkers.Exists(m => IsLeverDoor(m.name))) return;
+            for (int n = 1; n <= LeverDoorMaxNumber; n++)
+            {
+                var door = GameObject.Find($"{LeverDoorPrefix}_{n:D2}");
+                if (door == null) continue;
+                _shortcutMarkers.Add(door.transform);
+                DebugLogger.LogState($"NAV:DOOR11 '{door.name}' found by name, it has no event marker.");
+            }
+        }
+
+        /// <summary>The leaf a box belongs to ("LeftDoor"), null for other parts of the door.</summary>
+        private static string LeafOf(BoxCollider box)
+        {
+            for (var t = box.transform; t != null; t = t.parent)
+            {
+                if (IsLeverDoor(t.name)) return null;
+                if (t.name.EndsWith("Door", StringComparison.Ordinal)) return t.name;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Drops doorways that do not hold every leaf of the door: leaves that
+        /// swung open stand apart, on floor that is free to walk around them.
+        /// </summary>
+        private static void KeepWholeDoorways(string name, List<ShortcutDoorway> doorways, List<BoxCollider> boxes)
+        {
+            var leaves = new HashSet<string>();
+            foreach (var box in boxes)
+            {
+                string leaf = LeafOf(box);
+                if (leaf != null) leaves.Add(leaf);
+            }
+            int dropped = doorways.RemoveAll(d => !leaves.IsSubsetOf(d.Leaves));
+            if (dropped > 0)
+                DebugLogger.LogState(
+                    $"NAV:DOOR11 '{name}': {dropped} place(s) without all of [{string.Join(", ", leaves)}], leaves stand open.");
+        }
+
         /// <summary>The marker's door-high solid boxes on the wall layer that are switched on.</summary>
-        private static List<BoxCollider> ShortcutWallBoxes(EventObjectMarker marker)
+        private static List<BoxCollider> ShortcutWallBoxes(Transform marker)
         {
             var result = new List<BoxCollider>();
             var boxes = marker.GetComponentsInChildren<BoxCollider>(true);
@@ -147,6 +203,8 @@ namespace SO2RAccess
                 if (points.Count < DoorwayMinPoints) continue;
 
                 var joined = new ShortcutDoorway { Points = points, Bounds = bounds };
+                string ownLeaf = LeafOf(box);
+                if (ownLeaf != null) joined.Leaves.Add(ownLeaf);
                 for (int i = doorways.Count - 1; i >= 0; i--)
                 {
                     var near = doorways[i].Bounds;
@@ -154,6 +212,7 @@ namespace SO2RAccess
                     if (!near.Intersects(joined.Bounds)) continue;
                     joined.Points.AddRange(doorways[i].Points);
                     joined.Bounds.Encapsulate(doorways[i].Bounds);
+                    joined.Leaves.UnionWith(doorways[i].Leaves);
                     doorways.RemoveAt(i);
                 }
                 doorways.Add(joined);
@@ -219,14 +278,17 @@ namespace SO2RAccess
             var door = new ColourDoor
             {
                 Key = "shortcut:" + name, Position = centre, Shortcut = true, Locked = closed,
+                Lever = IsLeverDoor(name),
             };
             var sides = FindColourDoorSides(door, yaw, thick * 0.5f + DoorwaySideMargin);
+            // The lever stands right beside its door: carve no further than needed.
+            float carveWidth = door.Lever ? wide + LeverDoorCarveMargin : Mathf.Max(wide, ColourDoorCarveWidth);
             door.Wall = new FlowerBarrier
             {
                 Name     = door.Key,
                 Centre   = centre,
                 Rotation = Quaternion.Euler(0f, yaw, 0f),
-                Size     = new Vector3(Mathf.Max(wide, ColourDoorCarveWidth), ColourDoorCarveHeight, BarrierMinCarveThickness),
+                Size     = new Vector3(carveWidth, ColourDoorCarveHeight, BarrierMinCarveThickness),
                 HasBox   = true,
                 Closed   = closed,
             };
@@ -260,6 +322,7 @@ namespace SO2RAccess
                 Key      = key,
                 Position = centre,
                 Shortcut = true,
+                Lever    = IsLeverDoor(name),
                 Wall     = new FlowerBarrier { Name = key, Centre = centre, Rotation = Quaternion.identity },
                 Detail   = $"shortcut '{name}' centre=({centre.x:F1},{centre.y:F1},{centre.z:F1}) no box on walkable floor, taken as open",
             });

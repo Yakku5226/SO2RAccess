@@ -968,7 +968,8 @@ namespace SO2RAccess
         {
             if (_lastPathBlockedByExit) return "nav_autowalk_route_exits";
             if (_lastPathBlockedByWarp) return "nav_autowalk_route_warp";
-            if (!onWorldmap && AnyColourDoorLocked) return "nav_autowalk_route_locked_door";
+            if (!onWorldmap && AnyColourDoorLocked)
+                return OnlyClosedDoorsShut ? "nav_autowalk_route_closed_door" : "nav_autowalk_route_locked_door";
             if (_lastPathBlockedByBarrier) return "nav_autowalk_route_barrier";
             if (onWorldmap && WorldmapPathfinder.LastNoPathWasDisconnected) return "nav_autowalk_no_land_route";
             return "nav_autowalk_unreachable";

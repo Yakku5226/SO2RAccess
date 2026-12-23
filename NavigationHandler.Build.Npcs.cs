@@ -376,6 +376,9 @@ namespace SO2RAccess
         ///   Switch_01 … Switch_06          → "Switch 1" … "Switch 6"
         ///   Stone_wisdom_right / _left     → "Stone tablet, right" / "…, left"
         ///   Stone_wisdom                   → "Stone tablet"
+        /// and the Maze of Tribulations (MF_0051_01A):
+        ///   NPC_0051_01a_STONEBOARD_01     → "Stone tablet"
+        ///   lever                          → "Lever"
         /// The numbers only tell identical switches apart; they come from the
         /// code name so they never change as the player moves.
         /// Returns null for any other code name (the caller falls back as usual).
@@ -391,6 +394,14 @@ namespace SO2RAccess
                     return Loc.Get("nav_switch_n", n);
                 return null;
             }
+
+            if (parts[0].Equals("lever", StringComparison.OrdinalIgnoreCase))
+                return parts.Length == 2 && int.TryParse(parts[1], out int leverNumber)
+                    ? Loc.Get("nav_name_n", Loc.Get("nav_lever"), leverNumber)
+                    : Loc.Get("nav_lever");
+
+            if (Array.Exists(parts, p => p.Equals("STONEBOARD", StringComparison.OrdinalIgnoreCase)))
+                return Loc.Get("nav_stone_tablet");
 
             if (parts[0].Equals("Stone", StringComparison.OrdinalIgnoreCase))
             {
