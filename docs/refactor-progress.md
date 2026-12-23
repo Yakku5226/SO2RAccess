@@ -37,3 +37,9 @@ Start: all tours (label start) match the baseline, except one enemy line in batt
 - `ItemCreationMenu`: only moves and names. All five camp tours: same. Results of a creation and skill learning are on the test list.
 - The spoken texts of battle skills moved to `CampMenuHandler.BattleSkillText.cs` (same class, second file). Left alone: the picture books (crash rule), the party and status screens (they lean on the camp menu's own state).
 - `docs/navigation-structure.md`: which class does what, and where the old files went. `docs/game-api.md` and `docs/worldmap-pathfinding.md` name the new files.
+
+## End
+- All 11 tours on the last code commit: passed. Nine same. Battle: other enemies and status effects by chance, also on the repeat, as before any change. Dungeon: an item found while walking.
+- The found items were checked, because dungeon runs had none in 24 runs before `FieldWalker` and 5 in 12 since. Test with 36 walks per game start, old build (before `FieldWalker`) and new: with the same random seed both find the same items on the same walks (3, 6, 28, 35); together 10 items in 72 walks (old), 7 in 72 (new). So it is the game's own chance roll while walking, not the mod. Seeds and test tour were temporary and are gone.
+- Release version compiled in a separate checkout: 0 warnings, no test robot inside, not installed. Game folder: released v0.7.2 again.
+- Nothing was undone.
