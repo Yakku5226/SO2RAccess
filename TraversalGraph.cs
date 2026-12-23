@@ -537,6 +537,9 @@ namespace SO2RAccess
 
         public void Save()
         {
+#if DEBUG
+            if (UnattendedMode.IsActive) return; // a test run never changes player data
+#endif
             if (!_dirty || _mapId == null || _nodes.Count == 0) return;
             try
             {

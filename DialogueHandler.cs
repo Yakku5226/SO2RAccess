@@ -392,6 +392,9 @@ namespace SO2RAccess
         /// </summary>
         private static void AppendPersistentName(string codeName, string displayName)
         {
+#if DEBUG
+            if (UnattendedMode.IsActive) return; // a test run never changes player data
+#endif
             if (_persistPath == null) return;
             try
             {

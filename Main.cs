@@ -198,11 +198,20 @@ namespace SO2RAccess
         {
 #if DEBUG
             MovieCapture.EarlyUpdate();
+            TestRobot.EarlyUpdate();
+            UnattendedMode.EarlyUpdate();
 #endif
             if (!CheckGameReady()) return;
 #if DEBUG
-            MovieCapture.Update();
-            if (MovieCapture.IsUnattended) { UpdateHandlers(); return; }
+            if (UnattendedMode.IsActive)
+            {
+                UnattendedMode.Update();
+                MovieCapture.Update();
+                TestRobot.Update(_navigationHandler, _harmony);
+                LoopMixer.Update(UnityEngine.Time.deltaTime);
+                UpdateHandlers();
+                return;
+            }
 #endif
             LoopMixer.Update(UnityEngine.Time.deltaTime);
             ProcessGamepad();

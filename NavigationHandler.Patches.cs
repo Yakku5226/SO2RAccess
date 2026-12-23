@@ -132,9 +132,10 @@ namespace SO2RAccess
             GameInputManager.InputAction inputAction, ref bool __result)
         {
 #if DEBUG
-            if (MovieCapture.IsUnattended)
+            if (UnattendedMode.IsActive)
             {
-                __result = false;
+                __result = inputAction == UnattendedMode.Pressed
+                    && inputAction != GameInputManager.InputAction.Invalid;
                 return false;
             }
 #endif
@@ -182,6 +183,13 @@ namespace SO2RAccess
         /// </summary>
         private static bool AnyButton_Prefix(ref bool __result)
         {
+#if DEBUG
+            if (UnattendedMode.IsActive)
+            {
+                __result = UnattendedMode.Pressed != GameInputManager.InputAction.Invalid;
+                return false;
+            }
+#endif
             if (!ModMenuHandler.SuppressAllGameInput) return true;
             __result = false;
             return false;

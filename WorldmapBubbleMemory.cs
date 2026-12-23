@@ -184,6 +184,9 @@ namespace SO2RAccess
 
         private static void Save(WorldmapID wmID, BubblePointFile user)
         {
+#if DEBUG
+            if (UnattendedMode.IsActive) return; // a test run never changes player data
+#endif
             try
             {
                 string path = UserPath(wmID);

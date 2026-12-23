@@ -28,6 +28,7 @@
     <Compile Remove="reference-mods\**" />
     <Compile Remove="templates\**" />
     <Compile Remove="tools\**" />
+    <Compile Remove="tests\**" />
   </ItemGroup>
 
   <!-- Pre-recorded traversal maps (breadcrumbs), compiled into the DLL for
