@@ -126,7 +126,7 @@ namespace SO2RAccess
         // nearby standing NPCs so NavMesh.CalculatePath routes AROUND them (the game's
         // own A* does the work — no custom steering). See NavMeshCarverPool.cs.
         // CarveOnlyStationary=false → immediate carve, matching the proven F7 POC.
-        internal readonly NavMeshCarverPool _carverPool =
+        internal readonly NavMeshCarverPool CarverPool =
             new NavMeshCarverPool(CarverCap) { CarveOnlyStationary = false };
         private float _carveRefreshTimer;
         // One-shot timestamp: recompute the path once after carvers have had time to
@@ -151,7 +151,7 @@ namespace SO2RAccess
         private const int MaxCarveWedgeRecalcs = 3;        // carve recalcs per walk before detour
         private const int   LivelockMinReversals = 3;   // alternating reversals to confirm oscillation
         /// <summary>True when a field auto-walk was interrupted and may resume.</summary>
-        internal bool _fieldResumePending;
+        internal bool FieldResumePending;
 
         /// <summary>True once a battle was detected during the pending window.</summary>
         private bool _fieldResumeBattleSeen;
@@ -162,7 +162,7 @@ namespace SO2RAccess
         /// post-battle return settling) so a 1-frame blip doesn't cancel the walk
         /// — in particular, it must not re-cancel a freshly resumed walk.
         /// </summary>
-        internal int _fieldFreeFailCount;
+        internal int FieldFreeFailCount;
 
         /// <summary>Seconds the field has been continuously free while pending.</summary>
         private float _fieldResumeFreeTimer;
@@ -211,13 +211,13 @@ namespace SO2RAccess
             if (_carveForceRecalcAt > 0f && Time.time >= _carveForceRecalcAt)
             {
                 _carveForceRecalcAt = 0f;
-                if (_carverPool.ActiveCount > 0 && !_isAvoidingObstacle
+                if (CarverPool.ActiveCount > 0 && !_isAvoidingObstacle
                     && !_carveSuppressedForBlock
                     && _ctx.Planner.CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget,
                             allowPartial: true, isCounter: _ctx.AutoWalkIsCounter))
                 {
                     DebugLogger.LogState(
-                        $"NAV carve: re-routed around {_carverPool.ActiveCount} NPCs "
+                        $"NAV carve: re-routed around {CarverPool.ActiveCount} NPCs "
                         + $"({_ctx.PathCorners.Length} waypoints).");
                 }
             }
@@ -226,7 +226,7 @@ namespace SO2RAccess
             // player is NOW near (the one-shot recalc above only saw the start crowd,
             // and the moving-NPC recalc below never fires for a stationary target).
             // Keeps the route around oncoming spectators BEFORE the player wedges.
-            if (_carverPool.ActiveCount > 0 && ModSettings.NpcAwarePathfindingEnabled
+            if (CarverPool.ActiveCount > 0 && ModSettings.NpcAwarePathfindingEnabled
                 && !_isAvoidingObstacle && _carveForceRecalcAt == 0f
                 && !_carveSuppressedForBlock)
             {
@@ -238,7 +238,7 @@ namespace SO2RAccess
                             allowPartial: true, isCounter: _ctx.AutoWalkIsCounter))
                     {
                         DebugLogger.LogState(
-                            $"NAV carve: periodic re-route around {_carverPool.ActiveCount} NPCs "
+                            $"NAV carve: periodic re-route around {CarverPool.ActiveCount} NPCs "
                             + $"({_ctx.PathCorners.Length} wp).");
                     }
                 }
@@ -351,8 +351,8 @@ namespace SO2RAccess
                 if (!_autoWalkArrived)
                 {
                     _autoWalkArrived     = true;
-                    NavigationHandler._staticIsAutoWalking = false;
-                    NavigationHandler._staticAutoWalkStickDir = Vector2.zero;
+                    InjectedInput.IsWalking = false;
+                    InjectedInput.Stick = Vector2.zero;
 
                     // Announce (and dump diagnostics) only on the FIRST catch of
                     // this walk. A wandering NPC re-enters the radius every few
@@ -384,7 +384,7 @@ namespace SO2RAccess
 
             // --- Approach phase ---
             _autoWalkArrived     = false;
-            NavigationHandler._staticIsAutoWalking = true;
+            InjectedInput.IsWalking = true;
 
             // --- Field map: waypoint-based approach ---
 
@@ -433,7 +433,7 @@ namespace SO2RAccess
                     // Walk toward the detour point.
                     Vector3 detourDir = new Vector3(
                         detourDx / detourDist, 0f, detourDz / detourDist);
-                    NavigationHandler._staticAutoWalkStickDir = NavigationHandler.WorldDirToCameraStick(detourDir);
+                    InjectedInput.Stick = NavigationHandler.WorldDirToCameraStick(detourDir);
                     NavigationHandler.UpdateCameraFollow(detourDir);
                     return;
                 }
@@ -460,7 +460,7 @@ namespace SO2RAccess
                 // first (smooth) and only fall back to the physical detour if carving
                 // is off/unavailable or we've already retried it a few times.
                 bool carveActive = ModSettings.NpcAwarePathfindingEnabled
-                    && _carverPool.ActiveCount > 0;
+                    && CarverPool.ActiveCount > 0;
                 if (carveActive && _carveWedgeRecalcs < MaxCarveWedgeRecalcs
                     && _ctx.Planner.CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget,
                            allowPartial: true, isCounter: _ctx.AutoWalkIsCounter))
@@ -471,7 +471,7 @@ namespace SO2RAccess
                     _fieldLastStuckCheckPos = playerPos;
                     _fieldStuckRecalcAttempted = false;
                     DebugLogger.LogState(
-                        $"NAV carve: hard wedge — re-routed around {_carverPool.ActiveCount} NPCs "
+                        $"NAV carve: hard wedge — re-routed around {CarverPool.ActiveCount} NPCs "
                         + $"({_ctx.PathCorners.Length} wp), carve-recalc {_carveWedgeRecalcs}.");
                 }
                 else if (_avoidanceAttempt >= MaxAvoidanceAttempts)
@@ -519,10 +519,10 @@ namespace SO2RAccess
                         // A NavMesh path that walks into a wall is a NavMesh that
                         // lies about this map. The breadcrumbs were really walked,
                         // so the rest of this walk trusts them first.
-                        if (!_ctx.LastPathFromTraversal && !_ctx.Planner._preferTraversalRoute
+                        if (!_ctx.LastPathFromTraversal && !_ctx.Planner.PreferTraversalRoute
                             && !_ctx.AutoWalkIsCounter && _ctx.Planner.UseTraversal())
                         {
-                            _ctx.Planner._preferTraversalRoute = true;
+                            _ctx.Planner.PreferTraversalRoute = true;
                             DebugLogger.LogState(
                                 "NAV field stuck on a NavMesh path: retrying on the recorded breadcrumb route.");
                         }
@@ -729,7 +729,7 @@ namespace SO2RAccess
 
             // Advance to the next waypoint if close enough to the current one.
             // Between chests each corner is really walked to, not cut (FieldRoutePlanner.Chests.cs).
-            bool exactCorner = _ctx.Planner._pathBentAroundChests && _ctx.PathCornerIndex < _ctx.PathCorners.Length - 1;
+            bool exactCorner = _ctx.Planner.PathBentAroundChests && _ctx.PathCornerIndex < _ctx.PathCorners.Length - 1;
             if (wpDist <= (exactCorner ? FieldRoutePlanner.ChestWaypointThreshold : WaypointArrivalThreshold))
             {
                 _ctx.PathCornerIndex++;
@@ -800,7 +800,7 @@ namespace SO2RAccess
 
                     // Normal targets: will be caught by arrival check next frame.
                     // Stop injecting to let the game settle the player naturally.
-                    NavigationHandler._staticAutoWalkStickDir = Vector2.zero;
+                    InjectedInput.Stick = Vector2.zero;
                     return;
                 }
                 waypoint = _ctx.PathCorners[_ctx.PathCornerIndex];
@@ -834,7 +834,7 @@ namespace SO2RAccess
                 Vector2 walkStick = NavigationHandler.WorldDirToCameraStick(moveDir);
                 if (ModSettings.WalkAssistEnabled)
                     walkStick *= _spatialSensor.LastSpeedScale; // slow while threading a wedge
-                NavigationHandler._staticAutoWalkStickDir = walkStick;
+                InjectedInput.Stick = walkStick;
 
                 // Camera follow: gently rotate camera to face the walking direction.
                 NavigationHandler.UpdateCameraFollow(moveDir);
@@ -873,7 +873,7 @@ namespace SO2RAccess
         /// Closes the holes cut around people. They serve a running walk only; left behind
         /// they make targets look unreachable, and a new map must never inherit them.
         /// </summary>
-        internal void RemoveCarvers() => _carverPool.DeactivateAll();
+        internal void RemoveCarvers() => CarverPool.DeactivateAll();
 
         /// <summary>The walk was cancelled: forgets everything about it.</summary>
         internal void ForgetWalk()

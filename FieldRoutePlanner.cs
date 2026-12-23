@@ -25,7 +25,7 @@ namespace SO2RAccess
         /// the player's own recorded walk goes round it. Cleared on walk start,
         /// resume and cancel.
         /// </summary>
-        internal bool _preferTraversalRoute;
+        internal bool PreferTraversalRoute;
 
         /// <summary>
         /// Max horizontal distance from a counter NPC at which the end of its
@@ -54,7 +54,7 @@ namespace SO2RAccess
             !_ctx.IsWorldmap && _ctx.Traversal != null && _ctx.Traversal.HasData
             // A trail walked over a then-inactive warp panel would later lead
             // straight across it while it is active (WarpMaze.Routing.cs).
-            && !_ctx.Warps._warpTwoColour
+            && !_ctx.Warps.WarpTwoColour
             // Recorded trails cross flower bridges and once-open barriers; the
             // island routes replace them there (FlowerPuzzle.Routes.cs).
             && !_ctx.Flowers.HasFlowerPuzzle;
@@ -68,7 +68,7 @@ namespace SO2RAccess
                 return _ctx.Worldmap.WorldmapModeRegionReachable(playerPos, targetPos);
 
             // Two-colour warp maps: active panels are walls (WarpMaze.Routing.cs).
-            if (_ctx.Warps._warpTwoColour)
+            if (_ctx.Warps.WarpTwoColour)
                 return _ctx.Warps.IsReachableAroundWarps(playerPos, targetPos);
 
             // Flower-bridge map: closed barriers are walls (FlowerPuzzle.Objects.cs).
@@ -167,9 +167,9 @@ namespace SO2RAccess
             if (ok)
             {
                 // A walk that only now has to leave the proven way says so.
-                if (_ctx.LastPathUnverified && _ctx.IsAutoWalking && !_unverifiedSpoken)
+                if (_ctx.LastPathUnverified && _ctx.IsAutoWalking && !UnverifiedSpoken)
                 {
-                    _unverifiedSpoken = true;
+                    UnverifiedSpoken = true;
                     ScreenReader.Say(Loc.Get("nav_guide_unverified_switch"), interrupt: false);
                 }
                 return true;
@@ -179,9 +179,9 @@ namespace SO2RAccess
             // found, the carved holes may have sealed the only lane. Retry once on the
             // un-carved mesh so NPC-aware pathing can never make a reachable target
             // unreachable — worst case equals the pre-carving behavior.
-            if (!_ctx.IsWorldmap && _ctx.Walker._carverPool.ActiveCount > 0 && !_ctx.Walker._carverPool.Suppressed)
+            if (!_ctx.IsWorldmap && _ctx.Walker.CarverPool.ActiveCount > 0 && !_ctx.Walker.CarverPool.Suppressed)
             {
-                _ctx.Walker._carverPool.Suppress(true);
+                _ctx.Walker.CarverPool.Suppress(true);
                 try
                 {
                     if (CalculateAndStorePathCore(playerPos, targetPos, allowPartial, isCounter))
@@ -191,12 +191,12 @@ namespace SO2RAccess
                         return true;
                     }
                 }
-                finally { _ctx.Walker._carverPool.Suppress(false); }
+                finally { _ctx.Walker.CarverPool.Suppress(false); }
             }
 
             // Last resort for a walk: every NavMesh route leaves the area
             // (FieldRoutePlanner.Exits.cs).
-            if (!_ctx.IsWorldmap && _breadcrumbsAfterExitRefusal && _ctx.LastPathBlockedByExit)
+            if (!_ctx.IsWorldmap && BreadcrumbsAfterExitRefusal && _ctx.LastPathBlockedByExit)
                 return TryBreadcrumbsAfterExitRefusal(playerPos, targetPos, isCounter);
             return false;
         }
@@ -216,7 +216,7 @@ namespace SO2RAccess
 
             // A chosen active warp panel: route to its edge, then onto it
             // (WarpMaze.Routing.cs).
-            if (_ctx.Warps._warpTwoColour && _ctx.Warps.ActiveWarpPanelAt(targetPos, out Vector3 warpCentre))
+            if (_ctx.Warps.WarpTwoColour && _ctx.Warps.ActiveWarpPanelAt(targetPos, out Vector3 warpCentre))
                 return _ctx.Warps.RouteOntoWarpPanel(playerPos, warpCentre, allowPartial);
 
             // A chosen flower bridge: to its near end, then straight across
@@ -234,7 +234,7 @@ namespace SO2RAccess
             _ctx.LastPathBlockedByExit = false;
             _ctx.LastPathBlockedByWarp = false;
             _ctx.LastPathBlockedByBarrier = false;
-            _pathBentAroundChests = false;
+            PathBentAroundChests = false;
             _ctx.LastPathWasPartial = false;
             _ctx.LastPathFromTraversal = false;
 
@@ -252,8 +252,8 @@ namespace SO2RAccess
                 corners = roomCorners;
             }
             // 0. After a stuck on a NavMesh path: the recorded route first, when
-            //    there is a proven one (see _preferTraversalRoute).
-            else if (_preferTraversalRoute && !isCounter && UseTraversal() &&
+            //    there is a proven one (see PreferTraversalRoute).
+            else if (PreferTraversalRoute && !isCounter && UseTraversal() &&
                 TryProvenTraversalRoute(playerPos, targetPos, out var tcPreferred))
             {
                 corners = tcPreferred;

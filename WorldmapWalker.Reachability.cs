@@ -39,16 +39,16 @@ namespace SO2RAccess
         /// volumes are excluded, as in the walk-target picker.
         /// </summary>
         internal readonly List<(FieldmapID fieldmapID, Vector3 position,
-            List<Collider> rings)> _wmMapjumpCache
+            List<Collider> rings)> WmMapjumpCache
             = new List<(FieldmapID, Vector3, List<Collider>)>();
 
-        /// <summary>Rebuilds <see cref="_wmMapjumpCache"/> with a single
+        /// <summary>Rebuilds <see cref="WmMapjumpCache"/> with a single
         /// scene scan. Failures leave the cache empty (verdicts degrade to
         /// Unknown → reachable).</summary>
         internal void RefreshWmMapjumpCache()
         {
-            _wmMapjumpCache.Clear();
-            _wmMapjumpCache.AddRange(WorldmapMapjumps.CollectAll());
+            WmMapjumpCache.Clear();
+            WmMapjumpCache.AddRange(WorldmapMapjumps.CollectAll());
         }
 
         /// <summary>
@@ -60,13 +60,13 @@ namespace SO2RAccess
         /// </summary>
         internal void EnsureWmMapjumpCache(string context)
         {
-            if (WorldmapMapjumps.IsUsable(_wmMapjumpCache)) return;
-            string was = _wmMapjumpCache.Count == 0 ? "empty" : "stale (destroyed colliders after a scene change)";
+            if (WorldmapMapjumps.IsUsable(WmMapjumpCache)) return;
+            string was = WmMapjumpCache.Count == 0 ? "empty" : "stale (destroyed colliders after a scene change)";
             RefreshWmMapjumpCache();
             DebugLogger.LogState(
                 $"NAV WM mapjump cache was {was} at {context} — rescanned: " +
-                $"{_wmMapjumpCache.Count} map jumps" +
-                (WorldmapMapjumps.IsUsable(_wmMapjumpCache) ? "" : " (still unusable — town colliders not spawned yet?)") + ".");
+                $"{WmMapjumpCache.Count} map jumps" +
+                (WorldmapMapjumps.IsUsable(WmMapjumpCache) ? "" : " (still unusable — town colliders not spawned yet?)") + ".");
         }
 
         /// <summary>
@@ -142,7 +142,7 @@ namespace SO2RAccess
         private List<Collider> GetCachedRingsForLocation(Vector3 locationPos, LocalityID locality)
         {
             var rings = new List<Collider>();
-            var gates = _wmMapjumpCache.ConvertAll(g => (g.fieldmapID, g.position));
+            var gates = WmMapjumpCache.ConvertAll(g => (g.fieldmapID, g.position));
             var entrances = WorldmapMapjumps.FindEntrances(gates, locationPos, locality, out float nearestDist);
             if (entrances.Count == 0) return rings;
             if (nearestDist > WmReachMaxTriggerDistance)
@@ -153,7 +153,7 @@ namespace SO2RAccess
                     "— not its entrance, verdict stays Unknown.");
                 return rings;
             }
-            foreach (int i in entrances) rings.AddRange(_wmMapjumpCache[i].rings);
+            foreach (int i in entrances) rings.AddRange(WmMapjumpCache[i].rings);
             return rings;
         }
 

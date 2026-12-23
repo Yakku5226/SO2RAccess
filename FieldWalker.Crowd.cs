@@ -24,8 +24,8 @@ namespace SO2RAccess
             _walkBestApproach        = float.MaxValue;
             _carveSuppressedForBlock = false;
             _blockCommitDeadline     = 0f;
-            _ctx.Planner._preferTraversalRoute    = false;
-            _carverPool.Suppress(false);
+            _ctx.Planner.PreferTraversalRoute    = false;
+            CarverPool.Suppress(false);
         }
 
         /// <summary>
@@ -219,7 +219,7 @@ namespace SO2RAccess
                         $"bestApproach={_walkBestApproach:F1}m (no improvement). " +
                         "Suppressing carvers, committing to the direct route.");
 
-                    _carverPool.Suppress(true);
+                    CarverPool.Suppress(true);
                     _carveSuppressedForBlock = true;
                     _blockCommitDeadline = Time.time + BlockCommitTimeout;
                     _pathFirstLegValid = false; // committed; stop reversal tracking
@@ -252,11 +252,11 @@ namespace SO2RAccess
         {
             if (_ctx.IsWorldmap || !ModSettings.NpcAwarePathfindingEnabled)
             {
-                if (_carverPool.ActiveCount > 0) _carverPool.DeactivateAll();
+                if (CarverPool.ActiveCount > 0) CarverPool.DeactivateAll();
                 return;
             }
 
-            if (_carverPool.Suppressed) return; // positions would be ignored
+            if (CarverPool.Suppressed) return; // positions would be ignored
 
             // Always throttled, also while no NPC is near: the scan covers the
             // whole scene. A walk starts with the timer full, so the first
@@ -266,7 +266,7 @@ namespace SO2RAccess
             _carveRefreshTimer = 0f;
 
             GatherCarveTargets(playerPos, _carveScratch);
-            _carverPool.SetPositions(_carveScratch);
+            CarverPool.SetPositions(_carveScratch);
         }
 
         /// <summary>

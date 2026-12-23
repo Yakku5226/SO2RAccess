@@ -46,7 +46,7 @@ namespace SO2RAccess
         /// </summary>
         internal void SaveWorldmapResume()
         {
-            _wmResumeActive = true;
+            WmResumeActive = true;
             // A blip right after a battle resume is the post-battle return
             // settling, not a new interruption — keep the battle credit.
             _wmResumeBattleSeen =
@@ -72,7 +72,7 @@ namespace SO2RAccess
         /// <summary>Drops a pending world map resume.</summary>
         internal void ClearWorldmapResume()
         {
-            _wmResumeActive = false;
+            WmResumeActive = false;
             _wmResumeBattleSeen = false;
             _wmResumeFreeTimer = 0f;
             _wmResumeTransform = null;
@@ -171,7 +171,7 @@ namespace SO2RAccess
             // entrance), NOT the town-centre symbol — a centre-aimed resume
             // always collapses to a wall-hugging floor route (2026-07-10).
             Vector3 resumeGoal = _ctx.AutoWalkCategoryIndex == CAT_LOCATION
-                ? _wmPathGoal : _ctx.AutoWalkTarget;
+                ? WmPathGoal : _ctx.AutoWalkTarget;
 
             var player = fm.GetControlPlayer();
             if (player == null)
@@ -198,12 +198,12 @@ namespace SO2RAccess
             _wmStuckTimer = 0f;
             _wmLastStuckCheckPos = playerPos;
             _wmDiagTimer = 0f;
-            // _wmBlockedPositions is kept so the walk remembers previously stuck
+            // WmBlockedPositions is kept so the walk remembers previously stuck
             // areas; planning the route has reset _wmRecalcCount.
             ScreenReader.Say(Loc.Get("nav_autowalk_resuming", _ctx.AutoWalkLabel));
             DebugLogger.LogState(
                 $"NAV auto-walk resumed. target={_ctx.AutoWalkLabel} " +
-                $"waypoints={_wmPathWaypoints?.Length ?? 0}");
+                $"waypoints={WmPathWaypoints?.Length ?? 0}");
         }
     }
 }

@@ -64,7 +64,7 @@ namespace SO2RAccess
         /// <summary>On foot, the walk target sits this far in front of the parked mount.</summary>
         private const float PsynardApproachOffset = 3f;
 
-        internal bool    _flyActive;
+        internal bool    FlyActive;
         private Vector3 _flyTarget;
         private string  _flyLabel;
         private float   _flyDiagTimer;
@@ -77,10 +77,6 @@ namespace SO2RAccess
         /// <summary>Current steering phase ("turn", "arc", "standoff"), logged on change.</summary>
         private string  _flyPhase;
 
-        /// <summary>True while a mounted flight is being driven; set for the input patches.</summary>
-        internal static bool _staticIsAutoFlying;
-        /// <summary>True while the flight wants the boost button held (input prefix answers it).</summary>
-        internal static bool _staticFlyBoost;
         // --------------------------------------------------------------------
         // Auto-fly
         // --------------------------------------------------------------------
@@ -113,7 +109,7 @@ namespace SO2RAccess
             _ctx.Worldmap.ClearWorldmapResume();
             CloseListForFlight();
 
-            _flyActive      = true;
+            FlyActive      = true;
             _flyTarget      = target;
             _flyLabel       = item.Label;
             _flyDiagTimer   = 0f;
@@ -122,10 +118,10 @@ namespace SO2RAccess
             _flyBestDist    = float.MaxValue;
             _flyBestDistTime = Time.time;
             _flyPhase       = null;
-            _staticIsAutoFlying = true;
-            _staticFlyBoost = false;
-            NavigationHandler._staticIsAutoWalking = true;   // the stick postfixes inject only while this is set
-            NavigationHandler._staticCameraStickX  = 0f;     // the mount's camera task follows on its own
+            InjectedInput.IsFlying = true;
+            InjectedInput.FlyBoost = false;
+            InjectedInput.IsWalking = true;   // the stick postfixes inject only while this is set
+            InjectedInput.CameraX  = 0f;     // the mount's camera task follows on its own
 
             float dist = HorizontalDistance(mountPos, target);
             // Flight milestones are always-on log lines (like [WMReach]); the
@@ -148,7 +144,7 @@ namespace SO2RAccess
         /// </summary>
         internal void UpdateAutoFly()
         {
-            if (!_flyActive) return;
+            if (!FlyActive) return;
 
             if (!FieldState.IsRidingPsynard())
             {
@@ -167,7 +163,7 @@ namespace SO2RAccess
                     CancelAutoFly();
                     return;
                 }
-                NavigationHandler._staticAutoWalkStickDir = Vector2.zero;
+                InjectedInput.Stick = Vector2.zero;
                 return;
             }
             _flyFieldFreeFailCount = 0;
@@ -301,8 +297,8 @@ namespace SO2RAccess
                     (phase == "standoff" ? ", target inside the turning circle" : "") + ").");
                 _flyPhase = phase;
             }
-            NavigationHandler._staticAutoWalkStickDir = stick;
-            _staticFlyBoost = boost;
+            InjectedInput.Stick = stick;
+            InjectedInput.FlyBoost = boost;
 
             // Blocked: the closest approach so far stops improving (robust to the
             // standoff detour and to orbits, which a position window is not).
@@ -353,14 +349,14 @@ namespace SO2RAccess
         /// </summary>
         public void CancelAutoFly()
         {
-            if (!_flyActive) return;
-            _flyActive = false;
+            if (!FlyActive) return;
+            FlyActive = false;
             _flyLabel  = null;
-            _staticIsAutoFlying = false;
-            _staticFlyBoost = false;
-            NavigationHandler._staticIsAutoWalking = false;
-            NavigationHandler._staticAutoWalkStickDir = Vector2.zero;
-            NavigationHandler._staticCameraStickX = 0f;
+            InjectedInput.IsFlying = false;
+            InjectedInput.FlyBoost = false;
+            InjectedInput.IsWalking = false;
+            InjectedInput.Stick = Vector2.zero;
+            InjectedInput.CameraX = 0f;
         }
 
         /// <summary>Spoken cancel for the deliberate paths (walk key, menu open).</summary>

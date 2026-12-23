@@ -226,7 +226,7 @@ namespace SO2RAccess
 
                 FieldmapID previous = _ctx.FieldmapID;
                 _ctx.FieldmapID = current;
-                _ctx.Planner._chestBoxesReadAt = float.MinValue; // other map, other chests
+                _ctx.Planner.ChestBoxesReadAt = float.MinValue; // other map, other chests
 
                 // The background nav list belongs to the old map — drop it so
                 // the next modeless key rebuilds for this one (belt-and-braces

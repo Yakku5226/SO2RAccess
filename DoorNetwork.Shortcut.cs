@@ -306,7 +306,7 @@ namespace SO2RAccess
                 $"covered={covered}/{doorway.Points.Count} " +
                 (sides == null ? "sides=none" : $"sides=({sides.A.x:F1},{sides.A.z:F1})/({sides.B.x:F1},{sides.B.z:F1})") +
                 $" wall={closed}{(held ? " (state from before the scene reload)" : "")}";
-            _colourDoors.Add(door);
+            ColourDoors.Add(door);
         }
 
         /// <summary>Lists a marker none of whose boxes stands in a walkable place: an open door.</summary>
@@ -326,7 +326,7 @@ namespace SO2RAccess
                 _shortcutCentres[name] = centre;
             }
             string key = "shortcut:" + name;
-            _colourDoors.Add(new ColourDoor
+            ColourDoors.Add(new ColourDoor
             {
                 Key      = key,
                 Position = centre,

@@ -166,7 +166,7 @@ namespace SO2RAccess
             WorldmapPathfinder.GetStartRegionIds(
                 playerPos, travelMode, playerRegions);
             _ctx.Worldmap.RefreshWmMapjumpCache();
-            if (_ctx.Worldmap._wmMapjumpCache.Count == 0)
+            if (_ctx.Worldmap.WmMapjumpCache.Count == 0)
                 DebugLogger.LogState(
                     "NAV WM list build: mapjump scan found no map jumps (right after a map " +
                     "load the town colliders may not exist yet) — reachability verdicts fail " +
@@ -273,8 +273,8 @@ namespace SO2RAccess
                             label);
                     }
                     // Walks carry the plain label, the list the marked one: both must be known.
-                    WorldmapWalker._placeNameByLabel[label] = TextUtil.StripTags(name).Trim();
-                    WorldmapWalker._placeNameByLabel[plainLabel] = WorldmapWalker._placeNameByLabel[label];
+                    WorldmapWalker.PlaceNameByLabel[label] = TextUtil.StripTags(name).Trim();
+                    WorldmapWalker.PlaceNameByLabel[plainLabel] = WorldmapWalker.PlaceNameByLabel[label];
                     MelonLoader.MelonLogger.Msg(
                         $"[WMReach] {name}: {verdict} ({travelMode}) — " +
                         $"{reachReason}");

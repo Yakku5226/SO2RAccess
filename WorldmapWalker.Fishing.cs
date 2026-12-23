@@ -20,7 +20,7 @@ namespace SO2RAccess
         /// verified cell, and the game's ~5 m forward probe can miss from there, so
         /// the player creeps onto the exact stand first.
         /// </summary>
-        internal bool _wmFishCreepActive;
+        internal bool WmFishCreepActive;
 
         /// <summary>Wall-clock deadline ending the creep toward the stand.</summary>
         private float _wmFishCreepDeadline;
@@ -144,7 +144,7 @@ namespace SO2RAccess
         /// <summary>Starts the creep onto the stand once the walk is within the arrival radius.</summary>
         private void BeginFishCreep(FieldPlayer player, Vector3 playerPos, float targetDist)
         {
-            _wmFishCreepActive   = true;
+            WmFishCreepActive   = true;
             _wmFishCreepDeadline = Time.time + WmFishCreepMaxSeconds;
             _wmFishCreepStart    = playerPos;
             _wmFishHoldUntil     = 0f;
@@ -270,8 +270,8 @@ namespace SO2RAccess
         /// <summary>Keeps the walk's input ownership but pushes nothing, so the player stands still.</summary>
         private void ReleaseStick()
         {
-            NavigationHandler._staticIsAutoWalking = true;
-            NavigationHandler._staticAutoWalkStickDir = Vector2.zero;
+            InjectedInput.IsWalking = true;
+            InjectedInput.Stick = Vector2.zero;
         }
 
         /// <summary>Step two: from the stand on toward the baked water point.</summary>
@@ -445,8 +445,8 @@ namespace SO2RAccess
         /// <summary>Slow stick push along a flat unit direction.</summary>
         private void CreepDirection(Vector3 dir)
         {
-            NavigationHandler._staticIsAutoWalking = true;
-            NavigationHandler._staticAutoWalkStickDir = NavigationHandler.WorldDirToCameraStick(dir) * WmFishCreepSpeedScale;
+            InjectedInput.IsWalking = true;
+            InjectedInput.Stick = NavigationHandler.WorldDirToCameraStick(dir) * WmFishCreepSpeedScale;
         }
 
         #endregion

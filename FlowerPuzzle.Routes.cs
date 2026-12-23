@@ -89,7 +89,7 @@ namespace SO2RAccess
         {
             var roads = new List<int>();
             if (corners == null || !HasFlowerPuzzle) return roads;
-            foreach (var bridge in _flowerBridges)
+            foreach (var bridge in FlowerBridges)
                 if (FieldRoutePlanner.RouteTouches(corners, p => InsideBridgeSpan(bridge, p)))
                     roads.Add(bridge.Road);
             return roads;
@@ -116,10 +116,10 @@ namespace SO2RAccess
         /// </summary>
         private bool EnsureIslands()
         {
-            if (!HasFlowerPuzzle || _flowerBridges.Count == 0) return false;
+            if (!HasFlowerPuzzle || FlowerBridges.Count == 0) return false;
             float now = Time.unscaledTime;
-            bool settled = _islandsBuiltAt >= _ctx.Walls._puzzleCarveChangedAt + PuzzleWalls.CarveSettleTime;
-            if (_islandsKey == _ctx.Walls._carvedBarrierKey
+            bool settled = _islandsBuiltAt >= _ctx.Walls.PuzzleCarveChangedAt + PuzzleWalls.CarveSettleTime;
+            if (_islandsKey == _ctx.Walls.CarvedBarrierKey
                 && (settled || now - _islandsBuiltAt < IslandRebuildInterval))
                 return true;
 
@@ -130,7 +130,7 @@ namespace SO2RAccess
             _islandOfPoint.Clear();
             _islandOfPlayer.Clear();
             var summary = new List<string>();
-            foreach (var bridge in _flowerBridges)
+            foreach (var bridge in FlowerBridges)
             {
                 Vector3 a = SnapFlowerPoint(bridge.EndA);
                 Vector3 b = SnapFlowerPoint(bridge.EndB);
@@ -139,10 +139,10 @@ namespace SO2RAccess
                 _bridgeIslands[bridge.Road] = islands;
                 summary.Add($"{bridge.Road}:{islands[0]}-{islands[1]}");
             }
-            _islandsKey = _ctx.Walls._carvedBarrierKey;
+            _islandsKey = _ctx.Walls.CarvedBarrierKey;
             _islandsBuiltAt = now;
             DebugLogger.LogState(
-                $"NAV:FLOWER islands {(now >= _ctx.Walls._puzzleCarveChangedAt + PuzzleWalls.CarveSettleTime ? "settled" : "provisional")}: " +
+                $"NAV:FLOWER islands {(now >= _ctx.Walls.PuzzleCarveChangedAt + PuzzleWalls.CarveSettleTime ? "settled" : "provisional")}: " +
                 $"{_islandReps.Count} island(s), bridge road:island-island [{string.Join(" ", summary)}].");
             return true;
         }
@@ -364,7 +364,7 @@ namespace SO2RAccess
         internal bool TryFinishCrossing(Vector3 playerPos, Vector3 targetPos, bool allowPartial)
         {
             if (!HasFlowerPuzzle || !EnsureIslands()) return false;
-            foreach (var bridge in _flowerBridges)
+            foreach (var bridge in FlowerBridges)
             {
                 if (!InsideBridgeSpan(bridge, playerPos)) continue;
                 if (!_bridgeEndsSnapped.TryGetValue(bridge.Road, out var ends)) return false;

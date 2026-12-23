@@ -22,7 +22,7 @@ namespace SO2RAccess
         /// </summary>
         internal void SaveFieldResume()
         {
-            _fieldResumePending       = true;
+            FieldResumePending       = true;
             _fieldResumeBattleSeen    = false;
             _fieldResumeFreeTimer     = 0f;
             _fieldResumeTarget        = _ctx.AutoWalkTarget;
@@ -42,7 +42,7 @@ namespace SO2RAccess
         /// <summary>Clears a pending field resume without resuming.</summary>
         internal void ClearFieldResume()
         {
-            _fieldResumePending    = false;
+            FieldResumePending    = false;
             _fieldResumeBattleSeen = false;
             _fieldResumeFreeTimer  = 0f;
             _fieldResumeTransform  = null;

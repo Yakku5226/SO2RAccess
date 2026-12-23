@@ -330,7 +330,7 @@ namespace SO2RAccess
         /// symbol). Stuck-recalcs and battle resumes MUST re-plan to this —
         /// re-planning to the centre sends every re-route INTO the town
         /// walls (proven by goal-cell logs, 2026-07-10).</summary>
-        internal Vector3 _wmPathGoal;
+        internal Vector3 WmPathGoal;
 
         /// <summary>
         /// True when the route ACCEPTED by the last successful
@@ -340,7 +340,7 @@ namespace SO2RAccess
         /// (WorldmapPathfinder.LastPathUsedFloorTier reflects only the LAST
         /// FindPath call, which may be a dropped re-plan.)
         /// </summary>
-        internal bool _wmLastRouteFloorTier;
+        internal bool WmLastRouteFloorTier;
 
         /// <summary>
         /// Plans a world map route with the grid pathfinder and stores it. Falls back
@@ -349,11 +349,11 @@ namespace SO2RAccess
         internal bool WorldmapCalculateAndStorePath(Vector3 playerPos, Vector3 targetPos,
             bool keepBlockedPositions = false, bool skipComfortTier = false)
         {
-            _wmPathGoal = targetPos;
-            _wmLastRouteFloorTier = false;
+            WmPathGoal = targetPos;
+            WmLastRouteFloorTier = false;
             _wmRecalcCount = 0;
             if (!keepBlockedPositions)
-                _wmBlockedPositions.Clear();
+                WmBlockedPositions.Clear();
 
             // The travel mode is queried at every path computation (walk
             // start, battle resume, mid-walk recalcs) so mounting or
@@ -379,7 +379,7 @@ namespace SO2RAccess
             {
                 var path = WorldmapPathfinder.FindPath(aStarStart,
                     WmRouteGoals(targetPos), mode,
-                    _wmBlockedPositions.Count > 0 ? _wmBlockedPositions : null,
+                    WmBlockedPositions.Count > 0 ? WmBlockedPositions : null,
                     skipComfortTier: skipComfortTier);
                 bool pathFloorTier = WorldmapPathfinder.LastPathUsedFloorTier;
                 // Marking obstacles only removes cells, so a comfort search that
@@ -466,7 +466,7 @@ namespace SO2RAccess
                             {
                                 if (col != null && !col.isTrigger)
                                 {
-                                    _wmBlockedPositions.Add(path[i]);
+                                    WmBlockedPositions.Add(path[i]);
                                     break;
                                 }
                             }
@@ -536,7 +536,7 @@ namespace SO2RAccess
                     // re-failing the comfort tier).
                     bestPath = WorldmapPathfinder.FindPath(aStarStart,
                         WmRouteGoals(targetPos), mode,
-                        _wmBlockedPositions.Count > 0 ? _wmBlockedPositions : null,
+                        WmBlockedPositions.Count > 0 ? WmBlockedPositions : null,
                         skipComfortTier: bestPathFloorTier);
                     bestPathFloorTier = WorldmapPathfinder.LastPathUsedFloorTier;
                     if (bestPath != null)
@@ -572,8 +572,8 @@ namespace SO2RAccess
 
             if (bestPath != null && bestPath.Length > 0)
             {
-                _wmLastRouteFloorTier = bestPathFloorTier;
-                _wmPathGoal = targetPos;
+                WmLastRouteFloorTier = bestPathFloorTier;
+                WmPathGoal = targetPos;
                 if (HorizontalDistance(targetPos, nominalTarget) > 0.01f)
                     DebugLogger.LogState(
                         $"NAV WM goal set: the cheapest route ends at ring " +
@@ -581,7 +581,7 @@ namespace SO2RAccess
                         $"nearest-by-air ({nominalTarget.x:F1}," +
                         $"{nominalTarget.z:F1}).");
 
-                _wmPathWaypoints = bestPath;
+                WmPathWaypoints = bestPath;
                 _wmPathIndex = 0;
 
                 // Diagnostic: log first 10 waypoints to verify path direction.
@@ -640,7 +640,7 @@ namespace SO2RAccess
                 DebugLogger.LogState(
                     "NAV worldmap: no grid path but target is close " +
                     $"({fbDist:F1}m). Using straight-line fallback.");
-                _wmPathWaypoints = new Vector3[] { targetPos };
+                WmPathWaypoints = new Vector3[] { targetPos };
                 _wmPathIndex = 0;
             }
 
@@ -698,7 +698,7 @@ namespace SO2RAccess
                             out Collider blocker, out _, out _))
                         continue;
 
-                    if (WorldmapMapjumps.IsGatePinch(_wmMapjumpCache, path[i], blocker, out string why))
+                    if (WorldmapMapjumps.IsGatePinch(WmMapjumpCache, path[i], blocker, out string why))
                     {
                         forgiven++;
                         if (forgiven <= 2)
@@ -709,7 +709,7 @@ namespace SO2RAccess
                         continue;
                     }
                     wedges++;
-                    if (markBlocked) _wmBlockedPositions.Add(path[i]);
+                    if (markBlocked) WmBlockedPositions.Add(path[i]);
                     if (wedges <= 4)
                     {
                         DebugLogger.LogState(
@@ -724,7 +724,7 @@ namespace SO2RAccess
                 DebugLogger.LogState(
                     $"NAV WM route sweep: {wedges} wedges, {forgiven} gate pinch segments forgiven " +
                     $"(within {WorldmapMapjumps.RingWedgeMeters:F0} m of an entrance ring)" +
-                    (_wmMapjumpCache.Count == 0 ? " — ring cache EMPTY, nothing forgivable" : "") + ".");
+                    (WmMapjumpCache.Count == 0 ? " — ring cache EMPTY, nothing forgivable" : "") + ".");
             return wedges;
         }
     }

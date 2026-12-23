@@ -83,15 +83,15 @@ namespace SO2RAccess
         /// cave mouth / rocky pinch). Drives precise + slow waypoint following. Refreshed
         /// by <see cref="UpdateTightTerrain"/> every <see cref="WmTightProbeIntervalFrames"/>.
         /// </summary>
-        internal bool _wmTightTerrain;
+        internal bool WmTightTerrain;
 
         /// <summary>Frame counter throttling the tight-terrain wall probe.</summary>
         internal int _wmTightProbeCounter;
 
         /// <summary>Waypoints from CalcHeight-based A* pathfinder.</summary>
-        internal Vector3[] _wmPathWaypoints;
+        internal Vector3[] WmPathWaypoints;
 
-        /// <summary>Current index into _wmPathWaypoints.</summary>
+        /// <summary>Current index into WmPathWaypoints.</summary>
         private int _wmPathIndex;
 
         /// <summary>Number of path recalculations attempted for the current auto-walk.</summary>
@@ -102,7 +102,7 @@ namespace SO2RAccess
         /// invisible to CalcHeight. Passed to WorldmapPathfinder on recalculation
         /// so the A* routes around these areas.
         /// </summary>
-        internal List<Vector3> _wmBlockedPositions = new List<Vector3>();
+        internal List<Vector3> WmBlockedPositions = new List<Vector3>();
 
         /// <summary>Maximum recalculation attempts before giving up.</summary>
         private const int WmMaxRecalcAttempts = 5;
@@ -113,7 +113,7 @@ namespace SO2RAccess
         #region Battle Resume State
 
         /// <summary>True when auto-walk was interrupted by battle and should resume.</summary>
-        internal bool _wmResumeActive;
+        internal bool WmResumeActive;
 
         /// <summary>Saved target position for battle resume.</summary>
         private Vector3 _wmResumeTarget;
@@ -172,7 +172,7 @@ namespace SO2RAccess
         /// Consecutive frames that IsFieldFree returned false on the world map.
         /// Used to tolerate brief terrain transition events without cancelling auto-walk.
         /// </summary>
-        internal int _wmFieldFreeFailCount;
+        internal int WmFieldFreeFailCount;
 
         #endregion
 
@@ -227,9 +227,9 @@ namespace SO2RAccess
                     FieldPromptHandler.FishPromptShowing &&
                     // The creep / shore search left the stand on purpose (a remembered
                     // bubble can lie farther out), so any bubble during it is the arrival.
-                    (targetDist <= WmFishBubbleArrivalMeters || _wmFishCreepActive))
+                    (targetDist <= WmFishBubbleArrivalMeters || WmFishCreepActive))
                 {
-                    _wmFishCreepActive = false;
+                    WmFishCreepActive = false;
                     _ctx.Nav.StopAutoWalk();
                     _ctx.Nav.AnnounceArrival(Loc.Get("nav_autowalk_arrived", _ctx.AutoWalkLabel));
                     DebugLogger.LogState(
@@ -243,7 +243,7 @@ namespace SO2RAccess
                 // the arrival gate because creeping toward the water can move
                 // AWAY from the stand target. Success exits via the
                 // FishPromptShowing branch above.
-                if (_wmFishCreepActive)
+                if (WmFishCreepActive)
                 {
                     UpdateFishCreep(player, playerPos);
                     return;
@@ -293,7 +293,7 @@ namespace SO2RAccess
             }
 
             // --- Movement phase: follow CalcHeight A* waypoints ---
-            NavigationHandler._staticIsAutoWalking = true;
+            InjectedInput.IsWalking = true;
 
             // Refresh tight-terrain state (near obstacle walls?) before stuck-recovery
             // and movement use it. Throttled internally.
@@ -312,19 +312,19 @@ namespace SO2RAccess
                     // current waypoint via native wall sliding. Check if any
                     // future waypoint is nearby and skip to it.
                     bool skippedAhead = false;
-                    if (_wmPathWaypoints != null &&
-                        _wmPathIndex < _wmPathWaypoints.Length - 1)
+                    if (WmPathWaypoints != null &&
+                        _wmPathIndex < WmPathWaypoints.Length - 1)
                     {
                         int maxSkip = Math.Min(WmSkipAheadLookahead,
-                            _wmPathWaypoints.Length - _wmPathIndex - 1);
+                            WmPathWaypoints.Length - _wmPathIndex - 1);
                         // In tight terrain, only hop to an immediately-adjacent waypoint —
                         // a longer jump would aim the stick metres ahead, straight through
                         // the rock the skipped waypoints were routing around.
-                        float skipMax = _wmTightTerrain
+                        float skipMax = WmTightTerrain
                             ? WmTightSkipAheadMaxDist : WmSkipAheadMaxDist;
                         for (int skip = 1; skip <= maxSkip; skip++)
                         {
-                            Vector3 futureWp = _wmPathWaypoints[_wmPathIndex + skip];
+                            Vector3 futureWp = WmPathWaypoints[_wmPathIndex + skip];
                             float skipDx = futureWp.x - playerPos.x;
                             float skipDz = futureWp.z - playerPos.z;
                             float skipDist = Mathf.Sqrt(skipDx * skipDx + skipDz * skipDz);
@@ -353,14 +353,14 @@ namespace SO2RAccess
                         // Record the blocked area so the pathfinder avoids it.
                         // Mark both the player position AND the current waypoint —
                         // the obstacle is somewhere between them.
-                        _wmBlockedPositions.Add(playerPos);
-                        if (_wmPathWaypoints != null && _wmPathIndex < _wmPathWaypoints.Length)
-                            _wmBlockedPositions.Add(_wmPathWaypoints[_wmPathIndex]);
+                        WmBlockedPositions.Add(playerPos);
+                        if (WmPathWaypoints != null && _wmPathIndex < WmPathWaypoints.Length)
+                            WmBlockedPositions.Add(WmPathWaypoints[_wmPathIndex]);
                         DebugLogger.LogState(
                             $"NAV worldmap: stuck (moved {Mathf.Sqrt(movedSq):F1}). " +
                             $"Marking ({playerPos.x:F1},{playerPos.z:F1}) as blocked. " +
                             $"Recalculating path (attempt {_wmRecalcCount}, " +
-                            $"{_wmBlockedPositions.Count} blocked zones).");
+                            $"{WmBlockedPositions.Count} blocked zones).");
 
                         LogStuckSurroundings(playerPos);
 
@@ -379,25 +379,25 @@ namespace SO2RAccess
                         // Mode re-queried per recalc: dismounting mid-walk
                         // makes the next recalc re-plan on the foot lane.
                         // Recalc goal: locations MUST re-plan to the stored
-                        // ring point (_wmPathGoal), never the town-centre
+                        // ring point (WmPathGoal), never the town-centre
                         // symbol — the centre sits INSIDE the walls, so a
                         // centre-aimed re-plan always collapses to a
                         // wall-hugging floor route (proven by goal-cell
                         // clearance logs, 2026-07-10).
                         Vector3 recalcGoal =
                             _ctx.AutoWalkCategoryIndex == CAT_LOCATION
-                                ? _wmPathGoal : _ctx.AutoWalkTarget;
+                                ? WmPathGoal : _ctx.AutoWalkTarget;
                         var newPath = WorldmapPathfinder.FindPath(
                             playerPos, WmRouteGoals(recalcGoal),
                             WorldmapTravel.CurrentMode(),
-                            _wmBlockedPositions);
+                            WmBlockedPositions);
                         if (newPath != null && newPath.Length > 0)
                         {
-                            _wmPathWaypoints = newPath;
+                            WmPathWaypoints = newPath;
                             _wmPathIndex = 0;
                             // The re-plan may end on another ring point.
                             if (_ctx.AutoWalkCategoryIndex == CAT_LOCATION)
-                                _wmPathGoal = newPath[newPath.Length - 1];
+                                WmPathGoal = newPath[newPath.Length - 1];
                             _wmLastStuckCheckPos = playerPos;
                             _wmStuckTimer = 0f;
                             DebugLogger.LogState(
@@ -433,7 +433,7 @@ namespace SO2RAccess
             }
 
             // --- Waypoint following ---
-            if (_wmPathWaypoints == null || _wmPathWaypoints.Length == 0)
+            if (WmPathWaypoints == null || WmPathWaypoints.Length == 0)
             {
                 // No path — fall back to straight line toward target.
                 Vector3 fallbackDir = new Vector3(
@@ -445,18 +445,18 @@ namespace SO2RAccess
             // Advance past reached waypoints. Use tighter threshold when
             // consecutive waypoints are close (narrow CharaWall gaps) so the
             // player follows clearance-adjusted waypoints precisely.
-            while (_wmPathIndex < _wmPathWaypoints.Length)
+            while (_wmPathIndex < WmPathWaypoints.Length)
             {
-                Vector3 wp = _wmPathWaypoints[_wmPathIndex];
+                Vector3 wp = WmPathWaypoints[_wmPathIndex];
                 float wpDx = wp.x - playerPos.x;
                 float wpDz = wp.z - playerPos.z;
                 float wpDist = Mathf.Sqrt(wpDx * wpDx + wpDz * wpDz);
 
                 // Check if next waypoint is close — indicates a narrow gap.
                 float threshold = WmWaypointArrivalThreshold;
-                if (_wmPathIndex + 1 < _wmPathWaypoints.Length)
+                if (_wmPathIndex + 1 < WmPathWaypoints.Length)
                 {
-                    Vector3 next = _wmPathWaypoints[_wmPathIndex + 1];
+                    Vector3 next = WmPathWaypoints[_wmPathIndex + 1];
                     float nextDx = next.x - wp.x;
                     float nextDz = next.z - wp.z;
                     float nextDist = Mathf.Sqrt(nextDx * nextDx + nextDz * nextDz);
@@ -473,7 +473,7 @@ namespace SO2RAccess
             }
 
             // All waypoints consumed — head straight for target.
-            if (_wmPathIndex >= _wmPathWaypoints.Length)
+            if (_wmPathIndex >= WmPathWaypoints.Length)
             {
                 Vector3 dirToTarget = targetDist > 0.01f
                     ? new Vector3(targetDx / targetDist, 0f, targetDz / targetDist)
@@ -483,7 +483,7 @@ namespace SO2RAccess
             }
 
             // Walk toward current waypoint.
-            Vector3 currentWp = _wmPathWaypoints[_wmPathIndex];
+            Vector3 currentWp = WmPathWaypoints[_wmPathIndex];
             float cwDx = currentWp.x - playerPos.x;
             float cwDz = currentWp.z - playerPos.z;
             float cwDist = Mathf.Sqrt(cwDx * cwDx + cwDz * cwDz);
@@ -501,10 +501,10 @@ namespace SO2RAccess
             {
                 _wmDiagTimer = 0f;
                 DebugLogger.LogState(
-                    $"NAV WM: wp={_wmPathIndex}/{_wmPathWaypoints.Length} " +
+                    $"NAV WM: wp={_wmPathIndex}/{WmPathWaypoints.Length} " +
                     $"wpDist={cwDist:F1} targetDist={targetDist:F1} " +
-                    $"tight={_wmTightTerrain} " +
-                    $"speed={(_wmTightTerrain ? WmTightSpeedScale : 1f):F2} " +
+                    $"tight={WmTightTerrain} " +
+                    $"speed={(WmTightTerrain ? WmTightSpeedScale : 1f):F2} " +
                     $"pos=({playerPos.x:F1},{playerPos.y:F1},{playerPos.z:F1})");
             }
         }
@@ -519,13 +519,13 @@ namespace SO2RAccess
         private void ApplyWorldmapMovement(Vector3 moveDir)
         {
             Vector2 stick = NavigationHandler.WorldDirToCameraStick(moveDir);
-            if (_wmTightTerrain)
+            if (WmTightTerrain)
                 stick *= WmTightSpeedScale;
-            NavigationHandler._staticAutoWalkStickDir = stick;
+            InjectedInput.Stick = stick;
         }
 
         /// <summary>
-        /// Refreshes <see cref="_wmTightTerrain"/>: true when a non-trigger obstacle wall
+        /// Refreshes <see cref="WmTightTerrain"/>: true when a non-trigger obstacle wall
         /// (Col_Obstacle on layers 22/23) is within <see cref="WmTightProbeRadius"/> of the
         /// player. In tight terrain the follower slows down and stops skipping waypoints so
         /// it tracks the grid's gap-centered thread precisely (e.g. threading a cave mouth)
@@ -556,13 +556,13 @@ namespace SO2RAccess
                     }
                 }
 
-                if (tight != _wmTightTerrain)
+                if (tight != WmTightTerrain)
                     DebugLogger.LogState(
                         $"NAV WM tight-terrain {(tight ? "ENTER" : "LEAVE")} " +
                         $"(walls within {WmTightProbeRadius:F1}m={wallCount}) — " +
                         $"{(tight ? "slowing + no skip-ahead" : "full speed")}.");
 
-                _wmTightTerrain = tight;
+                WmTightTerrain = tight;
             }
             catch (Exception ex)
             {
@@ -610,7 +610,7 @@ namespace SO2RAccess
         /// filled by the location builder. Lets a walk or directions that only carry the
         /// label, also across a battle, compare the real name with the enter prompt.
         /// </summary>
-        internal static readonly Dictionary<string, string> _placeNameByLabel = new();
+        internal static readonly Dictionary<string, string> PlaceNameByLabel = new();
 
         /// <summary>
         /// True only when the world-map "Press X to enter" prompt currently on screen belongs
@@ -634,13 +634,13 @@ namespace SO2RAccess
             if (string.IsNullOrEmpty(prompt) || string.IsNullOrEmpty(label))
                 return false;
 
-            bool known = _placeNameByLabel.TryGetValue(label, out string place);
+            bool known = PlaceNameByLabel.TryGetValue(label, out string place);
             if (!known) place = label.Trim();
             if (string.Equals(place, prompt, StringComparison.OrdinalIgnoreCase)) return true;
 
             if (known)
             {
-                foreach (string other in _placeNameByLabel.Values)
+                foreach (string other in PlaceNameByLabel.Values)
                     if (string.Equals(other, prompt, StringComparison.OrdinalIgnoreCase)) return false;
             }
             return place.IndexOf(prompt, StringComparison.OrdinalIgnoreCase) >= 0
@@ -660,7 +660,7 @@ namespace SO2RAccess
         /// (<see cref="WorldmapFishingStands"/>), so they plan one route like any
         /// other target — <c>FindPath</c> itself falls from the comfort tier to the
         /// 0.50 m floor tier when it must. Leaves the route in
-        /// <see cref="_wmPathWaypoints"/> / <see cref="_wmPathGoal"/>. Requires
+        /// <see cref="WmPathWaypoints"/> / <see cref="WmPathGoal"/>. Requires
         /// <see cref="NavigationContext.IsWorldmap"/>.
         /// </summary>
         internal bool PlanWorldmapRoute(ref NavItem item, Vector3 playerPos, int categoryIndex,
@@ -753,5 +753,15 @@ namespace SO2RAccess
         }
 
         #endregion
+
+        /// <summary>Fresh stuck and fishing state for a new walk on the world map.</summary>
+        internal void ResetWorldmapWalkState(Vector3 playerPos)
+        {
+            _wmStuckTimer        = 0f;
+            _wmLastStuckCheckPos = playerPos;
+            WmTightTerrain      = false;
+            _wmTightProbeCounter = 0;
+            WmFishCreepActive   = false;
+        }
     }
 }

@@ -56,7 +56,7 @@ namespace SO2RAccess
                 _ctx.Flowers.RefreshFlowerPuzzle(fm, announce: false);
                 _ctx.Rooms.RefreshRoomPuzzle(fm); // RoomPuzzle.cs
 
-                _buildPhases.Clear();
+                BuildPhases.Clear();
                 _buildPhaseEnd = 0;
                 MarkBuildPhase(sw, "wall state");
 
@@ -162,13 +162,13 @@ namespace SO2RAccess
             }
             catch (Exception ex)
             {
-                MelonLogger.Error($"BuildList: {ex.Message}");
+                MelonLogger.Error($"NavigationListBuilder.BuildList: {ex.Message}");
                 return false;
             }
         }
 
         /// <summary>Milliseconds per part of the last list build, for the debug log.</summary>
-        internal readonly List<string> _buildPhases = new List<string>();
+        internal readonly List<string> BuildPhases = new List<string>();
 
         private long _buildPhaseEnd;
 
@@ -177,7 +177,7 @@ namespace SO2RAccess
         {
             if (!Main.DebugMode) return;
             long now = timer.ElapsedMilliseconds;
-            _buildPhases.Add($"{name} {now - _buildPhaseEnd}");
+            BuildPhases.Add($"{name} {now - _buildPhaseEnd}");
             _buildPhaseEnd = now;
         }
 

@@ -29,7 +29,7 @@ namespace SO2RAccess
 
         /// <summary>The islands of the current map; null when it is no two-colour warp maze.</summary>
         internal WarpIslandMap WarpIslands =>
-            _warpTwoColour && _warpIslandMapId == _warpStateMap ? _warpIslandMap : null;
+            WarpTwoColour && _warpIslandMapId == _warpStateMap ? _warpIslandMap : null;
 
         /// <summary>
         /// Builds the island map the first time a warp maze is seen. Must run
@@ -153,7 +153,7 @@ namespace SO2RAccess
             var parts = new List<string> { Loc.Get("nav_warped_plain") };
             string letter = IslandLetterAt(landing);
             if (letter != null) parts.Add(Loc.Get("nav_island_here", letter));
-            string colour = _activeWarpColour.HasValue ? WarpColourName(_activeWarpColour.Value) : null;
+            string colour = ColourActiveNow.HasValue ? WarpColourName(ColourActiveNow.Value) : null;
             if (colour != null) parts.Add(Loc.Get("nav_warp_now_active", colour));
             return string.Join(" ", parts);
         }

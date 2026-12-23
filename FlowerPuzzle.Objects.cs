@@ -58,15 +58,15 @@ namespace SO2RAccess
             public Vector3     EndB;
         }
 
-        internal readonly List<PuzzleWalls.PuzzleWall> _flowerBarriers = new List<PuzzleWalls.PuzzleWall>();
-        internal readonly List<FlowerBridge>  _flowerBridges  = new List<FlowerBridge>();
+        internal readonly List<PuzzleWalls.PuzzleWall> FlowerBarriers = new List<PuzzleWalls.PuzzleWall>();
+        internal readonly List<FlowerBridge>  FlowerBridges  = new List<FlowerBridge>();
         private FieldmapID _flowerMap = FieldmapID.INVALID;
         private float _flowerNextPoll;
         /// <summary>Crossing target (far end, by <see cref="NavigationListBuilder.PositionKey"/>) → near end, set at list build.</summary>
         private readonly Dictionary<string, Vector3> _bridgeNearEnds = new Dictionary<string, Vector3>();
 
         /// <summary>True on a map with the flower-bridge puzzle.</summary>
-        internal bool HasFlowerPuzzle => _flowerBarriers.Count > 0 || _flowerBridges.Count > 0;
+        internal bool HasFlowerPuzzle => FlowerBarriers.Count > 0 || FlowerBridges.Count > 0;
 
         /// <summary>
         /// Called every frame the player is in control on a field map: re-reads
@@ -90,10 +90,10 @@ namespace SO2RAccess
         /// </summary>
         internal void RefreshFlowerPuzzle(FieldManager fm, bool announce)
         {
-            var oldBarriers = new List<PuzzleWalls.PuzzleWall>(_flowerBarriers);
-            var oldBridges  = new List<FlowerBridge>(_flowerBridges);
-            _flowerBarriers.Clear();
-            _flowerBridges.Clear();
+            var oldBarriers = new List<PuzzleWalls.PuzzleWall>(FlowerBarriers);
+            var oldBridges  = new List<FlowerBridge>(FlowerBridges);
+            FlowerBarriers.Clear();
+            FlowerBridges.Clear();
 
             FieldmapID map = FieldmapID.INVALID;
             try
@@ -131,7 +131,7 @@ namespace SO2RAccess
                 var door = g.TryCast<FieldGimmick07Door>();
                 if (door != null)
                 {
-                    _flowerBarriers.Add(ReadBarrier(door));
+                    FlowerBarriers.Add(ReadBarrier(door));
                     continue;
                 }
 
@@ -156,7 +156,7 @@ namespace SO2RAccess
                 var a = entry.Value[0];
                 var b = entry.Value[1];
                 var flag = a.ScenarioFlag;
-                _flowerBridges.Add(new FlowerBridge
+                FlowerBridges.Add(new FlowerBridge
                 {
                     Road  = entry.Key,
                     Flag  = flag,
@@ -167,7 +167,7 @@ namespace SO2RAccess
                     EndB  = BridgeEndApproach(b),
                 });
             }
-            _flowerBridges.Sort((x, y) => x.Road.CompareTo(y.Road));
+            FlowerBridges.Sort((x, y) => x.Road.CompareTo(y.Road));
         }
 
         /// <summary>
@@ -235,7 +235,7 @@ namespace SO2RAccess
         private void AnnounceFlowerChanges(List<PuzzleWalls.PuzzleWall> oldBarriers, List<FlowerBridge> oldBridges)
         {
             var spoken = new List<string>();
-            foreach (var bridge in _flowerBridges)
+            foreach (var bridge in FlowerBridges)
             {
                 var old = oldBridges.Find(b => b.Road == bridge.Road);
                 if (old == null || old.Bloom == bridge.Bloom) continue;
@@ -244,7 +244,7 @@ namespace SO2RAccess
                 string key = bridge.Bloom ? "nav_bridge_bloomed" : "nav_bridge_withered";
                 spoken.Add(n.HasValue ? Loc.Get(key, Loc.Get("nav_bridge_n", n.Value)) : Loc.Get(key + "_plain"));
             }
-            foreach (var barrier in _flowerBarriers)
+            foreach (var barrier in FlowerBarriers)
             {
                 var old = oldBarriers.Find(b => b.Name == barrier.Name);
                 if (old == null || old.Closed == barrier.Closed) continue;
@@ -280,7 +280,7 @@ namespace SO2RAccess
             if (!HasFlowerPuzzle) return;
 
             var barriers = new List<NavItem>();
-            var ordered = new List<PuzzleWalls.PuzzleWall>(_flowerBarriers);
+            var ordered = new List<PuzzleWalls.PuzzleWall>(FlowerBarriers);
             ordered.Sort((a, b) => HorizontalDistance(playerPos, a.Centre).CompareTo(HorizontalDistance(playerPos, b.Centre)));
             foreach (var barrier in ordered)
             {
@@ -299,7 +299,7 @@ namespace SO2RAccess
             }
 
             var bridges = new List<NavItem>();
-            var bridgeOrder = new List<FlowerBridge>(_flowerBridges);
+            var bridgeOrder = new List<FlowerBridge>(FlowerBridges);
             bridgeOrder.Sort((a, b) => NearestEndDistance(playerPos, a).CompareTo(NearestEndDistance(playerPos, b)));
             foreach (var bridge in bridgeOrder)
             {
@@ -342,7 +342,7 @@ namespace SO2RAccess
             _ctx.Categories[CAT_DOOR].AddRange(barriers);
             _ctx.Categories[CAT_INTERACTABLE].AddRange(bridges);
 
-            foreach (var barrier in _flowerBarriers)
+            foreach (var barrier in FlowerBarriers)
                 DebugLogger.LogState(
                     $"NAV:FLOWER barrier '{barrier.Name}' closed={barrier.Closed} gameCleared={barrier.GameCleared} " +
                     $"box={barrier.HasBox} centre=({barrier.Centre.x:F1},{barrier.Centre.y:F1},{barrier.Centre.z:F1}) " +

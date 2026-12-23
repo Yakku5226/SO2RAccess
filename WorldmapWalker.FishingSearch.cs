@@ -228,7 +228,7 @@ namespace SO2RAccess
         /// </summary>
         private void EndFishArrivalMounted()
         {
-            _wmFishCreepActive = false;
+            WmFishCreepActive = false;
             string label = _ctx.AutoWalkLabel;
             DebugLogger.LogState(
                 $"NAV WM fishing: stand reached while mounted ({WorldmapTravel.CurrentMode()}) — no bubble possible, asking to dismount.");
@@ -239,7 +239,7 @@ namespace SO2RAccess
         /// <summary>The honest end of a fishing arrival that never got the bubble.</summary>
         private void EndFishArrivalWithoutBubble(FieldPlayer player, string diagContext)
         {
-            _wmFishCreepActive = false;
+            WmFishCreepActive = false;
             string label = _ctx.AutoWalkLabel;
             float shortBy = _wmFishStandShortMeters;
             LogFishingArrivalDiag(player, diagContext);

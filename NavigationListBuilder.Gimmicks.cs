@@ -218,7 +218,7 @@ namespace SO2RAccess
             // Warp panels are labelled with colour, active state and landing spot
             // (WarpMaze.Panels.cs); inactive ones sort last.
             var warpPanels = WarpMaze.WarpPanelsByPosition(hits);
-            var activeWarpColour = _ctx.Warps._activeWarpColour;   // set by RefreshWarpState this build
+            var activeWarpColour = _ctx.Warps.ColourActiveNow;   // set by RefreshWarpState this build
             var inactiveWarps = new HashSet<string>();
 
             // Colour panels are named by side and current colour (DoorNetwork.Colour.cs).

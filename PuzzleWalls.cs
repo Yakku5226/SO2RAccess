@@ -49,15 +49,15 @@ namespace SO2RAccess
 
         private NavMeshCarverPool _barrierCarvers;
 
-        internal string _carvedBarrierKey = "";
+        internal string CarvedBarrierKey = "";
 
-        internal float _puzzleCarveChangedAt;
+        internal float PuzzleCarveChangedAt;
 
         /// <summary>Every barrier of this map: the flower barriers and the colour-locked doors.</summary>
         private IEnumerable<PuzzleWall> PuzzleBarriers()
         {
-            foreach (var barrier in _ctx.Flowers._flowerBarriers) yield return barrier;
-            foreach (var door in _ctx.Doors._colourDoors) yield return door.Wall;
+            foreach (var barrier in _ctx.Flowers.FlowerBarriers) yield return barrier;
+            foreach (var door in _ctx.Doors.ColourDoors) yield return door.Wall;
         }
 
         /// <summary>
@@ -79,7 +79,7 @@ namespace SO2RAccess
                 boxes.Add(new CarveBox { Centre = barrier.Centre, Rotation = barrier.Rotation, Size = size });
                 names.Add(barrier.Name);
             }
-            foreach (var bridge in _ctx.Flowers._flowerBridges)
+            foreach (var bridge in _ctx.Flowers.FlowerBridges)
             {
                 if (!FlowerPuzzle.TryBridgeCarveBox(bridge, out var box)) continue;
                 boxes.Add(box);
@@ -87,10 +87,10 @@ namespace SO2RAccess
             }
 
             string key = map + ":" + string.Join(",", names);
-            if (key == _carvedBarrierKey) return;
-            _carvedBarrierKey = key;
-            _puzzleCarveChangedAt = Time.unscaledTime;
-            _ctx.Doors._colourCarveRebuildPending = _ctx.Doors.HasColourDoors;
+            if (key == CarvedBarrierKey) return;
+            CarvedBarrierKey = key;
+            PuzzleCarveChangedAt = Time.unscaledTime;
+            _ctx.Doors.ColourCarveRebuildPending = _ctx.Doors.HasColourDoors;
 
             if (boxes.Count > 0 && _barrierCarvers == null)
                 _barrierCarvers = new NavMeshCarverPool(PuzzleCarverCap) { CarveOnlyStationary = false };

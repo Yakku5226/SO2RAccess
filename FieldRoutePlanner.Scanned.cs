@@ -48,7 +48,7 @@ namespace SO2RAccess
         private int _unverifiedFromCorner;
 
         /// <summary>This walk has already said that its route is unverified.</summary>
-        internal bool _unverifiedSpoken;
+        internal bool UnverifiedSpoken;
 
         private Vector3[] _scannedStretch;
         private Vector3 _scannedTarget;
@@ -114,7 +114,7 @@ namespace SO2RAccess
             corners = null;
             unverifiedFrom = 0;
             // Islands that must be crossed by warp panel or bridge have their own routes.
-            if (_ctx.IsWorldmap || _ctx.Warps._warpTwoColour || _ctx.Flowers.HasFlowerPuzzle) return false;
+            if (_ctx.IsWorldmap || _ctx.Warps.WarpTwoColour || _ctx.Flowers.HasFlowerPuzzle) return false;
 
             bool sameTarget = Vector3.Distance(target, _scannedTarget) <= 1f;
             if (_scannedStretch != null && sameTarget
@@ -122,7 +122,7 @@ namespace SO2RAccess
                 return ScannedRouteAllowed(corners, target);
 
             float age = Time.unscaledTime - _scannedAt;
-            if ((_ctx.IsAutoWalking || _ctx.Guide._guideActive) && age < (sameTarget ? ScannedRetryDelay : ScannedMovedDelay))
+            if ((_ctx.IsAutoWalking || _ctx.Guide.GuideActive) && age < (sameTarget ? ScannedRetryDelay : ScannedMovedDelay))
                 return false;
 
             _scannedTarget = target;

@@ -245,7 +245,7 @@ namespace SO2RAccess
         /// planned, and afterwards only for a walk that started that way, so its own
         /// recalculations (stuck, detour) do not end in the refusal again.
         /// </summary>
-        internal bool _breadcrumbsAfterExitRefusal;
+        internal bool BreadcrumbsAfterExitRefusal;
 
         /// <summary>True when the last stored path came from this fallback.</summary>
         private bool _lastPathFromExitFallback;
@@ -258,7 +258,7 @@ namespace SO2RAccess
         {
             bool ok = false;
             _lastPathFromExitFallback = false;
-            _breadcrumbsAfterExitRefusal = true;
+            BreadcrumbsAfterExitRefusal = true;
             try
             {
                 ok = CalculateAndStorePath(playerPos, target,
@@ -266,7 +266,7 @@ namespace SO2RAccess
             }
             finally
             {
-                _breadcrumbsAfterExitRefusal = ok && _lastPathFromExitFallback;
+                BreadcrumbsAfterExitRefusal = ok && _lastPathFromExitFallback;
             }
             return ok;
         }

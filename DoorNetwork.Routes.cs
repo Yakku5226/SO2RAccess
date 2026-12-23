@@ -68,8 +68,8 @@ namespace SO2RAccess
         {
             if (!AnyColourDoorLocked) return false;
             float now = Time.unscaledTime;
-            bool settled = _doorRoomsBuiltAt >= _ctx.Walls._puzzleCarveChangedAt + PuzzleWalls.CarveSettleTime;
-            if (_doorRoomsMap == _colourDoorMap && _doorRoomsKey == _ctx.Walls._carvedBarrierKey
+            bool settled = _doorRoomsBuiltAt >= _ctx.Walls.PuzzleCarveChangedAt + PuzzleWalls.CarveSettleTime;
+            if (_doorRoomsMap == _colourDoorMap && _doorRoomsKey == _ctx.Walls.CarvedBarrierKey
                 && (settled || now - _doorRoomsBuiltAt < FlowerPuzzle.IslandRebuildInterval))
                 return true;
 
@@ -80,7 +80,7 @@ namespace SO2RAccess
             _doorRoutes.Clear();
             _doorRoutesFrom = -1;
             var summary = new List<string>();
-            foreach (var door in _colourDoors)
+            foreach (var door in ColourDoors)
             {
                 if (!door.Wall.Closed || !_colourDoorSides.TryGetValue(door.Key, out var sides)) continue;
                 var link = new DoorLink { Door = door, A = sides.A, B = sides.B };
@@ -90,10 +90,10 @@ namespace SO2RAccess
                 summary.Add($"({door.Position.x:F0},{door.Position.z:F0}):{link.RoomA}-{link.RoomB}");
             }
             _doorRoomsMap = _colourDoorMap;
-            _doorRoomsKey = _ctx.Walls._carvedBarrierKey;
+            _doorRoomsKey = _ctx.Walls.CarvedBarrierKey;
             _doorRoomsBuiltAt = now;
             DebugLogger.LogState(
-                $"NAV:DOORROUTE rooms {(now >= _ctx.Walls._puzzleCarveChangedAt + PuzzleWalls.CarveSettleTime ? "settled" : "provisional")}: " +
+                $"NAV:DOORROUTE rooms {(now >= _ctx.Walls.PuzzleCarveChangedAt + PuzzleWalls.CarveSettleTime ? "settled" : "provisional")}: " +
                 $"{_doorRoomReps.Count} room(s), door:room-room [{string.Join(" ", summary)}].");
             return true;
         }

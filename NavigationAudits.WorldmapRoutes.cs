@@ -61,7 +61,7 @@ namespace SO2RAccess
             _ctx.Worldmap.EnsureWmMapjumpCache("route audit");
             var locations = _ctx.Categories[CAT_LOCATION];
             sb.AppendLine($"[RouteAudit] {locations.Count} locations to audit; " +
-                $"{_ctx.Worldmap._wmMapjumpCache.Count} map jumps for the gate pinch rule.");
+                $"{_ctx.Worldmap.WmMapjumpCache.Count} map jumps for the gate pinch rule.");
             MelonLogger.Msg(sb.ToString());
             sb.Clear();
 
@@ -239,7 +239,7 @@ namespace SO2RAccess
                         continue;
                     }
 
-                    if (WorldmapMapjumps.IsGatePinch(_ctx.Worldmap._wmMapjumpCache, leg[i], blocker, out string why))
+                    if (WorldmapMapjumps.IsGatePinch(_ctx.Worldmap.WmMapjumpCache, leg[i], blocker, out string why))
                     {
                         // Same rule as the walk: a gate pinch is not a wedge.
                         forgiven++;

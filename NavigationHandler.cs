@@ -112,7 +112,7 @@ namespace SO2RAccess
         /// True while the gamepad nav overlay (held L2 modifier) is active. Static so
         /// Harmony prefixes can read it to suppress game input (D-pad, L2 actions).
         /// </summary>
-        internal static bool _gamepadNavActive;
+        internal static bool GamepadNavActive;
 
         private bool _fieldmapInitialized;
 
@@ -127,7 +127,7 @@ namespace SO2RAccess
         /// Whether the player is currently being auto-walked (or, mounted on the
         /// psynard, auto-flown) to a target. Main uses it for the cancel gestures.
         /// </summary>
-        public bool IsAutoWalking => _ctx.IsAutoWalking || _ctx.Flight._flyActive;
+        public bool IsAutoWalking => _ctx.IsAutoWalking || _ctx.Flight.FlyActive;
 
         /// <summary>F11: compares the scanned floor grid with the recorded breadcrumbs.</summary>
         public void RunFloorGridAudit(Vector3 playerPos) => _ctx.Audits.RunFloorGridAudit(playerPos);
@@ -281,23 +281,23 @@ namespace SO2RAccess
             // Resume auto-walk after a battle on the world map — only for battle
             // interruptions; menus and fast travel are discarded
             // (WorldmapWalker.Resume.cs).
-            if (_ctx.Worldmap._wmResumeActive && !_ctx.IsAutoWalking)
+            if (_ctx.Worldmap.WmResumeActive && !_ctx.IsAutoWalking)
                 _ctx.Worldmap.UpdateWorldmapResume();
 
             // Resume auto-walk after a battle on a field map. Mirrors the world
             // map resume above, but only fires for battle interruptions — dialogue,
             // cutscenes, and menus are discarded (see UpdateFieldResume).
-            if (_ctx.Walker._fieldResumePending && !_ctx.IsAutoWalking)
+            if (_ctx.Walker.FieldResumePending && !_ctx.IsAutoWalking)
                 _ctx.Walker.UpdateFieldResume();
 
             // Directions interrupted by a battle come back on their own.
-            if (_ctx.Guide._guideResumePending && !_ctx.Guide._guideActive && !_ctx.IsAutoWalking)
+            if (_ctx.Guide.GuideResumePending && !_ctx.Guide.GuideActive && !_ctx.IsAutoWalking)
                 _ctx.Guide.UpdateGuideResume();
 
             // Spoken directions (SpokenGuidance.Field.cs). Never moves the
             // player — it only talks — so it runs alongside everything except an
             // auto-walk, which supersedes it.
-            if (_ctx.Guide._guideActive && !_ctx.IsAutoWalking)
+            if (_ctx.Guide.GuideActive && !_ctx.IsAutoWalking)
                 _ctx.Guide.GuidanceTick();
 
             // Psynard flight (PsynardFlight.cs) — separate from walking.
@@ -313,8 +313,8 @@ namespace SO2RAccess
             {
                 if (_ctx.IsWorldmap)
                 {
-                    _ctx.Worldmap._wmFieldFreeFailCount++;
-                    if (_ctx.Worldmap._wmFieldFreeFailCount > 10)
+                    _ctx.Worldmap.WmFieldFreeFailCount++;
+                    if (_ctx.Worldmap.WmFieldFreeFailCount > 10)
                     {
                         // Save a potential resume (only fires if a battle
                         // caused the interruption — see UpdateWorldmapResume),
@@ -323,15 +323,15 @@ namespace SO2RAccess
                         return;
                     }
                     // Brief interruption — skip this frame but don't cancel.
-                    _staticAutoWalkStickDir = Vector2.zero;
+                    InjectedInput.Stick = Vector2.zero;
                     return;
                 }
                 // Field map: tolerate brief field-free flicker before treating it
                 // as a real interruption. Event transitions blip non-free, and the
                 // post-battle return to the field settles over several frames — a
                 // 1-frame blip right after a resume must not re-cancel the walk.
-                _ctx.Walker._fieldFreeFailCount++;
-                if (_ctx.Walker._fieldFreeFailCount > 10)
+                _ctx.Walker.FieldFreeFailCount++;
+                if (_ctx.Walker.FieldFreeFailCount > 10)
                 {
                     // Save a potential resume (only fires if a battle caused the
                     // interruption — see UpdateFieldResume), then cancel.
@@ -340,11 +340,11 @@ namespace SO2RAccess
                     return;
                 }
                 // Brief interruption — skip this frame but don't cancel.
-                _staticAutoWalkStickDir = Vector2.zero;
+                InjectedInput.Stick = Vector2.zero;
                 return;
             }
-            _ctx.Worldmap._wmFieldFreeFailCount = 0;
-            _ctx.Walker._fieldFreeFailCount = 0;
+            _ctx.Worldmap.WmFieldFreeFailCount = 0;
+            _ctx.Walker.FieldFreeFailCount = 0;
 
             try
             {
@@ -516,7 +516,7 @@ namespace SO2RAccess
         /// </summary>
         public void DropPendingResumes(string reason)
         {
-            if (!_ctx.Worldmap._wmResumeActive && !_ctx.Walker._fieldResumePending && !_ctx.Guide._guideResumePending) return;
+            if (!_ctx.Worldmap.WmResumeActive && !_ctx.Walker.FieldResumePending && !_ctx.Guide.GuideResumePending) return;
             DebugLogger.LogState($"NAV: pending resumes dropped ({reason}).");
             _ctx.Worldmap.ClearWorldmapResume();
             _ctx.Walker.ClearFieldResume();

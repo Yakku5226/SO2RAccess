@@ -77,12 +77,12 @@ namespace SO2RAccess
         /// </summary>
         public bool ModelessAutoWalkToggle()
         {
-            if (_ctx.Guide._guideActive && !_ctx.IsAutoWalking)
+            if (_ctx.Guide.GuideActive && !_ctx.IsAutoWalking)
             {
                 _ctx.Guide.CancelGuidanceSpoken();
                 return true;
             }
-            if (_ctx.Flight._flyActive)
+            if (_ctx.Flight.FlyActive)
             {
                 _ctx.Flight.CancelAutoFlySpoken();
                 return true;
@@ -177,7 +177,7 @@ namespace SO2RAccess
             if (routine)
                 DebugLogger.LogState(
                     $"NAV routine refresh: {buildTimer.ElapsedMilliseconds} ms, item log muted " +
-                    $"({string.Join(", ", _ctx.Builder._buildPhases)}).");
+                    $"({string.Join(", ", _ctx.Builder.BuildPhases)}).");
             if (!built)
             {
                 _ctx.IsListOpen = false;
@@ -284,7 +284,7 @@ namespace SO2RAccess
         /// </summary>
         public void InvalidateNavList()
         {
-            if (_gamepadNavActive) return;
+            if (GamepadNavActive) return;
             _ctx.IsListOpen = false;
             for (int i = 0; i < CAT_COUNT; i++) _ctx.Categories[i].Clear();
         }
@@ -292,13 +292,13 @@ namespace SO2RAccess
         /// <summary>
         /// Opens the navigation list for gamepad use (L2 modifier pressed).
         /// Cancels auto-walk if active, checks field is free, scans, opens.
-        /// Sets <see cref="_gamepadNavActive"/> to enable input suppression.
+        /// Sets <see cref="GamepadNavActive"/> to enable input suppression.
         /// </summary>
         public void GamepadOpenNav()
         {
             DebugLogger.LogState("GamepadOpenNav called.");
 
-            if (_ctx.Flight._flyActive)
+            if (_ctx.Flight.FlyActive)
             {
                 // Same side effect as for a walk: say that the flight ended.
                 DebugLogger.LogState("GamepadOpenNav: cancelling auto-fly first.");
@@ -330,7 +330,7 @@ namespace SO2RAccess
                 // Refresh which game actions the held modifier (L2) must block —
                 // the player can rebind pad buttons in the game config.
                 RebuildModifierSuppressSet();
-                _gamepadNavActive = true;
+                GamepadNavActive = true;
                 DebugLogger.LogState("GamepadOpenNav: list opened, _gamepadNavActive=true.");
             }
             else
@@ -346,8 +346,8 @@ namespace SO2RAccess
         /// </summary>
         public void GamepadCloseNav()
         {
-            DebugLogger.LogState($"GamepadCloseNav called. _isOpen={_ctx.IsListOpen} _gamepadNavActive={_gamepadNavActive}");
-            _gamepadNavActive = false;
+            DebugLogger.LogState($"GamepadCloseNav called. _isOpen={_ctx.IsListOpen} _gamepadNavActive={GamepadNavActive}");
+            GamepadNavActive = false;
 
             // The items are deliberately KEPT: every user path rebuilds on the
             // next open anyway (GamepadOpenNav scans, the modeless keys treat a

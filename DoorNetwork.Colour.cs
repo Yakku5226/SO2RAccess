@@ -95,23 +95,23 @@ namespace SO2RAccess
             public Vector3 B;
         }
 
-        internal readonly List<ColourDoor> _colourDoors = new List<ColourDoor>();
+        internal readonly List<ColourDoor> ColourDoors = new List<ColourDoor>();
         private readonly Dictionary<string, ColourDoorSides> _colourDoorSides = new Dictionary<string, ColourDoorSides>();
         private readonly List<Transform> _shortcutMarkers = new List<Transform>();
         private readonly Dictionary<string, Vector3> _shortcutCentres = new Dictionary<string, Vector3>();
         private FieldmapID _colourDoorMap = FieldmapID.INVALID;
         private float _colourDoorMapSince;
-        internal bool _colourCarveRebuildPending;
+        internal bool ColourCarveRebuildPending;
         private string _colourSetting = "";
 
         /// <summary>True on a map with colour-locked doors.</summary>
-        internal bool HasColourDoors => _colourDoors.Count > 0;
+        internal bool HasColourDoors => ColourDoors.Count > 0;
 
         /// <summary>True while at least one of them is locked.</summary>
-        internal bool AnyColourDoorLocked => _colourDoors.Exists(d => d.Locked);
+        internal bool AnyColourDoorLocked => ColourDoors.Exists(d => d.Locked);
 
         /// <summary>True when every door that is shut is a closed one without a colour lock.</summary>
-        internal bool OnlyClosedDoorsShut => !_colourDoors.Exists(d => d.Locked && !d.Shortcut);
+        internal bool OnlyClosedDoorsShut => !ColourDoors.Exists(d => d.Locked && !d.Shortcut);
 
         /// <summary>
         /// Re-reads the colour-locked doors of the current map. Called by
@@ -129,11 +129,11 @@ namespace SO2RAccess
                 _shortcutCentres.Clear();
                 _shortcutDoorways.Clear();
                 _shortcutClosed.Clear();
-                _colourDoors.Clear();
+                ColourDoors.Clear();
             }
 
-            var old = new List<ColourDoor>(_colourDoors);
-            _colourDoors.Clear();
+            var old = new List<ColourDoor>(ColourDoors);
+            ColourDoors.Clear();
             try
             {
                 if (!fm.IsWorldmap())
@@ -151,16 +151,16 @@ namespace SO2RAccess
                 AnnounceColourDoorChanges(old);
 
             // The rows quote the setting, also when no door on this floor changes.
-            string setting = string.Join("|", _colourDoors.ConvertAll(d => d.Setting ?? ""));
+            string setting = string.Join("|", ColourDoors.ConvertAll(d => d.Setting ?? ""));
             if (announce && setting != _colourSetting) _ctx.ListForceRebuild = true;
             _colourSetting = setting;
 
             // Carving takes effect a moment after the carvers move, so a list
             // built in that moment is built once more.
-            if (announce && _colourCarveRebuildPending
-                && Time.unscaledTime > _ctx.Walls._puzzleCarveChangedAt + PuzzleWalls.CarveSettleTime)
+            if (announce && ColourCarveRebuildPending
+                && Time.unscaledTime > _ctx.Walls.PuzzleCarveChangedAt + PuzzleWalls.CarveSettleTime)
             {
-                _colourCarveRebuildPending = false;
+                ColourCarveRebuildPending = false;
                 _ctx.ListForceRebuild = true;
             }
         }
@@ -248,7 +248,7 @@ namespace SO2RAccess
                 $"id={gimmickID} pos=({pos.x:F1},{pos.y:F1},{pos.z:F1}) yaw={yaw:F0} table={row != null} " +
                 $"live={live != null} isOpened={(live != null ? live.isOpened.ToString() : "-")} flagOpen={flagOpen} " +
                 $"colorFlag={(live != null ? live.ColorFlag.ToString() : "-")} slots=[{string.Join(" ", slotText)}] {wallNote}";
-            _colourDoors.Add(doorEntry);
+            ColourDoors.Add(doorEntry);
         }
 
         /// <summary>
@@ -335,7 +335,7 @@ namespace SO2RAccess
         {
             var spoken = new List<string>();
             var names = ColourDoorNames();
-            foreach (var door in _colourDoors)
+            foreach (var door in ColourDoors)
             {
                 var before = old.Find(d => d.Key == door.Key);
                 if (before == null || before.Locked == door.Locked) continue;
@@ -354,7 +354,7 @@ namespace SO2RAccess
         /// </summary>
         private Dictionary<string, string> ColourDoorNames()
         {
-            var items = _colourDoors.ConvertAll(door => new NavItem
+            var items = ColourDoors.ConvertAll(door => new NavItem
             {
                 Identity = door.Key,
                 Position = door.Position,
@@ -433,7 +433,7 @@ namespace SO2RAccess
         {
             if (!HasColourDoors) return;
             var items = new List<NavItem>();
-            var ordered = new List<ColourDoor>(_colourDoors);
+            var ordered = new List<ColourDoor>(ColourDoors);
             ordered.Sort((a, b) => HorizontalDistance(playerPos, a.Position).CompareTo(HorizontalDistance(playerPos, b.Position)));
             var names = ColourDoorNames();
             foreach (var door in ordered)

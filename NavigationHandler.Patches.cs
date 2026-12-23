@@ -8,26 +8,6 @@ namespace SO2RAccess
     public partial class NavigationHandler
     {
         /// <summary>
-        /// True while auto-walk input injection is active. Static for Harmony postfix access.
-        /// Set true at auto-walk start, false at cancel/arrival.
-        /// </summary>
-        internal static bool _staticIsAutoWalking;
-
-        /// <summary>
-        /// Synthetic left stick direction injected into GetLeftStick() during auto-walk.
-        /// Camera-relative Vector2: X = right/left, Y = forward/back.
-        /// Magnitude 1.0 = full run speed.
-        /// </summary>
-        internal static Vector2 _staticAutoWalkStickDir;
-
-        /// <summary>
-        /// Synthetic camera stick X injected into GetFieldCameraRightStick() during auto-walk.
-        /// Positive = rotate camera right, negative = rotate camera left.
-        /// Keeps the camera facing the walking direction so the player stays oriented.
-        /// </summary>
-        internal static float _staticCameraStickX;
-
-        /// <summary>
         /// Harmony postfix for GameInputManager.GetLeftStick().
         /// When auto-walk is active, replaces the returned stick value with a synthetic
         /// direction pointing toward the current waypoint. This makes the game's own
@@ -35,8 +15,8 @@ namespace SO2RAccess
         /// </summary>
         private static void GetLeftStick_Postfix(ref Vector2 __result)
         {
-            if (!_staticIsAutoWalking) return;
-            __result = _staticAutoWalkStickDir;
+            if (!InjectedInput.IsWalking) return;
+            __result = InjectedInput.Stick;
         }
 
         /// <summary>
@@ -48,8 +28,8 @@ namespace SO2RAccess
         /// </summary>
         private static void GetPlayerControlStick_Postfix(ref Vector2 __result)
         {
-            if (!_staticIsAutoWalking) return;
-            __result = _staticAutoWalkStickDir;
+            if (!InjectedInput.IsWalking) return;
+            __result = InjectedInput.Stick;
         }
 
         /// <summary>
@@ -59,9 +39,9 @@ namespace SO2RAccess
         /// </summary>
         private static void GetFieldCameraRightStick_Postfix(ref Vector2 __result)
         {
-            if (!_staticIsAutoWalking) return;
-            if (Mathf.Abs(_staticCameraStickX) < 0.01f) return;
-            __result = new Vector2(_staticCameraStickX, 0f);
+            if (!InjectedInput.IsWalking) return;
+            if (Mathf.Abs(InjectedInput.CameraX) < 0.01f) return;
+            __result = new Vector2(InjectedInput.CameraX, 0f);
         }
 
         /// <summary>
@@ -146,14 +126,14 @@ namespace SO2RAccess
             // Auto-fly holds the boost for the player while the mount points near
             // the bearing: the psynard hovers without it (L1 / Left Shift,
             // hold-to-fly — user-confirmed 2026-09-27) and does ~85 m/s with it.
-            if (PsynardFlight._staticIsAutoFlying
+            if (InjectedInput.IsFlying
                 && inputAction == GameInputManager.InputAction.FieldPsynardHighSpeedAdvance)
             {
-                __result = PsynardFlight._staticFlyBoost;
+                __result = InjectedInput.FlyBoost;
                 return false;
             }
 
-            if (!_gamepadNavActive) return true;
+            if (!GamepadNavActive) return true;
 
             // Up=11, Down=12, Right=13, Left=14 — basic D-pad movement
             // ShortCutUp=39, ShortCutDown=40, ShortCutLeft=41, ShortCutRight=42 — field shortcuts
@@ -225,7 +205,7 @@ namespace SO2RAccess
                 return false;
             }
 
-            if (!_gamepadNavActive) return true;
+            if (!GamepadNavActive) return true;
 
             __result = Vector2.zero;
             return false;

@@ -37,7 +37,7 @@ namespace SO2RAccess
         internal const float ChestWaypointThreshold = 0.35f;
 
         /// <summary>True when the current route was bent around chests.</summary>
-        internal bool _pathBentAroundChests;
+        internal bool PathBentAroundChests;
 
         private struct ChestBox
         {
@@ -46,7 +46,7 @@ namespace SO2RAccess
         }
 
         private readonly List<ChestBox> _chestBoxes = new List<ChestBox>();
-        internal float _chestBoxesReadAt = float.MinValue;
+        internal float ChestBoxesReadAt = float.MinValue;
 
         /// <summary>
         /// The route bent around the chests in its way, or the route itself when none is in
@@ -81,7 +81,7 @@ namespace SO2RAccess
                     DebugLogger.LogState(
                         $"NAV:CHESTWAY bent around chests: {corners.Length} to {bent.Length} waypoints, " +
                         $"{boxes.Count} chest box(es), body {radius:F2} + {clearance:F2} m, {watch.ElapsedMilliseconds} ms.");
-                    _pathBentAroundChests = true;
+                    PathBentAroundChests = true;
                     return bent;
                 }
                 DebugLogger.LogState(
@@ -108,7 +108,7 @@ namespace SO2RAccess
         /// <summary>The solid boxes of all chests on the map, without the chest the route leads to.</summary>
         private List<ObstacleBox> ChestBoxesExcept(Vector3 targetPos)
         {
-            if (Time.unscaledTime - _chestBoxesReadAt > ChestBoxLifetime) ReadChestBoxes();
+            if (Time.unscaledTime - ChestBoxesReadAt > ChestBoxLifetime) ReadChestBoxes();
             var boxes = new List<ObstacleBox>(_chestBoxes.Count);
             foreach (var entry in _chestBoxes)
                 if (Vector3.Distance(entry.Chest, targetPos) > TargetChestRange) boxes.Add(entry.Box);
@@ -117,7 +117,7 @@ namespace SO2RAccess
 
         private void ReadChestBoxes()
         {
-            _chestBoxesReadAt = Time.unscaledTime;
+            ChestBoxesReadAt = Time.unscaledTime;
             _chestBoxes.Clear();
             var chests = UnityEngine.Object.FindObjectsOfType<FieldTreasureBox>();
             if (chests == null) return;

@@ -107,7 +107,7 @@ namespace SO2RAccess
         #region State
 
         /// <summary>True while spoken directions are running.</summary>
-        internal bool _guideActive;
+        internal bool GuideActive;
 
         /// <summary>Final destination (refreshed from the live transform each frame).</summary>
         private Vector3 _guideTarget;
@@ -193,7 +193,7 @@ namespace SO2RAccess
             var item = cat[_ctx.ItemIndex];
 
             // Second press on the destination already being described = stop.
-            if (_guideActive && IsSameGuideTarget(item))
+            if (GuideActive && IsSameGuideTarget(item))
             {
                 string stopping = _guideLabel;
                 StopGuidance("repeated gesture");
@@ -303,7 +303,7 @@ namespace SO2RAccess
             Transform liveTransform, int categoryIndex, bool isCounter, bool unverified,
             bool onWorldmap, string startMessage, CrossingKind crossing = CrossingKind.None)
         {
-            _guideActive        = true;
+            GuideActive        = true;
             _guideTarget        = target;
             _guideLabel         = label;
             _guideTransform     = liveTransform;
@@ -348,8 +348,8 @@ namespace SO2RAccess
         /// </summary>
         public void StopGuidance(string reason)
         {
-            if (!_guideActive) return;
-            _guideActive     = false;
+            if (!GuideActive) return;
+            GuideActive     = false;
             _guideTransform  = null;
             _guideLabel      = null;
             _guideOnWorldmap = false;
@@ -366,7 +366,7 @@ namespace SO2RAccess
         /// </summary>
         public void CancelGuidanceSpoken()
         {
-            if (!_guideActive) return;
+            if (!GuideActive) return;
             string label = _guideLabel;
             StopGuidance("cancelled");
             ScreenReader.Say(Loc.Get("nav_guide_stopped", label));
@@ -447,7 +447,7 @@ namespace SO2RAccess
             // normal route through the feature, not an edge case. The last
             // instruction is remembered: it is still valid when the list closes,
             // and repeating it there would only echo what was just said.
-            if (NavigationHandler._gamepadNavActive) return;
+            if (NavigationHandler.GamepadNavActive) return;
 
             // Dialogue, a battle or a menu took the screen. Guidance never moves
             // the player, so it only pauses — and forgets what it said, so the

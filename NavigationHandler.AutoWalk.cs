@@ -127,17 +127,9 @@ namespace SO2RAccess
 
             // Initialize stuck detection.
             if (_ctx.IsWorldmap)
-            {
-                _ctx.Worldmap._wmStuckTimer        = 0f;
-                _ctx.Worldmap._wmLastStuckCheckPos = playerPos;
-                _ctx.Worldmap._wmTightTerrain      = false;
-                _ctx.Worldmap._wmTightProbeCounter = 0;
-                _ctx.Worldmap._wmFishCreepActive   = false;
-            }
+                _ctx.Worldmap.ResetWorldmapWalkState(playerPos);
             else
-            {
                 _ctx.Walker.ResetFieldWalkState(playerPos);
-            }
 
             // Close the list — the player is now running, not browsing. The
             // items stay so the beacons need not rebuild (see GamepadCloseNav).
@@ -145,9 +137,9 @@ namespace SO2RAccess
 
             _ctx.Walker.ArmForNewWalk();
 
-            _ctx.Planner._unverifiedSpoken = !_ctx.IsWorldmap && _ctx.LastPathUnverified;
+            _ctx.Planner.UnverifiedSpoken = !_ctx.IsWorldmap && _ctx.LastPathUnverified;
             _walkStartMessage = Loc.Get(
-                _ctx.Planner._unverifiedSpoken ? "nav_autowalk_start_unverified" : "nav_autowalk_start", item.Label);
+                _ctx.Planner.UnverifiedSpoken ? "nav_autowalk_start_unverified" : "nav_autowalk_start", item.Label);
             ScreenReader.Say(_walkStartMessage);
             if (item.IsFishing) WorldmapWalker.WarnIfNoFishingSkill();
             DebugLogger.LogState(
@@ -164,7 +156,7 @@ namespace SO2RAccess
         {
             _ctx.IsAutoWalking            = true;
             _ctx.Walker.ResetArrival();
-            _staticIsAutoWalking      = true;
+            InjectedInput.IsWalking      = true;
         }
 
         /// <summary>
@@ -191,15 +183,15 @@ namespace SO2RAccess
             _ctx.AutoWalkDifferentFloor = false;
             _ctx.AutoWalkCategoryIndex = 0;
             _ctx.AutoWalkTransform     = null;
-            _staticIsAutoWalking = false;
-            _staticAutoWalkStickDir = Vector2.zero;
-            _staticCameraStickX     = 0f;
-            _ctx.Worldmap._wmFishCreepActive      = false;
+            InjectedInput.IsWalking = false;
+            InjectedInput.Stick = Vector2.zero;
+            InjectedInput.CameraX     = 0f;
+            _ctx.Worldmap.WmFishCreepActive      = false;
             _ctx.PathCorners                = null;
             _ctx.PathCornerIndex            = 0;
             _ctx.PathRecalcTimer            = 0f;
             _ctx.IsWorldmap                 = false;
-            _ctx.Planner._breadcrumbsAfterExitRefusal = false;
+            _ctx.Planner.BreadcrumbsAfterExitRefusal = false;
             _ctx.Walker.ForgetWalk();
             DebugLogger.LogState("NAV auto-walk cancelled.");
         }
@@ -296,12 +288,12 @@ namespace SO2RAccess
         internal void StopAutoWalk()
         {
             _ctx.IsAutoWalking       = false;
-            _staticIsAutoWalking = false;
-            _staticAutoWalkStickDir = Vector2.zero;
-            _staticCameraStickX  = 0f;
-            _ctx.Worldmap._wmFishCreepActive   = false;
+            InjectedInput.IsWalking = false;
+            InjectedInput.Stick = Vector2.zero;
+            InjectedInput.CameraX  = 0f;
+            _ctx.Worldmap.WmFishCreepActive   = false;
             _ctx.PathCorners         = null;
-            _ctx.Planner._breadcrumbsAfterExitRefusal = false;
+            _ctx.Planner.BreadcrumbsAfterExitRefusal = false;
             _ctx.Walker.EndWalk();
         }
 
@@ -320,7 +312,7 @@ namespace SO2RAccess
             var cam = Camera.main;
             if (cam == null)
             {
-                _staticCameraStickX = 0f;
+                InjectedInput.CameraX = 0f;
                 return;
             }
 
@@ -334,12 +326,12 @@ namespace SO2RAccess
             // Dead zone to prevent jitter when nearly aligned.
             if (Mathf.Abs(cross) < CameraFollowDeadZone)
             {
-                _staticCameraStickX = 0f;
+                InjectedInput.CameraX = 0f;
                 return;
             }
 
             // Scale and clamp — negative because camera rotates opposite to stick.
-            _staticCameraStickX = Mathf.Clamp(-cross * CameraFollowScale, -1f, 1f);
+            InjectedInput.CameraX = Mathf.Clamp(-cross * CameraFollowScale, -1f, 1f);
         }
 
     }

@@ -44,10 +44,10 @@ namespace SO2RAccess
         private FieldmapID _warpStateMap = FieldmapID.INVALID;
 
         /// <summary>True on a map whose warp panels come in two colours that take turns.</summary>
-        internal bool _warpTwoColour;
+        internal bool WarpTwoColour;
 
         /// <summary>The colour the next warp can use on a two-colour map; null otherwise.</summary>
-        internal FieldGimmick09PanelColor? _activeWarpColour;
+        internal FieldGimmick09PanelColor? ColourActiveNow;
 
         /// <summary>
         /// Re-reads the warp panels of the current map: whether they use two
@@ -59,8 +59,8 @@ namespace SO2RAccess
         {
             var previous = new List<Vector3>(_activeWarpPanels);
             _activeWarpPanels.Clear();
-            _warpTwoColour = false;
-            _activeWarpColour = null;
+            WarpTwoColour = false;
+            ColourActiveNow = null;
 
             FieldmapID map = FieldmapID.INVALID;
             try
@@ -80,15 +80,15 @@ namespace SO2RAccess
 
                 bool yellow = panels.Exists(p => p.PanelColor == FieldGimmick09PanelColor.Color_01);
                 bool red    = panels.Exists(p => p.PanelColor == FieldGimmick09PanelColor.Color_02);
-                _warpTwoColour = yellow && red;
-                if (_warpTwoColour)
+                WarpTwoColour = yellow && red;
+                if (WarpTwoColour)
                 {
-                    _activeWarpColour = ActiveWarpColour();
+                    ColourActiveNow = ActiveWarpColour();
                     if (!_warpHalfSizeRead) ReadWarpHalfSize(panels[0]);
                     EnsureWarpIslands(map, panels);   // before the carving below
-                    if (_activeWarpColour.HasValue)
+                    if (ColourActiveNow.HasValue)
                         foreach (var panel in panels)
-                            if (panel.PanelColor == _activeWarpColour.Value)
+                            if (panel.PanelColor == ColourActiveNow.Value)
                                 _activeWarpPanels.Add(panel.transform.position);
                 }
             }
@@ -107,7 +107,7 @@ namespace SO2RAccess
             _warpCarvers?.SetPositions(_activeWarpPanels);
             DebugLogger.LogState(
                 $"NAV:WARP carving {_activeWarpPanels.Count} active panels on {map} " +
-                $"(two colours={_warpTwoColour}, active={_activeWarpColour?.ToString() ?? "none"}, " +
+                $"(two colours={WarpTwoColour}, active={ColourActiveNow?.ToString() ?? "none"}, " +
                 $"half size {_warpHalfSize:F1} m).");
         }
 

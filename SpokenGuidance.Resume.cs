@@ -12,7 +12,7 @@ namespace SO2RAccess
     internal sealed partial class SpokenGuidance
     {
         /// <summary>True when directions were interrupted by a scene change and may resume.</summary>
-        internal bool _guideResumePending;
+        internal bool GuideResumePending;
         /// <summary>True once a battle was detected during the pending window.</summary>
         private bool _guideResumeBattleSeen;
         /// <summary>Seconds the field has been free without a battle having been seen.</summary>
@@ -43,9 +43,9 @@ namespace SO2RAccess
         /// </summary>
         public void OnSceneChangeGuidance()
         {
-            if (_guideActive)
+            if (GuideActive)
             {
-                _guideResumePending       = true;
+                GuideResumePending       = true;
                 _guideResumeBattleSeen    = false;
                 _guideResumeFreeTimer     = 0f;
                 _guideResumeTarget        = _guideTarget;
@@ -71,7 +71,7 @@ namespace SO2RAccess
         /// <summary>Drops a pending directions resume.</summary>
         internal void ClearGuideResume()
         {
-            _guideResumePending    = false;
+            GuideResumePending    = false;
             _guideResumeBattleSeen = false;
             _guideResumeFreeTimer  = 0f;
             _guideResumeTransform  = null;
