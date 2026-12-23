@@ -8,10 +8,8 @@ using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    internal sealed partial class DoorNetwork
     {
-        #region Colour-locked doors (FieldGimmick11) — Phynal
-
         // Phynal, 2026-12-22 (log logs/2026-12-22_phynal_stuck.log): doors locked
         // by colour, opened from a control panel on another floor. The NavMesh
         // runs straight through them, so everything behind a locked door was
@@ -21,7 +19,7 @@ namespace SO2RAccess
         //   - a locked door that really blocks is carved and tested like a
         //     flower-bridge barrier (UpdatePuzzleCarvers, PathCrossesClosedBarrier),
         //   - shortcut doors (scene objects "ev_shortcutdoor_NN", no gimmick) are
-        //     treated the same; NavigationHandler.ShortcutDoors.cs finds them.
+        //     treated the same; DoorNetwork.Shortcut.cs finds them.
         // Do NOT test routes for walls in general here: the automatic doors
         // (FieldDoor) are solid until the player walks up to them, so such a test
         // marked nearly everything "no path" (log 2026-12-22 13:07).
@@ -110,17 +108,17 @@ namespace SO2RAccess
         internal bool HasColourDoors => _colourDoors.Count > 0;
 
         /// <summary>True while at least one of them is locked.</summary>
-        private bool AnyColourDoorLocked => _colourDoors.Exists(d => d.Locked);
+        internal bool AnyColourDoorLocked => _colourDoors.Exists(d => d.Locked);
 
         /// <summary>True when every door that is shut is a closed one without a colour lock.</summary>
-        private bool OnlyClosedDoorsShut => !_colourDoors.Exists(d => d.Locked && !d.Shortcut);
+        internal bool OnlyClosedDoorsShut => !_colourDoors.Exists(d => d.Locked && !d.Shortcut);
 
         /// <summary>
         /// Re-reads the colour-locked doors of the current map. Called by
-        /// <see cref="RefreshFlowerPuzzle"/> before the carvers are updated, so
+        /// <see cref="NavigationHandler.RefreshFlowerPuzzle"/> before the carvers are updated, so
         /// both puzzles share one poll and one carver pool.
         /// </summary>
-        private void RefreshColourDoors(FieldManager fm, FieldmapID map, bool announce)
+        internal void RefreshColourDoors(FieldManager fm, FieldmapID map, bool announce)
         {
             if (map != _colourDoorMap)
             {
@@ -324,7 +322,7 @@ namespace SO2RAccess
                 float length = 0f;
                 for (int i = 1; i < corners.Length; i++) length += HorizontalDistance(corners[i - 1], corners[i]);
                 float straight = HorizontalDistance(pa, pb);
-                if (straight < offset || length > straight * BridgeDetourFactor) continue;
+                if (straight < offset || length > straight * NavigationHandler.BridgeDetourFactor) continue;
                 var sides = new ColourDoorSides { A = pa, B = pb };
                 _colourDoorSides[door.Key] = sides;
                 return sides;
@@ -461,16 +459,14 @@ namespace SO2RAccess
         /// Reachability on a map with locked doors: a complete NavMesh path or a
         /// recorded route that passes no closed door.
         /// </summary>
-        private bool IsReachableAroundColourDoors(Vector3 playerPos, Vector3 targetPos)
+        internal bool IsReachableAroundColourDoors(Vector3 playerPos, Vector3 targetPos)
         {
             if (_ctx.Paths.HasCompleteNavMeshPath(playerPos, targetPos)
                 && !_ctx.Walls.PathCrossesClosedBarrier(NavMeshPaths.CopyCorners(_ctx.NavPath), out _))
                 return true;
-            return UseTraversal() && _ctx.Traversal.FindPath(playerPos, targetPos, out var route)
+            return _ctx.Nav.UseTraversal() && _ctx.Traversal.FindPath(playerPos, targetPos, out var route)
                 && route != null && !_ctx.Walls.PathCrossesClosedBarrier(route, out _)
                 && !BreadcrumbsEndBehindLockedDoor(route, playerPos, targetPos);
         }
-
-        #endregion
     }
 }

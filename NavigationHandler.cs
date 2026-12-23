@@ -289,7 +289,7 @@ namespace SO2RAccess
         /// True when recorded traversals can drive reachability/pathfinding for
         /// the current target (field/dungeon map with breadcrumb data).
         /// </summary>
-        private bool UseTraversal() =>
+        internal bool UseTraversal() =>
             !_ctx.IsWorldmap && _ctx.Traversal != null && _ctx.Traversal.HasData
             // A trail walked over a then-inactive warp panel would later lead
             // straight across it while it is active (WarpMaze.Routing.cs).
@@ -335,6 +335,7 @@ namespace SO2RAccess
             _ctx.Warps = new WarpMaze(_ctx);
             _ctx.Rooms = new RoomPuzzle(_ctx);
             _ctx.Walls = new PuzzleWalls(_ctx);
+            _ctx.Doors = new DoorNetwork(_ctx);
             _bridgePath = new NavMeshPath();
             _ctx.Traversal.BridgeVerifier = VerifyBreadcrumbBridge;
         }

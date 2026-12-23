@@ -72,14 +72,14 @@ namespace SO2RAccess
                         puzzleNote = " flower barrier: listed by BuildFlowerPuzzle";
                     }
                     // Colour-locked doors are listed with colour and state by
-                    // BuildColourDoors (ColourDoors.cs).
+                    // BuildColourDoors (DoorNetwork.Colour.cs).
                     if (typeName == "FieldGimmick11Door")
                     {
                         listable = false;
                         puzzleNote = " colour door: listed by BuildColourDoors";
                     }
                     // The lamp beside a colour panel: one row for both, the panel's.
-                    if (typeName == "FieldGimmick11Switch" && NavigationHandler.HasColourPanelNear(list, pos))
+                    if (typeName == "FieldGimmick11Switch" && DoorNetwork.HasColourPanelNear(list, pos))
                     {
                         listable = false;
                         puzzleNote = " lamp of a colour panel: the panel is listed";
@@ -221,8 +221,8 @@ namespace SO2RAccess
             var activeWarpColour = _ctx.Warps._activeWarpColour;   // set by RefreshWarpState this build
             var inactiveWarps = new HashSet<string>();
 
-            // Colour panels are named by side and current colour (ColourDoors.cs).
-            var colourPanels = _ctx.Nav.ColourPanelLabels(hits);
+            // Colour panels are named by side and current colour (DoorNetwork.Colour.cs).
+            var colourPanels = _ctx.Doors.ColourPanelLabels(hits);
 
             foreach (var pair in byPlacement)
             {

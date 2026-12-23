@@ -188,6 +188,9 @@ namespace SO2RAccess
         /// <summary>The walls a puzzle can open</summary>
         public PuzzleWalls Walls { get; set; }
 
+        /// <summary>Doors that need a colour, a switch or a lever (Phynal, Maze of Tribulations)</summary>
+        public DoorNetwork Doors { get; set; }
+
         /// <summary>Starts with an empty list and no map.</summary>
         public NavigationContext(NavigationHandler nav)
         {

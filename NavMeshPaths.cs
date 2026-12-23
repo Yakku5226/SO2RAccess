@@ -143,11 +143,11 @@ namespace SO2RAccess
         private bool TryGetProbeStart(Vector3 playerPos, int index, out Vector3 start)
         {
             if (_probeStartsFrame != Time.frameCount || _probeStartsFrom != playerPos
-                || _probeStartsWallChecked != _ctx.Nav.HasColourDoors)
+                || _probeStartsWallChecked != _ctx.Doors.HasColourDoors)
             {
                 _probeStartsFrame       = Time.frameCount;
                 _probeStartsFrom        = playerPos;
-                _probeStartsWallChecked = _ctx.Nav.HasColourDoors;
+                _probeStartsWallChecked = _ctx.Doors.HasColourDoors;
                 Array.Clear(_probeStartStates, 0, _probeStartStates.Length);
             }
 
@@ -158,7 +158,7 @@ namespace SO2RAccess
                     // Keep the snap on the player's own level.
                     && Mathf.Abs(hit.position.y - playerPos.y) <= FloorChangeThreshold
                     // Locked-door maps: never start on the far side of a wall.
-                    && !(_ctx.Nav.HasColourDoors && NavigationHandler.WallBetween(playerPos, hit.position));
+                    && !(_ctx.Doors.HasColourDoors && DoorNetwork.WallBetween(playerPos, hit.position));
                 _probeStarts[index]      = hit.position;
                 _probeStartStates[index] = usable ? ProbeStart.Usable : ProbeStart.Rejected;
             }

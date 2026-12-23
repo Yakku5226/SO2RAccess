@@ -115,7 +115,7 @@ namespace SO2RAccess
             if (!sameMap || !HasFlowerPuzzle) _bridgeNearEnds.Clear();
             if (announce && sameMap)
                 AnnounceFlowerChanges(oldBarriers, oldBridges);
-            RefreshColourDoors(fm, map, announce);   // ColourDoors.cs, same carvers
+            _ctx.Doors.RefreshColourDoors(fm, map, announce);   // DoorNetwork.Colour.cs, same carvers
             _ctx.Walls.UpdatePuzzleCarvers(map);
         }
 

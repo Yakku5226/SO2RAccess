@@ -569,7 +569,7 @@ namespace SO2RAccess
         /// count as proven. Breadcrumbs lie about 1.5 m apart, so anything longer
         /// is a stretch nobody walked.
         /// </summary>
-        private const float MaxProvenGap = 2.0f;
+        internal const float MaxProvenGap = 2.0f;
 
         /// <summary>
         /// A recorded route that may replace a COMPLETE NavMesh path. The graph
@@ -628,9 +628,9 @@ namespace SO2RAccess
             if (HasFlowerPuzzle)
                 return IsReachableAroundBarriers(playerPos, targetPos);
 
-            // Colour-locked doors are walls (ColourDoors.cs).
-            if (HasColourDoors)
-                return IsReachableAroundColourDoors(playerPos, targetPos);
+            // Colour-locked doors are walls (DoorNetwork.Colour.cs).
+            if (_ctx.Doors.HasColourDoors)
+                return _ctx.Doors.IsReachableAroundColourDoors(playerPos, targetPos);
 
             // Reliable, in priority order: a complete NavMesh path (towns and
             // connected areas), then a recorded traversal route (dungeons the
@@ -652,8 +652,8 @@ namespace SO2RAccess
             if (onWorldmap && WorldmapPathfinder.LastGridMissing) return "nav_wm_grid_missing";
             if (_ctx.LastPathBlockedByExit) return "nav_autowalk_route_exits";
             if (_ctx.LastPathBlockedByWarp) return "nav_autowalk_route_warp";
-            if (!onWorldmap && AnyColourDoorLocked)
-                return OnlyClosedDoorsShut ? "nav_autowalk_route_closed_door" : "nav_autowalk_route_locked_door";
+            if (!onWorldmap && _ctx.Doors.AnyColourDoorLocked)
+                return _ctx.Doors.OnlyClosedDoorsShut ? "nav_autowalk_route_closed_door" : "nav_autowalk_route_locked_door";
             if (_ctx.LastPathBlockedByBarrier) return "nav_autowalk_route_barrier";
             if (onWorldmap && WorldmapPathfinder.LastNoPathWasDisconnected) return "nav_autowalk_no_land_route";
             return "nav_autowalk_unreachable";
@@ -850,7 +850,7 @@ namespace SO2RAccess
             //    front — it must use the partial NavMesh path below instead.
             else if (!isCounter && UseTraversal() &&
                      _ctx.Traversal.FindPath(playerPos, targetPos, out var tc) && tc != null
-                     && !BreadcrumbsEndBehindLockedDoor(tc, playerPos, targetPos))
+                     && !_ctx.Doors.BreadcrumbsEndBehindLockedDoor(tc, playerPos, targetPos))
             {
                 corners = tc;
                 fromTraversal = true;
@@ -1425,6 +1425,34 @@ namespace SO2RAccess
 
             // Scale and clamp — negative because camera rotates opposite to stick.
             _staticCameraStickX = Mathf.Clamp(-cross * CameraFollowScale, -1f, 1f);
+        }
+
+        /// <summary>How far ahead of a stuck player the blocking object is looked for (m).</summary>
+        private const float StuckBlockerRange = 2f;
+
+        /// <summary>
+        /// Debug log only: what stands in front of a player whose auto-walk made
+        /// no progress, with its parents, so the log names the object to blame.
+        /// </summary>
+        private void LogStuckBlocker(Vector3 playerPos, Vector3 towards)
+        {
+            Vector3 dir = new Vector3(towards.x - playerPos.x, 0f, towards.z - playerPos.z);
+            if (dir.sqrMagnitude < 0.0001f) return;
+            dir.Normalize();
+            var hits = Physics.RaycastAll(playerPos + Vector3.up * DoorNetwork.DoorwayBodyHeight, dir, StuckBlockerRange,
+                ~0, QueryTriggerInteraction.Ignore);
+            int count = hits?.Length ?? 0;
+            DebugLogger.LogState(
+                $"NAV:STUCK at ({playerPos.x:F1},{playerPos.y:F1},{playerPos.z:F1}) heading ({dir.x:F2},{dir.z:F2}): {count} solid hit(s) ahead.");
+            for (int i = 0; i < count; i++)
+            {
+                var col = hits[i].collider;
+                if (col == null) continue;
+                var chain = new List<string>();
+                for (var t = col.transform; t != null; t = t.parent) chain.Add(t.name);
+                DebugLogger.LogState(
+                    $"NAV:STUCK blocker at {hits[i].distance:F1} m, layer {col.gameObject.layer}: {string.Join(" < ", chain)}");
+            }
         }
     }
 }

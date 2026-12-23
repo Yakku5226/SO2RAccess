@@ -34,7 +34,7 @@ namespace SO2RAccess
         private const float BridgeSpanHalfWidth = 2.2f;
 
         /// <summary>A provisional island map is rebuilt at most this often.</summary>
-        private const float IslandRebuildInterval = 0.25f;
+        internal const float IslandRebuildInterval = 0.25f;
 
         /// <summary>Target + crossed bridges of the last crossing warning, so a recalculation does not repeat it.</summary>
         private string _bridgeCrossingSpoken;

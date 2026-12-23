@@ -127,7 +127,7 @@ namespace SO2RAccess
         /// a path that wanders is going round something the player would walk
         /// into on the straight line the bridge edge stands for.
         /// </summary>
-        private const float BridgeDetourFactor = 1.3f;
+        internal const float BridgeDetourFactor = 1.3f;
 
         /// <summary>
         /// Decides whether a fresh breadcrumb may link to an older one a few

@@ -6,10 +6,8 @@ using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    internal sealed partial class DoorNetwork
     {
-        #region Colour-locked doors — which doors block the way
-
         // Phynal 6F (user request 2026-12-22): 19 locked doors, some asking for
         // two or four colours, and "no path" on nearly every row says nothing
         // about what to do. The locked doors are carved out of the NavMesh, which
@@ -72,7 +70,7 @@ namespace SO2RAccess
             float now = Time.unscaledTime;
             bool settled = _doorRoomsBuiltAt >= _ctx.Walls._puzzleCarveChangedAt + PuzzleWalls.CarveSettleTime;
             if (_doorRoomsMap == _colourDoorMap && _doorRoomsKey == _ctx.Walls._carvedBarrierKey
-                && (settled || now - _doorRoomsBuiltAt < IslandRebuildInterval))
+                && (settled || now - _doorRoomsBuiltAt < NavigationHandler.IslandRebuildInterval))
                 return true;
 
             if (_doorRoomPath == null) _doorRoomPath = new NavMeshPath();
@@ -191,15 +189,15 @@ namespace SO2RAccess
         /// within 6 m and adds a straight line to the target; on Phynal 6F
         /// (2026-12-22) that line ran 3.4 m through the barrier around chest 1,
         /// so the chest was listed as reachable. A target that was really walked
-        /// up to has a breadcrumb within <see cref="MaxProvenGap"/> and no wall
+        /// up to has a breadcrumb within <see cref="NavigationHandler.MaxProvenGap"/> and no wall
         /// after it, and stays reachable whatever the room map says.
         /// </summary>
-        private bool BreadcrumbsEndBehindLockedDoor(Vector3[] route, Vector3 playerPos, Vector3 targetPos)
+        internal bool BreadcrumbsEndBehindLockedDoor(Vector3[] route, Vector3 playerPos, Vector3 targetPos)
         {
             if (!HasColourDoors || route.Length < 2) return false;
             Vector3 last = route[route.Length - 2];
             float gap = HorizontalDistance(last, targetPos);
-            if (gap <= MaxProvenGap && !WallBetween(last, targetPos)) return false;
+            if (gap <= NavigationHandler.MaxProvenGap && !WallBetween(last, targetPos)) return false;
             var doors = LockedDoorsTo(playerPos, targetPos);
             if (doors == null || doors.Count == 0) return false;
             DebugLogger.LogState(
@@ -251,7 +249,5 @@ namespace SO2RAccess
             string first = string.Join(", ", names.GetRange(0, names.Count - 1));
             return Loc.Get("nav_colour_and", first, names[names.Count - 1]);
         }
-
-        #endregion
     }
 }

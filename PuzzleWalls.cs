@@ -57,7 +57,7 @@ namespace SO2RAccess
         private IEnumerable<PuzzleWall> PuzzleBarriers()
         {
             foreach (var barrier in _ctx.Nav._flowerBarriers) yield return barrier;
-            foreach (var door in _ctx.Nav._colourDoors) yield return door.Wall;
+            foreach (var door in _ctx.Doors._colourDoors) yield return door.Wall;
         }
 
         /// <summary>
@@ -90,7 +90,7 @@ namespace SO2RAccess
             if (key == _carvedBarrierKey) return;
             _carvedBarrierKey = key;
             _puzzleCarveChangedAt = Time.unscaledTime;
-            _ctx.Nav._colourCarveRebuildPending = _ctx.Nav.HasColourDoors;
+            _ctx.Doors._colourCarveRebuildPending = _ctx.Doors.HasColourDoors;
 
             if (boxes.Count > 0 && _barrierCarvers == null)
                 _barrierCarvers = new NavMeshCarverPool(PuzzleCarverCap) { CarveOnlyStationary = false };
@@ -149,8 +149,8 @@ namespace SO2RAccess
 
             // Behind other locked doors: the side with fewer of them before it,
             // so the row never names this door as an obstacle to itself.
-            int first  = _ctx.Nav.LockedDoorsTo(playerPos, sides[0])?.Count ?? int.MaxValue;
-            int second = _ctx.Nav.LockedDoorsTo(playerPos, sides[1])?.Count ?? int.MaxValue;
+            int first  = _ctx.Doors.LockedDoorsTo(playerPos, sides[0])?.Count ?? int.MaxValue;
+            int second = _ctx.Doors.LockedDoorsTo(playerPos, sides[1])?.Count ?? int.MaxValue;
             return second < first ? sides[1] : sides[0];
         }
     }

@@ -1,16 +1,15 @@
 using Il2CppGame;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
 using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    internal sealed partial class DoorNetwork
     {
-        #region Shortcut doors ("ev_shortcutdoor_NN", Phynal) and lever doors ("ev_leverdoor_NN", Maze of Tribulations)
-
         // Phynal 8F, 2026-12-22 (log logs/2026-12-22_phynal_8F_stuck.log): the
         // middle of ALL wall boxes under the marker lay in the free room 6 m from
         // the place where the player was stopped, so the door was called open.
@@ -36,7 +35,7 @@ namespace SO2RAccess
         private const float DoorwaySnapTolerance = 0.15f;
 
         /// <summary>Height above the floor at which a box must be solid to stop the player.</summary>
-        private const float DoorwayBodyHeight = 0.8f;
+        internal const float DoorwayBodyHeight = 0.8f;
 
         /// <summary>Fewer covered points than this is a wall edge touching the NavMesh, not a door.</summary>
         private const int DoorwayMinPoints = 2;
@@ -337,39 +336,5 @@ namespace SO2RAccess
                 Detail   = $"shortcut '{name}' centre=({centre.x:F1},{centre.y:F1},{centre.z:F1}) no box on walkable floor, taken as open",
             });
         }
-
-        #endregion
-
-        #region Stuck evidence
-
-        /// <summary>How far ahead of a stuck player the blocking object is looked for (m).</summary>
-        private const float StuckBlockerRange = 2f;
-
-        /// <summary>
-        /// Debug log only: what stands in front of a player whose auto-walk made
-        /// no progress, with its parents, so the log names the object to blame.
-        /// </summary>
-        private void LogStuckBlocker(Vector3 playerPos, Vector3 towards)
-        {
-            Vector3 dir = new Vector3(towards.x - playerPos.x, 0f, towards.z - playerPos.z);
-            if (dir.sqrMagnitude < 0.0001f) return;
-            dir.Normalize();
-            var hits = Physics.RaycastAll(playerPos + Vector3.up * DoorwayBodyHeight, dir, StuckBlockerRange,
-                ~0, QueryTriggerInteraction.Ignore);
-            int count = hits?.Length ?? 0;
-            DebugLogger.LogState(
-                $"NAV:STUCK at ({playerPos.x:F1},{playerPos.y:F1},{playerPos.z:F1}) heading ({dir.x:F2},{dir.z:F2}): {count} solid hit(s) ahead.");
-            for (int i = 0; i < count; i++)
-            {
-                var col = hits[i].collider;
-                if (col == null) continue;
-                var chain = new List<string>();
-                for (var t = col.transform; t != null; t = t.parent) chain.Add(t.name);
-                DebugLogger.LogState(
-                    $"NAV:STUCK blocker at {hits[i].distance:F1} m, layer {col.gameObject.layer}: {string.Join(" < ", chain)}");
-            }
-        }
-
-        #endregion
     }
 }

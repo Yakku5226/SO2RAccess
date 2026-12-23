@@ -126,7 +126,7 @@ namespace SO2RAccess
                     BuildGimmicks(gimmickHits, playerPos);
                     MarkBuildPhase(sw, "gimmicks");
                     _ctx.Nav.BuildFlowerPuzzle(playerPos);
-                    _ctx.Nav.BuildColourDoors(playerPos);
+                    _ctx.Doors.BuildColourDoors(playerPos);
                     _ctx.Rooms.BuildPuzzleRooms(playerPos);
                     MarkBuildPhase(sw, "puzzle doors");
                 }
@@ -287,7 +287,7 @@ namespace SO2RAccess
                 foreach (int i in unreachableIndices)
                 {
                     var item = items[i];
-                    string blocked = _ctx.Nav.BlockedByDoorsLabel(item.Label, playerPos, item.Position);
+                    string blocked = _ctx.Doors.BlockedByDoorsLabel(item.Label, playerPos, item.Position);
                     if (blocked == null) continue;
                     item.Unreachable = true;
                     item.ArrivalLabel ??= item.Label;
@@ -317,7 +317,7 @@ namespace SO2RAccess
         /// Marks a listed item as unreachable. The label gets ", no path", except
         /// in a maze with known islands, where <see cref="WarpMaze.IslandPlace"/> says
         /// more when the item is spoken, and behind locked colour doors, where
-        /// the label names those doors (DoorRoutes.cs).
+        /// the label names those doors (DoorNetwork.Routes.cs).
         /// </summary>
         private void MarkUnreachable(ref NavItem item, Vector3 playerPos)
         {
@@ -326,7 +326,7 @@ namespace SO2RAccess
             if (letter == null)
             {
                 item.ArrivalLabel ??= item.Label;
-                item.Label = _ctx.Nav.BlockedByDoorsLabel(item.Label, playerPos, item.Position)
+                item.Label = _ctx.Doors.BlockedByDoorsLabel(item.Label, playerPos, item.Position)
                              ?? Loc.Get("nav_label_nopath", item.Label);
             }
             else
