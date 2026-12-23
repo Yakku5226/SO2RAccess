@@ -5,14 +5,23 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
-using static SO2RAccess.FlatGeometry;
 using static SO2RAccess.Compass;
+using static SO2RAccess.FlatGeometry;
 using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
-    public partial class NavigationHandler
+    /// <summary>
+    /// The colour rooms of the Maze of Tribulations: which rooms are red, what a step changed,
+    /// what the rooms are called, and routes that enter no other room on the way.
+    /// </summary>
+    internal sealed class RoomPuzzle
     {
+        private readonly NavigationContext _ctx;
+
+        /// <summary>Works on the shared navigation state in <paramref name="ctx"/>.</summary>
+        public RoomPuzzle(NavigationContext ctx) => _ctx = ctx;
+
         #region Room puzzle — every room once (Maze of Tribulations B3)
 
         // The floor pattern in the first room has one panel per room of the map.
@@ -63,7 +72,7 @@ namespace SO2RAccess
         private NavMeshPath _roomPath;
 
         /// <summary>Called every frame the player is in control on a field map.</summary>
-        private void TrackRoomPuzzle(FieldManager fm)
+        internal void TrackRoomPuzzle(FieldManager fm)
         {
             float now = Time.unscaledTime;
             if (now < _roomNextPoll) return;
@@ -332,7 +341,7 @@ namespace SO2RAccess
         /// shortest one would cut through it and change its panel. False when the
         /// normal route is fine or there is no better one.
         /// </summary>
-        private bool TryRoomRoute(Vector3 playerPos, Vector3 targetPos, out Vector3[] corners)
+        internal bool TryRoomRoute(Vector3 playerPos, Vector3 targetPos, out Vector3[] corners)
         {
             corners = null;
             if (_puzzleRooms.Count == 0) return false;

@@ -22,3 +22,4 @@ Start: all tours (label start) match the baseline, except one enemy line in batt
 - Step 2b, `NavMeshPaths`: only moves. Tours dungeon, flower same; town: "Arrived at Fishing spot. Lavender x1", a herb picked up while arriving (the arrival line is joined with what was just spoken, as before); town runs again with the next step.
 - Step 3, `NavigationListBuilder`, `MapNames`: only moves. Tours town, dungeon, flower, town-shop same; worldmap: a weak enemy walked into the player during the list ("EXP 24. 27 Fol", the game's own popup); worldmap runs again with the next step.
 - Step 4a, `WarpMaze`: only moves. No tour covers a warp maze, so it is on the test list. Tours town, dungeon, worldmap, flower (run with 4b): same.
+- Step 4b, `RoomPuzzle`: only moves, not covered by a tour, on the test list.

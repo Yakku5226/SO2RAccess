@@ -800,7 +800,7 @@ namespace SO2RAccess
             }
             // A chosen puzzle room next door, when the shortest way would cut
             // through a third room (RoomPuzzle.cs).
-            else if (!isCounter && TryRoomRoute(playerPos, targetPos, out var roomCorners))
+            else if (!isCounter && _ctx.Rooms.TryRoomRoute(playerPos, targetPos, out var roomCorners))
             {
                 corners = roomCorners;
             }

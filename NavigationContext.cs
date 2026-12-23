@@ -182,6 +182,9 @@ namespace SO2RAccess
         /// <summary>Mazes of warp panels (Field of Wisdom)</summary>
         public WarpMaze Warps { get; set; }
 
+        /// <summary>The colour rooms of the Maze of Tribulations</summary>
+        public RoomPuzzle Rooms { get; set; }
+
         /// <summary>Starts with an empty list and no map.</summary>
         public NavigationContext(NavigationHandler nav)
         {
