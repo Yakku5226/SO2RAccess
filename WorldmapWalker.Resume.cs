@@ -82,7 +82,7 @@ namespace SO2RAccess
         /// Per-frame handler for a pending world map resume. Called from Update()
         /// while a resume is pending and auto-walk is not running. Resumes once a
         /// battle has come and gone; discards non-battle interruptions after
-        /// <see cref="NavigationHandler.FieldResumeDiscardDelay"/> and any interruption that leaves
+        /// <see cref="FieldWalker.FieldResumeDiscardDelay"/> and any interruption that leaves
         /// the world map.
         /// </summary>
         internal void UpdateWorldmapResume()
@@ -129,7 +129,7 @@ namespace SO2RAccess
 
                 // No battle seen yet. Wait out the encounter-transition gap before
                 // concluding this was a menu/dialogue interruption and dropping it.
-                if (_wmResumeFreeTimer >= NavigationHandler.FieldResumeDiscardDelay)
+                if (_wmResumeFreeTimer >= FieldWalker.FieldResumeDiscardDelay)
                 {
                     DebugLogger.LogState("NAV worldmap resume: non-battle interruption, discarding.");
                     ClearWorldmapResume();

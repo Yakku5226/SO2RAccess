@@ -30,3 +30,4 @@ Start: all tours (label start) match the baseline, except one enemy line in batt
 - Step 6a, `PsynardFlight`: only moves. Tours worldmap, town: same. The flight itself is in no tour, on the test list.
 - Step 6b, `SpokenGuidance`: only moves. Tours town, dungeon, town-shop: same. Directions resuming after a battle are on the test list.
 - Step 6c, `WorldmapWalker`: only moves. Tour worldmap: same. Bunny, fishing stands and resume after a battle are on the test list.
+- Step 7, `FieldWalker`: moves, plus one method per group of resets. Tour town same; dungeon and flower: a pickup with a full bag ("Rose Hip", "Daze Bomb"), gone in the next run with the same walker.

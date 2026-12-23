@@ -81,50 +81,13 @@ namespace SO2RAccess
         internal const float ArrivalVerticalTolerance = 2.0f;
 
         /// <summary>Seconds between path recalculations when following a moving NPC.</summary>
-        private const float PathRecalcInterval = 1.5f;
-
-        /// <summary>Distance threshold for advancing to the next path waypoint.
-        /// Set to 0.8 to account for physics-based movement via input injection
-        /// (the player won't hit waypoints as precisely as transform.position did).</summary>
-        private const float WaypointArrivalThreshold = 0.8f;
-
-        /// <summary>
-        /// How far an NPC must move from the last path endpoint before triggering
-        /// a path recalculation (avoids recalculating for minor movement).
-        /// </summary>
-        private const float PathRecalcDistanceThreshold = 3f;
+        internal const float PathRecalcInterval = 1.5f;
 
         /// <summary>
         /// How far back (in seconds) to check for a recently spoken message that
         /// the arrival announcement would interrupt.
         /// </summary>
         private const float ArrivalRecentWindow = 0.5f;
-
-        /// <summary>Seconds between stuck checks during field map auto-walk.</summary>
-        private const float FieldStuckCheckInterval = 2f;
-
-        /// <summary>
-        /// Minimum distance the player must move during a field stuck check interval
-        /// to be considered making progress. Below this, a path recalculation is attempted.
-        /// </summary>
-        private const float FieldStuckMinMove = 0.5f;
-
-        /// <summary>
-        /// Maximum seconds to spend walking toward a detour point before giving up
-        /// and resuming normal pathfinding.
-        /// </summary>
-        private const float ObstacleAvoidanceTimeout = 8f;
-
-        /// <summary>
-        /// Maximum number of obstacle avoidance attempts before giving up entirely.
-        /// Prevents infinite stuck loops when the path is truly blocked (e.g. guards).
-        /// </summary>
-        private const int MaxAvoidanceAttempts = 3;
-
-        /// <summary>
-        /// Distance at which the detour point is considered reached during obstacle avoidance.
-        /// </summary>
-        private const float DetourArrivalRadius = 1.5f;
 
         /// <summary>
         /// Dead zone for camera follow stick injection. Below this cross-product magnitude,
@@ -146,119 +109,12 @@ namespace SO2RAccess
         private readonly NavigationContext _ctx;
 
         /// <summary>
-        /// True once the player has reached the target and "Arrived" has been announced.
-        /// In proximity-lock mode the player stays glued to the NPC until the walk is cancelled.
-        /// </summary>
-        private bool _autoWalkArrived;
-        /// <summary>
-        /// True once the proximity-lock arrival message has been spoken for this walk.
-        /// A wandering NPC drifts in and out of the arrival radius while being
-        /// followed — the full "Arrived ..." message must not replay on every
-        /// re-catch (spoke 6 times in 4s at the Cunning Fighter, 2026-08-30).
-        /// </summary>
-        private bool _autoWalkArrivalAnnounced;
-        /// <summary>
-        /// Path-exhaustion recalcs used on the current walk. A live-transform target
-        /// (NPC) that moved since the path was computed gets the path recomputed to
-        /// its current position instead of a false "Could not reach"; capped so a
-        /// genuinely unreachable NPC still gets an honest refusal.
-        /// </summary>
-        private int _pathExhaustRecalcs;
-        /// <summary>Maximum path-exhaustion recalcs per walk for moving targets.</summary>
-        private const int MaxPathExhaustRecalcs = 2;
-        /// <summary>
-        /// True when auto-walking to a counter NPC (shop, inn, guild) via a partial path.
-        /// Arrival is detected at the last waypoint rather than proximity to the NPC.
-        /// </summary>
-        private bool _autoWalkIsCounter;
-
-        /// <summary>
-        /// True when auto-walking to a target on a different floor (significant Y difference).
-        /// When the partial path ends, the player is told the target is above or below them
-        /// instead of falsely announcing arrival.
-        /// </summary>
-        private bool _autoWalkDifferentFloor;
-
-        /// <summary>Timer for field map stuck detection during auto-walk.</summary>
-        private float _fieldStuckTimer;
-
-        /// <summary>Player position at the last field stuck check, for distance comparison.</summary>
-        private Vector3 _fieldLastStuckCheckPos;
-
-        /// <summary>True if a recalculation was already attempted after getting stuck. Prevents infinite recalc loops.</summary>
-        private bool _fieldStuckRecalcAttempted;
-
-        /// <summary>True while the player is walking toward a detour point to avoid an obstacle.</summary>
-        private bool _isAvoidingObstacle;
-
-        /// <summary>World-space position of the detour point the player walks to during obstacle avoidance.</summary>
-        private Vector3 _avoidanceDetourTarget;
-
-        /// <summary>Time.time when obstacle avoidance started, for timeout.</summary>
-        private float _avoidanceStartTime;
-
-        /// <summary>Increments each avoidance attempt, alternating left/right detour direction.</summary>
-        private int _avoidanceAttempt;
-
-        /// <summary>
         /// True while the gamepad nav overlay (held L2 modifier) is active. Static so
         /// Harmony prefixes can read it to suppress game input (D-pad, L2 actions).
         /// </summary>
         internal static bool _gamepadNavActive;
 
         private bool _fieldmapInitialized;
-
-        // Soft spatial-awareness assist: nudges the auto-walk heading around
-        // NPCs/clutter the NavMesh doesn't know about, without leaving the route.
-        // See SpatialSensor.cs. Foundation for a future exploration mode.
-        private readonly SpatialSensor _spatialSensor = new SpatialSensor();
-
-        // NPC-aware field pathfinding: parks invisible carving NavMeshObstacles on
-        // nearby standing NPCs so NavMesh.CalculatePath routes AROUND them (the game's
-        // own A* does the work — no custom steering). See NavMeshCarverPool.cs.
-        // CarveOnlyStationary=false → immediate carve, matching the proven F7 POC.
-        internal readonly NavMeshCarverPool _carverPool =
-            new NavMeshCarverPool(CarverCap) { CarveOnlyStationary = false };
-        private float _carveRefreshTimer;
-        // One-shot timestamp: recompute the path once after carvers have had time to
-        // cut the mesh (the initial path is computed before they exist). 0 = disarmed.
-        private float _carveForceRecalcAt;
-        // Periodic carve-aware recalc so the path keeps bending around the crowd the
-        // player is approaching (the forced recalc only saw the start-area crowd).
-        private float _carvePeriodicTimer;
-        // Bounded carve recalcs on hard-wedge before falling back to the physical detour.
-        private int _carveWedgeRecalcs;
-
-        // Carve-oscillation (livelock) state — see HandleCarveLivelock / TrackPathStability.
-        private Vector3 _lastPathFirstLegDir;     // first-leg heading of the currently stored path
-        private bool    _pathFirstLegValid;       // false until a usable first leg exists / after a detour
-        private int     _pathReversalCount;       // alternating first-leg reversals in the current window
-        private bool    _livelockAnchored;        // a reversal window is open
-        private float   _walkBestApproach;        // smallest XZ dist-to-target this walk; improvement = real progress
-        private bool    _carveSuppressedForBlock; // committed to the un-carved (pre-carving) route for this walk
-        private float   _blockCommitDeadline;     // Time.time by which the block is confirmed or we give up
-
-        private const int CarverCap = 12;          // max NPCs carved at once
-        private const float CarverRefreshInterval = 0.25f; // reposition cadence (s)
-        private const float CarveSettleDelay = 0.4f;       // wait before initial carved recalc (s)
-        private const float CarvePeriodicInterval = 1.0f;  // re-route cadence while carving (s)
-        private const int MaxCarveWedgeRecalcs = 3;        // carve recalcs per walk before detour
-        private const float CarveBand = 7f;        // only carve NPCs within this radius of the player (m)
-
-        // Carve-oscillation (livelock) detection. When an auto-walk target sits behind a
-        // line of blocking NPCs (e.g. an event behind a row of soldiers), the near-only
-        // carvers toggle as the player moves, so the planner flip-flops the route between
-        // "straight at the goal" and a big "loop around the room" — the player paces back
-        // and forth forever. A baked wall never toggles, so a legitimate long detour keeps
-        // ONE stable first-leg heading and the player nets genuinely closer over time. The
-        // oscillation is the only case that ALTERNATES the stored path's first-leg direction
-        // while best-ever approach to the target never improves. See HandleCarveLivelock.
-        private const float PathReversalDot = -0.25f;   // first-leg dot below this = a reversal (~>104 deg)
-        private const int   LivelockMinReversals = 3;   // alternating reversals to confirm oscillation
-        private const float LivelockApproachEps = 1.5f; // best-approach must improve by this to count as progress (m)
-        private const float BlockCommitTimeout = 3f;    // s to confirm the block after committing to the direct route
-        private const float BlockProbeRange = 1.8f;     // m: blocking-NPC search radius for the give-up message
-        private const float BlockAheadCos = 0.5f;       // forward cone (cos ~ 60 deg) for the give-up message
 
         /// <summary>Timer for periodic traversal autosave.</summary>
         private float _traversalSaveTimer;
@@ -313,6 +169,7 @@ namespace SO2RAccess
             _ctx.Flight = new PsynardFlight(_ctx);
             _ctx.Guide = new SpokenGuidance(_ctx);
             _ctx.Worldmap = new WorldmapWalker(_ctx);
+            _ctx.Walker = new FieldWalker(_ctx);
             _bridgePath = new NavMeshPath();
             _ctx.Traversal.BridgeVerifier = VerifyBreadcrumbBridge;
         }
@@ -410,7 +267,7 @@ namespace SO2RAccess
         /// <summary>
         /// Per-frame update — moves the player along NavMesh waypoints toward the target.
         /// Follows the path calculated by AutoWalkTo(), advancing to the next waypoint
-        /// when within <see cref="WaypointArrivalThreshold"/>. For moving NPC targets,
+        /// when within <see cref="FieldWalker.WaypointArrivalThreshold"/>. For moving NPC targets,
         /// periodically recalculates the path when the NPC moves significantly.
         /// Announces arrival when within AutoWalkArrivalRadius of the final target.
         /// Must be called from Main.OnUpdate() every frame.
@@ -430,8 +287,8 @@ namespace SO2RAccess
             // Resume auto-walk after a battle on a field map. Mirrors the world
             // map resume above, but only fires for battle interruptions — dialogue,
             // cutscenes, and menus are discarded (see UpdateFieldResume).
-            if (_fieldResumePending && !_ctx.IsAutoWalking)
-                UpdateFieldResume();
+            if (_ctx.Walker._fieldResumePending && !_ctx.IsAutoWalking)
+                _ctx.Walker.UpdateFieldResume();
 
             // Directions interrupted by a battle come back on their own.
             if (_ctx.Guide._guideResumePending && !_ctx.Guide._guideActive && !_ctx.IsAutoWalking)
@@ -473,12 +330,12 @@ namespace SO2RAccess
                 // as a real interruption. Event transitions blip non-free, and the
                 // post-battle return to the field settles over several frames — a
                 // 1-frame blip right after a resume must not re-cancel the walk.
-                _fieldFreeFailCount++;
-                if (_fieldFreeFailCount > 10)
+                _ctx.Walker._fieldFreeFailCount++;
+                if (_ctx.Walker._fieldFreeFailCount > 10)
                 {
                     // Save a potential resume (only fires if a battle caused the
                     // interruption — see UpdateFieldResume), then cancel.
-                    SaveFieldResume();
+                    _ctx.Walker.SaveFieldResume();
                     CancelAutoWalk();
                     return;
                 }
@@ -487,7 +344,7 @@ namespace SO2RAccess
                 return;
             }
             _ctx.Worldmap._wmFieldFreeFailCount = 0;
-            _fieldFreeFailCount = 0;
+            _ctx.Walker._fieldFreeFailCount = 0;
 
             try
             {
@@ -506,648 +363,7 @@ namespace SO2RAccess
                     return;
                 }
 
-                // If the target has a live transform (NPC, chest, marker), update
-                // the target position every frame so wandering NPCs are tracked.
-                if (_ctx.AutoWalkTransform != null)
-                    _ctx.AutoWalkTarget = _ctx.AutoWalkTransform.position;
-
-                // Keep carving markers parked on the nearby crowd so the NavMesh
-                // (and therefore every CalculateAndStorePath below) routes around them.
-                UpdateFieldCarvers(playerPos);
-
-                // Initial carved recalc: the path was computed before the carvers cut
-                // the mesh, so recompute once they've settled. Disarmed after firing.
-                if (_carveForceRecalcAt > 0f && Time.time >= _carveForceRecalcAt)
-                {
-                    _carveForceRecalcAt = 0f;
-                    if (_carverPool.ActiveCount > 0 && !_isAvoidingObstacle
-                        && !_carveSuppressedForBlock
-                        && _ctx.Planner.CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget,
-                                allowPartial: true, isCounter: _autoWalkIsCounter))
-                    {
-                        DebugLogger.LogState(
-                            $"NAV carve: re-routed around {_carverPool.ActiveCount} NPCs "
-                            + $"({_ctx.PathCorners.Length} waypoints).");
-                    }
-                }
-
-                // Periodic carve-aware recalc: re-bend the path around the crowd the
-                // player is NOW near (the one-shot recalc above only saw the start crowd,
-                // and the moving-NPC recalc below never fires for a stationary target).
-                // Keeps the route around oncoming spectators BEFORE the player wedges.
-                if (_carverPool.ActiveCount > 0 && ModSettings.NpcAwarePathfindingEnabled
-                    && !_isAvoidingObstacle && _carveForceRecalcAt == 0f
-                    && !_carveSuppressedForBlock)
-                {
-                    _carvePeriodicTimer += Time.deltaTime;
-                    if (_carvePeriodicTimer >= CarvePeriodicInterval)
-                    {
-                        _carvePeriodicTimer = 0f;
-                        if (_ctx.Planner.CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget,
-                                allowPartial: true, isCounter: _autoWalkIsCounter))
-                        {
-                            DebugLogger.LogState(
-                                $"NAV carve: periodic re-route around {_carverPool.ActiveCount} NPCs "
-                                + $"({_ctx.PathCorners.Length} wp).");
-                        }
-                    }
-                }
-
-                // --- Check arrival at the final target (not waypoint) ---
-                // Use XZ distance for same-floor targets. For different-floor targets,
-                // skip the proximity arrival check entirely — arrival is handled at
-                // path end (when the partial path runs out) to avoid false positives
-                // when the player is directly above/below the target.
-                // Re-evaluate floor difference each frame: if the player has since
-                // moved to the same floor (e.g. walked upstairs), re-enable proximity
-                // arrival so NPCs on the now-same floor can be reached normally.
-                // Distance guard: only re-enable when the player is far enough from
-                // the target in XZ that the proximity arrival check won't fire
-                // immediately. Without this, climbing stairs near a target causes
-                // premature arrival (Y crosses threshold while XZ is already close).
-                if (_autoWalkDifferentFloor &&
-                    _ctx.Planner.IsOnTargetLevel(playerPos.y, _ctx.AutoWalkTarget))
-                {
-                    float guardDx = _ctx.AutoWalkTarget.x - playerPos.x;
-                    float guardDz = _ctx.AutoWalkTarget.z - playerPos.z;
-                    float guardDist = Mathf.Sqrt(guardDx * guardDx + guardDz * guardDz);
-                    if (guardDist > AutoWalkArrivalRadius * 2f)
-                    {
-                        _autoWalkDifferentFloor = false;
-                        DebugLogger.LogState(
-                            $"NAV auto-walk: player now on same floor as target " +
-                            $"(playerY={playerPos.y:F1}, targetY={_ctx.AutoWalkTarget.y:F1}). " +
-                            "Re-enabling proximity arrival.");
-                    }
-                }
-
-                float targetDx   = _ctx.AutoWalkTarget.x - playerPos.x;
-                float targetDz   = _ctx.AutoWalkTarget.z - playerPos.z;
-                float targetDist = _autoWalkDifferentFloor
-                    ? float.MaxValue   // never trigger proximity arrival for different floors
-                    : Mathf.Sqrt(targetDx * targetDx + targetDz * targetDz);
-
-                // Direction toward the actual target (for facing and proximity-lock).
-                Vector3 targetDir = targetDist > 0.01f
-                    ? new Vector3(targetDx / targetDist, 0f, targetDz / targetDist)
-                    : Vector3.forward;
-
-                // Use a tighter arrival radius for interactable objects (chests, save points)
-                // that require the player to be very close to trigger interaction.
-                float arrivalRadius = ApproachRadius(_ctx.AutoWalkCategoryIndex, _ctx.AutoWalkCrossing);
-                // Announce arrival ONLY when genuinely at the real target — never
-                // while standing on a different floor than the target.
-                bool atTarget = targetDist <= arrivalRadius
-                    && Mathf.Abs(_ctx.AutoWalkTarget.y - playerPos.y) <= ArrivalVerticalTolerance
-                    && _ctx.Planner.IsOnTargetLevel(playerPos.y, _ctx.AutoWalkTarget);
-                if (atTarget)
-                {
-                    // Face toward FacePosition if set (e.g. water center), else target.
-                    Vector3 faceDir = targetDir;
-                    if (_ctx.AutoWalkFacePosition.HasValue)
-                    {
-                        Vector3 toFace = _ctx.AutoWalkFacePosition.Value - playerPos;
-                        toFace.y = 0f;
-                        if (toFace.sqrMagnitude > 0.01f)
-                            faceDir = toFace.normalized;
-                    }
-                    player.transform.rotation = Quaternion.LookRotation(faceDir, Vector3.up);
-
-                    // Only NPCs use proximity-lock (they wander, so the player
-                    // follows until manually cancelled). All other targets with
-                    // a LiveTransform (chests, save points, markers) fully stop
-                    // on arrival — same as static exits.
-                    bool useProximityLock = _ctx.AutoWalkTransform != null
-                        && _ctx.AutoWalkCategoryIndex == CAT_NPC;
-
-                    if (!useProximityLock)
-                    {
-                        // Non-NPC target — fully stop.
-                        StopAutoWalk();
-
-                        // --- Diagnostic dump on non-NPC arrival ---
-                        LogNpcArrivalDiagnostics(player, playerPos, targetDist);
-
-                        // For exit-type targets, add compass direction so the player
-                        // knows which way to walk to pass through the exit.
-                        // Field exits now trigger naturally via Unity colliders
-                        // (input injection uses the game's own movement pipeline).
-                        string arrivalMsg;
-                        if (_ctx.AutoWalkCrossing == CrossingKind.Talk)
-                        {
-                            arrivalMsg = Loc.Get("nav_autowalk_arrived_crossing_talk", _ctx.AutoWalkLabel);
-                        }
-                        else if (_ctx.AutoWalkCrossing == CrossingKind.None
-                            && IsExitCategory(_ctx.AutoWalkCategoryIndex))
-                        {
-                            string compass = GetCompassDirection(playerPos, _ctx.AutoWalkTarget);
-                            arrivalMsg = Loc.Get("nav_autowalk_arrived_exit",
-                                _ctx.AutoWalkLabel, compass);
-                        }
-                        else
-                        {
-                            arrivalMsg = Loc.Get("nav_autowalk_arrived", _ctx.AutoWalkLabel);
-                        }
-
-                        AnnounceArrival(arrivalMsg);
-                        DebugLogger.LogState($"NAV auto-walk arrived at '{_ctx.AutoWalkLabel}'.");
-                        return;
-                    }
-
-                    // NPC — proximity-lock mode: stop injecting input and let
-                    // the player stand where the game's movement left them.
-                    // Face the NPC so interaction button works immediately.
-                    if (!_autoWalkArrived)
-                    {
-                        _autoWalkArrived     = true;
-                        _staticIsAutoWalking = false;
-                        _staticAutoWalkStickDir = Vector2.zero;
-
-                        // Announce (and dump diagnostics) only on the FIRST catch of
-                        // this walk. A wandering NPC re-enters the radius every few
-                        // steps while being followed — replaying the full message
-                        // each time is pure noise (6× in 4s, 2026-08-30).
-                        if (!_autoWalkArrivalAnnounced)
-                        {
-                            _autoWalkArrivalAnnounced = true;
-                            AnnounceArrival(Loc.Get("nav_autowalk_arrived_npc", _ctx.AutoWalkLabel));
-                            DebugLogger.LogState($"NAV auto-walk proximity lock '{_ctx.AutoWalkLabel}'.");
-
-                            // --- Diagnostic dump on NPC arrival ---
-                            LogNpcArrivalDiagnostics(player, playerPos, targetDist);
-                        }
-                        else
-                        {
-                            DebugLogger.LogState(
-                                $"NAV auto-walk proximity re-lock '{_ctx.AutoWalkLabel}' (silent).");
-                        }
-
-                        // Face the NPC.
-                        player.transform.rotation = Quaternion.LookRotation(targetDir, Vector3.up);
-                    }
-
-                    // Stay stopped — don't inject any input while in proximity-lock.
-                    // If the NPC wanders away, the approach phase re-activates below.
-                    return;
-                }
-
-                // --- Approach phase ---
-                _autoWalkArrived     = false;
-                _staticIsAutoWalking = true;
-
-                // --- Field map: waypoint-based approach ---
-
-                // Safety check: if path data is missing, cancel.
-                if (_ctx.PathCorners == null || _ctx.PathCorners.Length == 0)
-                {
-                    DebugLogger.LogState("NAV auto-walk: no path corners, cancelling.");
-                    CancelAutoWalk();
-                    return;
-                }
-
-                // --- Obstacle avoidance: walking toward detour point ---
-                if (_isAvoidingObstacle)
-                {
-                    float detourDx = _avoidanceDetourTarget.x - playerPos.x;
-                    float detourDz = _avoidanceDetourTarget.z - playerPos.z;
-                    float detourDist = Mathf.Sqrt(detourDx * detourDx + detourDz * detourDz);
-                    bool timedOut = Time.time - _avoidanceStartTime > ObstacleAvoidanceTimeout;
-
-                    if (detourDist < DetourArrivalRadius || timedOut)
-                    {
-                        // Reached detour or timed out — recalculate path from here.
-                        _isAvoidingObstacle = false;
-                        _fieldLastStuckCheckPos = playerPos;
-                        _fieldStuckTimer = 0f;
-                        _fieldStuckRecalcAttempted = false;
-
-                        bool allowPartial = _autoWalkIsCounter || _autoWalkDifferentFloor;
-                        if (_ctx.Planner.CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget, allowPartial,
-                                isCounter: _autoWalkIsCounter))
-                        {
-                            DebugLogger.LogState(
-                                $"NAV obstacle avoidance {(timedOut ? "timed out" : "complete")}, " +
-                                $"resumed with {_ctx.PathCorners.Length} waypoints.");
-                        }
-                        else
-                        {
-                            DebugLogger.LogState("NAV obstacle avoidance: recalc failed after detour.");
-                            AnnounceBlockedGiveUp(playerPos);
-                            CancelAutoWalk();
-                            return;
-                        }
-                    }
-                    else
-                    {
-                        // Walk toward the detour point.
-                        Vector3 detourDir = new Vector3(
-                            detourDx / detourDist, 0f, detourDz / detourDist);
-                        _staticAutoWalkStickDir = WorldDirToCameraStick(detourDir);
-                        UpdateCameraFollow(detourDir);
-                        return;
-                    }
-                }
-
-                // --- Carve-oscillation (livelock) detection ---
-                // When the goal is walled in by near-only-carved NPCs the route flip-flops
-                // and the player paces forever. Confirm that, then suppress carving and
-                // commit to the direct route so the player is told the way is blocked.
-                // (While committed, HandleCarveLivelock above owns the wedge/timeout give-up
-                // and the carve recalc paths below are frozen via _carveSuppressedForBlock.)
-                if (HandleCarveLivelock(playerPos)) return;
-
-                // --- Sensor-driven fast escalation ---
-                // If the adaptive walk-assist sidestep has provably failed (a body is
-                // wedged ahead and the widened cap still made no progress), skip the
-                // NavMesh recalc — it is blind to NPCs and would just return the same
-                // route through the blocker — and go straight to a physical detour.
-                if (ModSettings.WalkAssistEnabled && _spatialSensor.IsHardWedged
-                    && !_isAvoidingObstacle && !_carveSuppressedForBlock)
-                {
-                    // With NPC-aware carving the recalc is NO LONGER blind — the blocker
-                    // is a hole in the NavMesh, so a recalc CAN route around it. Try that
-                    // first (smooth) and only fall back to the physical detour if carving
-                    // is off/unavailable or we've already retried it a few times.
-                    bool carveActive = ModSettings.NpcAwarePathfindingEnabled
-                        && _carverPool.ActiveCount > 0;
-                    if (carveActive && _carveWedgeRecalcs < MaxCarveWedgeRecalcs
-                        && _ctx.Planner.CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget,
-                               allowPartial: true, isCounter: _autoWalkIsCounter))
-                    {
-                        _carveWedgeRecalcs++;
-                        _spatialSensor.Reset();          // give the new route a chance
-                        _fieldStuckTimer = 0f;
-                        _fieldLastStuckCheckPos = playerPos;
-                        _fieldStuckRecalcAttempted = false;
-                        DebugLogger.LogState(
-                            $"NAV carve: hard wedge — re-routed around {_carverPool.ActiveCount} NPCs "
-                            + $"({_ctx.PathCorners.Length} wp), carve-recalc {_carveWedgeRecalcs}.");
-                    }
-                    else if (_avoidanceAttempt >= MaxAvoidanceAttempts)
-                    {
-                        DebugLogger.LogState(
-                            "NAV walk-assist: hard wedge, max avoidance attempts reached. Cancelling.");
-                        AnnounceBlockedGiveUp(playerPos);
-                        CancelAutoWalk();
-                        return;
-                    }
-                    else if (TryStartObstacleAvoidance(playerPos))
-                    {
-                        DebugLogger.LogState(
-                            "NAV walk-assist: hard wedge — escalated to physical detour " +
-                            "(carve recalc exhausted/off).");
-                        _spatialSensor.Reset(); // clear wedge so it doesn't re-fire
-                    }
-                }
-
-                // --- Field map stuck detection ---
-                _fieldStuckTimer += Time.deltaTime;
-                if (_fieldStuckTimer >= FieldStuckCheckInterval)
-                {
-                    float movedDx = playerPos.x - _fieldLastStuckCheckPos.x;
-                    float movedDz = playerPos.z - _fieldLastStuckCheckPos.z;
-                    float movedSq = movedDx * movedDx + movedDz * movedDz;
-
-                    if (movedSq < FieldStuckMinMove * FieldStuckMinMove)
-                    {
-                        if (_ctx.Planner.OnUnverifiedStretch)
-                        {
-                            GiveUpUnverifiedWalk(playerPos);
-                            return;
-                        }
-                        if (!_fieldStuckRecalcAttempted)
-                        {
-                            // First stuck detection: try recalculating from current position.
-                            _fieldStuckRecalcAttempted = true;
-                            DebugLogger.LogState(
-                                $"NAV field stuck: moved {Mathf.Sqrt(movedSq):F2} in " +
-                                $"{FieldStuckCheckInterval}s. Attempting recalc.");
-                            if (_ctx.PathCorners != null && _ctx.PathCornerIndex < _ctx.PathCorners.Length)
-                                LogStuckBlocker(playerPos, _ctx.PathCorners[_ctx.PathCornerIndex]);
-
-                            // A NavMesh path that walks into a wall is a NavMesh that
-                            // lies about this map. The breadcrumbs were really walked,
-                            // so the rest of this walk trusts them first.
-                            if (!_ctx.LastPathFromTraversal && !_ctx.Planner._preferTraversalRoute
-                                && !_autoWalkIsCounter && _ctx.Planner.UseTraversal())
-                            {
-                                _ctx.Planner._preferTraversalRoute = true;
-                                DebugLogger.LogState(
-                                    "NAV field stuck on a NavMesh path: retrying on the recorded breadcrumb route.");
-                            }
-
-                            bool allowPartial = _autoWalkIsCounter || _autoWalkDifferentFloor;
-                            if (_ctx.Planner.CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget, allowPartial,
-                                    isCounter: _autoWalkIsCounter))
-                            {
-                                DebugLogger.LogState(
-                                    $"NAV field stuck recalc OK: {_ctx.PathCorners.Length} waypoints" +
-                                    (_ctx.LastPathFromTraversal ? " (breadcrumb route)." : " (NavMesh)."));
-                            }
-                            else
-                            {
-                                DebugLogger.LogState("NAV field stuck recalc failed. Cancelling.");
-                                AnnounceBlockedGiveUp(playerPos);
-                                CancelAutoWalk();
-                                return;
-                            }
-                        }
-                        else
-                        {
-                            // Committed to the un-carved route after a confirmed carve
-                            // oscillation — the blockers are people, so give up here
-                            // instead of detouring around them.
-                            if (_carveSuppressedForBlock)
-                            {
-                                AnnounceBlockedGiveUp(playerPos);
-                                CancelAutoWalk();
-                                return;
-                            }
-
-                            // Recalc didn't help — try obstacle avoidance detour.
-                            // Give up after MaxAvoidanceAttempts to prevent infinite
-                            // stuck loops (e.g. guards blocking the path).
-                            if (_avoidanceAttempt >= MaxAvoidanceAttempts)
-                            {
-                                DebugLogger.LogState(
-                                    $"NAV field stuck: max avoidance attempts " +
-                                    $"({MaxAvoidanceAttempts}) reached. Cancelling.");
-                                AnnounceBlockedGiveUp(playerPos);
-                                CancelAutoWalk();
-                                return;
-                            }
-
-                            if (TryStartObstacleAvoidance(playerPos))
-                            {
-                                DebugLogger.LogState(
-                                    $"NAV field stuck after recalc — starting obstacle avoidance " +
-                                    $"(attempt {_avoidanceAttempt}).");
-                            }
-                            else
-                            {
-                                // No walkable detour found — give up.
-                                DebugLogger.LogState(
-                                    $"NAV field stuck after recalc, no detour available. Cancelling.");
-                                AnnounceBlockedGiveUp(playerPos);
-                                CancelAutoWalk();
-                                return;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        // Making progress — reset the recalc flag.
-                        // Do NOT reset _avoidanceAttempt here: a detour that moves
-                        // the player slightly counts as "progress" but doesn't mean
-                        // the path is unblocked. The counter resets on new auto-walks.
-                        _fieldStuckRecalcAttempted = false;
-                    }
-
-                    _fieldLastStuckCheckPos = playerPos;
-                    _fieldStuckTimer = 0f;
-                }
-
-                // --- Recalculate path for moving NPCs ---
-                if (_ctx.AutoWalkTransform != null)
-                {
-                    _ctx.PathRecalcTimer += Time.deltaTime;
-                    if (_ctx.PathRecalcTimer >= PathRecalcInterval)
-                    {
-                        _ctx.PathRecalcTimer = 0f;
-                        // Re-route only when the target itself has moved since the
-                        // path was computed. Comparing against the path's LAST
-                        // CORNER instead killed every partial-path walk (chest on a
-                        // ledge, marker up a cliff): the path end is always far from
-                        // such a target, so the recalc — which then ran WITHOUT
-                        // allowPartial — failed and spoke "Lost path" within a second.
-                        float endDx = _ctx.AutoWalkTarget.x - _ctx.PathTargetAtCalc.x;
-                        float endDz = _ctx.AutoWalkTarget.z - _ctx.PathTargetAtCalc.z;
-                        float endDist = Mathf.Sqrt(endDx * endDx + endDz * endDz);
-
-                        if (endDist > PathRecalcDistanceThreshold)
-                        {
-                            if (_ctx.Planner.CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget,
-                                    allowPartial: true, isCounter: _autoWalkIsCounter))
-                            {
-                                DebugLogger.LogState(
-                                    $"NAV path recalculated: {_ctx.PathCorners.Length} waypoints " +
-                                    $"(NPC moved {endDist:F1} units)");
-                            }
-                            else
-                            {
-                                ScreenReader.Say(Loc.Get("nav_autowalk_lost_path", _ctx.AutoWalkLabel));
-                                CancelAutoWalk();
-                                return;
-                            }
-                        }
-                    }
-                }
-
-                // --- Follow the current waypoint ---
-                // If the NavMesh path was fully traversed but the proximity
-                // arrival check above didn't trigger, the target is beyond
-                // the NavMesh edge.
-                if (_ctx.PathCornerIndex >= _ctx.PathCorners.Length)
-                {
-                    // Live-transform rescue: the target may simply have MOVED since
-                    // this path was computed (wandering NPC) — recompute to its
-                    // current position instead of a false "Could not reach" (proven
-                    // at the Lacuer Youth, 2026-08-30: NPC 4m from the stale goal).
-                    // The initial approach is capped so a genuinely unreachable NPC
-                    // still gets an honest refusal; the FOLLOW phase (after the
-                    // first catch) recalcs without a cap — short 2-corner paths to
-                    // a walker exhaust every few steps, and the stuck detector
-                    // already guards against chasing an unreachable target.
-                    if (_ctx.AutoWalkTransform != null
-                        && (_autoWalkArrivalAnnounced
-                            || _pathExhaustRecalcs < MaxPathExhaustRecalcs))
-                    {
-                        if (!_autoWalkArrivalAnnounced) _pathExhaustRecalcs++;
-                        bool rescued = false;
-                        try
-                        {
-                            rescued = _ctx.Planner.CalculateAndStorePath(playerPos, _ctx.AutoWalkTarget,
-                                allowPartial: true, isCounter: _autoWalkIsCounter);
-                        }
-                        catch (Exception ex)
-                        {
-                            DebugLogger.LogState(
-                                $"NAV auto-walk: exhaust-recalc error: {ex.Message}");
-                        }
-                        if (rescued)
-                        {
-                            DebugLogger.LogState(
-                                $"NAV auto-walk: path exhausted for '{_ctx.AutoWalkLabel}' " +
-                                $"but target moved — recomputed to live position " +
-                                $"({_ctx.AutoWalkTarget.x:F1},{_ctx.AutoWalkTarget.z:F1}), " +
-                                (_autoWalkArrivalAnnounced
-                                    ? "follow phase (uncapped)."
-                                    : $"attempt {_pathExhaustRecalcs} of {MaxPathExhaustRecalcs}."));
-                            return;
-                        }
-                        DebugLogger.LogState(
-                            $"NAV auto-walk: exhaust-recalc to live position failed " +
-                            $"for '{_ctx.AutoWalkLabel}' — falling through to honest stop.");
-                    }
-
-                    // Path exhausted but proximity check didn't fire.
-                    // With input injection, event triggers and map exits fire
-                    // naturally via Unity colliders as the player walks through.
-                    // Just stop and announce — the game handles transitions.
-                    StopAutoWalk();
-
-                    // Face toward FacePosition if set (e.g. water center), else target.
-                    Vector3 exhaustFaceDir = targetDir;
-                    if (_ctx.AutoWalkFacePosition.HasValue)
-                    {
-                        Vector3 toFace = _ctx.AutoWalkFacePosition.Value - playerPos;
-                        toFace.y = 0f;
-                        if (toFace.sqrMagnitude > 0.01f)
-                            exhaustFaceDir = toFace.normalized;
-                    }
-                    player.transform.rotation = Quaternion.LookRotation(exhaustFaceDir, Vector3.up);
-
-                    // Only claim arrival if the player is genuinely at the real
-                    // target. If the NavMesh path simply ran out short of it
-                    // (disconnected surface / different floor), say so honestly
-                    // instead of falsely reporting arrival.
-                    bool reallyArrived = IsAtRealTarget(playerPos,
-                        out float exhHoriz, out float exhVert);
-                    int meters = Mathf.RoundToInt(exhHoriz);
-                    string compass = GetCompassDirection(playerPos, _ctx.AutoWalkTarget);
-                    if (reallyArrived)
-                        AnnounceArrival(Loc.Get("nav_autowalk_arrived", _ctx.AutoWalkLabel));
-                    else
-                        AnnounceArrival(CannotReachMessage(playerPos, exhHoriz, exhVert));
-                    Vector3 fwd = player.transform.forward;
-                    DebugLogger.LogState(
-                        $"NAV auto-walk: path exhausted for '{_ctx.AutoWalkLabel}'. " +
-                        $"reallyArrived={reallyArrived} vertGap={exhVert:F1}. " +
-                        $"{meters}m {compass}. " +
-                        $"player=({playerPos.x:F2},{playerPos.y:F2},{playerPos.z:F2}), " +
-                        $"target=({_ctx.AutoWalkTarget.x:F2},{_ctx.AutoWalkTarget.y:F2},{_ctx.AutoWalkTarget.z:F2}), " +
-                        $"facing=({fwd.x:F2},{fwd.y:F2},{fwd.z:F2}), " +
-                        $"targetDir=({targetDir.x:F2},{targetDir.y:F2},{targetDir.z:F2})");
-                    return;
-                }
-
-                Vector3 waypoint = _ctx.PathCorners[_ctx.PathCornerIndex];
-                float wpDx   = waypoint.x - playerPos.x;
-                float wpDz   = waypoint.z - playerPos.z;
-                float wpDist = Mathf.Sqrt(wpDx * wpDx + wpDz * wpDz);
-
-                // Advance to the next waypoint if close enough to the current one.
-                // Between chests each corner is really walked to, not cut (FieldRoutePlanner.Chests.cs).
-                bool exactCorner = _ctx.Planner._pathBentAroundChests && _ctx.PathCornerIndex < _ctx.PathCorners.Length - 1;
-                if (wpDist <= (exactCorner ? FieldRoutePlanner.ChestWaypointThreshold : WaypointArrivalThreshold))
-                {
-                    _ctx.PathCornerIndex++;
-                    if (_ctx.PathCornerIndex >= _ctx.PathCorners.Length)
-                    {
-                        // Counter NPCs: the partial path ends at the counter, not
-                        // the NPC. Stop and announce arrival — but only when the
-                        // path really ended within reach. A partial path can also
-                        // end on a different island (Field of Wisdom switches,
-                        // 2026-09-28: "Arrived at Switch" 30 m away from it).
-                        if (_autoWalkIsCounter)
-                        {
-                            StopAutoWalk();
-                            // Face the NPC behind the counter.
-                            Vector3 toNpc = _ctx.AutoWalkTarget - playerPos;
-                            toNpc.y = 0f;
-                            if (toNpc.sqrMagnitude > 0.01f)
-                                player.transform.rotation =
-                                    Quaternion.LookRotation(toNpc.normalized, Vector3.up);
-
-                            float counterVert = _ctx.AutoWalkTarget.y - playerPos.y;
-                            float counterHoriz = toNpc.magnitude;
-                            bool inReach = counterHoriz <= FieldRoutePlanner.CounterReachRadius
-                                && Mathf.Abs(counterVert) <= ArrivalVerticalTolerance;
-                            AnnounceArrival(inReach
-                                ? Loc.Get("nav_autowalk_arrived_npc", _ctx.AutoWalkLabel)
-                                : CannotReachMessage(playerPos, counterHoriz, counterVert));
-                            DebugLogger.LogState(
-                                $"NAV auto-walk counter path ended for '{_ctx.AutoWalkLabel}': " +
-                                $"inReach={inReach} horiz={counterHoriz:F1}m vert={counterVert:F1}m " +
-                                $"(reach radius {FieldRoutePlanner.CounterReachRadius}m).");
-                            return;
-                        }
-
-                        // Different floor: the partial path has ended short of a
-                        // target on another level. This is NOT an arrival — be
-                        // honest. (Only the rare case where the player genuinely
-                        // ended up next to the target counts as arrival.)
-                        if (_autoWalkDifferentFloor)
-                        {
-                            StopAutoWalk();
-
-                            if (IsAtRealTarget(playerPos, out float dfHoriz,
-                                out float dfVert))
-                            {
-                                AnnounceArrival(
-                                    Loc.Get("nav_autowalk_arrived", _ctx.AutoWalkLabel));
-                            }
-                            else
-                            {
-                                int meters = Mathf.RoundToInt(dfHoriz);
-                                string compass =
-                                    GetCompassDirection(playerPos, _ctx.AutoWalkTarget);
-                                string key = dfVert > 0f
-                                    ? "nav_autowalk_cannot_reach_above"
-                                    : "nav_autowalk_cannot_reach_below";
-                                // Floor-grid hint: does the map's floor shape
-                                // offer a route, and where does it start climbing?
-                                string hint = _ctx.Planner.FloorGridRouteHint(playerPos, _ctx.AutoWalkTarget, dfVert > 0f);
-                                string message = Loc.Get(key, _ctx.AutoWalkLabel, meters.ToString(), compass);
-                                AnnounceArrival(hint.Length > 0 ? message + " " + hint : message);
-                            }
-                            DebugLogger.LogState(
-                                $"NAV auto-walk partial path ended for '{_ctx.AutoWalkLabel}' " +
-                                $"(playerY={playerPos.y:F1}, targetY={_ctx.AutoWalkTarget.y:F1}).");
-                            return;
-                        }
-
-                        // Normal targets: will be caught by arrival check next frame.
-                        // Stop injecting to let the game settle the player naturally.
-                        _staticAutoWalkStickDir = Vector2.zero;
-                        return;
-                    }
-                    waypoint = _ctx.PathCorners[_ctx.PathCornerIndex];
-                    wpDx   = waypoint.x - playerPos.x;
-                    wpDz   = waypoint.z - playerPos.z;
-                    wpDist = Mathf.Sqrt(wpDx * wpDx + wpDz * wpDz);
-                }
-
-                // --- Input injection: set synthetic stick direction ---
-                // Calculate world-space direction toward the current waypoint,
-                // convert to camera-relative stick, and inject via GetLeftStick postfix.
-                // The game's own movement pipeline handles physics, colliders,
-                // animations, triggers, and party AI — no manual position setting.
-                {
-                    Vector3 moveDir = wpDist > 0.01f
-                        ? new Vector3(wpDx / wpDist, 0f, wpDz / wpDist)
-                        : Vector3.forward;
-
-                    // Soft spatial-awareness assist: nudge the heading around nearby
-                    // NPCs/clutter that aren't in the NavMesh. The cap is gentle in
-                    // the open and widens when wedged, so the player keeps heading to
-                    // the same waypoint/destination. The target transform is excluded
-                    // so we never steer away from the NPC/chest we're walking toward.
-                    // The sensor logs its own throttled WALK-ASSIST diagnostic.
-                    if (ModSettings.WalkAssistEnabled)
-                    {
-                        moveDir = _spatialSensor.Steer(playerPos, moveDir,
-                            _ctx.AutoWalkTransform, out bool _);
-                    }
-
-                    Vector2 walkStick = WorldDirToCameraStick(moveDir);
-                    if (ModSettings.WalkAssistEnabled)
-                        walkStick *= _spatialSensor.LastSpeedScale; // slow while threading a wedge
-                    _staticAutoWalkStickDir = walkStick;
-
-                    // Camera follow: gently rotate camera to face the walking direction.
-                    UpdateCameraFollow(moveDir);
-                }
+                _ctx.Walker.UpdateFieldWalk(player, playerPos);
             }
             catch (Exception ex)
             {
@@ -1165,22 +381,6 @@ namespace SO2RAccess
         }
 
         /// <summary>
-        /// Builds the honest "cannot reach {label}, N meters {compass}" message for
-        /// the current auto-walk target, picking the above/below variant when the
-        /// vertical gap exceeds <see cref="ArrivalVerticalTolerance"/>.
-        /// </summary>
-        private string CannotReachMessage(Vector3 playerPos, float horizDist, float vertGap)
-        {
-            string key = Mathf.Abs(vertGap) <= ArrivalVerticalTolerance
-                ? "nav_autowalk_cannot_reach"
-                : (vertGap > 0f ? "nav_autowalk_cannot_reach_above"
-                                : "nav_autowalk_cannot_reach_below");
-            return Loc.Get(key, _ctx.AutoWalkLabel,
-                Mathf.RoundToInt(horizDist).ToString(),
-                GetCompassDirection(playerPos, _ctx.AutoWalkTarget));
-        }
-
-        /// <summary>
         /// How close to a target counts as arrived on a field map, shared by auto-walk
         /// and spoken directions: people must be close enough to talk to, and a walk-in
         /// crossing only starts inside its trigger.
@@ -1192,36 +392,6 @@ namespace SO2RAccess
             if (categoryIndex == CAT_CHEST || categoryIndex == CAT_SAVE || categoryIndex == CAT_INTERACTABLE)
                 return InteractableArrivalRadius;
             return categoryIndex == CAT_NPC ? NpcApproachRadius : AutoWalkArrivalRadius;
-        }
-
-        /// <summary>
-        /// The SINGLE authority for "is the player actually AT the navigation
-        /// target". Measures distance to the REAL final target — the chest/NPC
-        /// itself, never a multi-segment bridge waypoint — in full 3D: within the
-        /// arrival radius horizontally AND on the same vertical level. This is
-        /// what prevents false "arrived" reports when a path stops short of, or
-        /// above/below, the real target.
-        /// </summary>
-        /// <param name="playerPos">Current player position.</param>
-        /// <param name="horizDist">Out: horizontal (XZ) distance to the real target.</param>
-        /// <param name="vertGap">Out: signed vertical gap (target.y - player.y).</param>
-        private bool IsAtRealTarget(Vector3 playerPos, out float horizDist, out float vertGap)
-        {
-            Vector3 real = _ctx.AutoWalkTarget;
-            float dx = real.x - playerPos.x;
-            float dz = real.z - playerPos.z;
-            horizDist = Mathf.Sqrt(dx * dx + dz * dz);
-            vertGap = real.y - playerPos.y;
-
-            bool isInteractable = _ctx.AutoWalkCategoryIndex == CAT_CHEST
-                || _ctx.AutoWalkCategoryIndex == CAT_SAVE
-                || _ctx.AutoWalkCategoryIndex == CAT_INTERACTABLE;
-            float radius = isInteractable
-                ? InteractableArrivalRadius : AutoWalkArrivalRadius;
-
-            return horizDist <= radius
-                && Mathf.Abs(vertGap) <= ArrivalVerticalTolerance
-                && _ctx.Planner.IsOnTargetLevel(playerPos.y, real);
         }
 
         /// <summary>
@@ -1240,7 +410,7 @@ namespace SO2RAccess
                     $"player=({playerPos.x:F2},{playerPos.y:F2},{playerPos.z:F2}) " +
                     $"target=({_ctx.AutoWalkTarget.x:F2},{_ctx.AutoWalkTarget.y:F2},{_ctx.AutoWalkTarget.z:F2}) " +
                     $"distXZ={targetDist:F2} " +
-                    $"cat={_ctx.AutoWalkCategoryIndex} counter={_autoWalkIsCounter} " +
+                    $"cat={_ctx.AutoWalkCategoryIndex} counter={_ctx.AutoWalkIsCounter} " +
                     $"liveTransform={(_ctx.AutoWalkTransform != null ? "yes" : "no")}");
 
                 // Dump contactDistance for all nearby FieldObjects
@@ -1346,10 +516,10 @@ namespace SO2RAccess
         /// </summary>
         public void DropPendingResumes(string reason)
         {
-            if (!_ctx.Worldmap._wmResumeActive && !_fieldResumePending && !_ctx.Guide._guideResumePending) return;
+            if (!_ctx.Worldmap._wmResumeActive && !_ctx.Walker._fieldResumePending && !_ctx.Guide._guideResumePending) return;
             DebugLogger.LogState($"NAV: pending resumes dropped ({reason}).");
             _ctx.Worldmap.ClearWorldmapResume();
-            ClearFieldResume();
+            _ctx.Walker.ClearFieldResume();
             _ctx.Guide.ClearGuideResume();
         }
     }

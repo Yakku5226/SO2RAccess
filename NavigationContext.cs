@@ -145,6 +145,19 @@ namespace SO2RAccess
         public int AutoWalkCategoryIndex { get; set; }
 
         /// <summary>
+        /// True when walking to a counter NPC (shop, inn, guild) via a partial path.
+        /// Arrival is detected at the last waypoint rather than proximity to the NPC.
+        /// </summary>
+        public bool AutoWalkIsCounter { get; set; }
+
+        /// <summary>
+        /// True when the walk's target is on a different floor (significant Y difference).
+        /// When the partial path ends, the player is told the target is above or below them
+        /// instead of falsely announcing arrival.
+        /// </summary>
+        public bool AutoWalkDifferentFloor { get; set; }
+
+        /// <summary>
         /// Optional position to face on arrival (e.g. water center for fishing spots).
         /// </summary>
         public Vector3? AutoWalkFacePosition { get; set; }
@@ -205,6 +218,9 @@ namespace SO2RAccess
 
         /// <summary>Auto-walk on the world map</summary>
         public WorldmapWalker Worldmap { get; set; }
+
+        /// <summary>Walks the player along a route on field maps, frame by frame</summary>
+        public FieldWalker Walker { get; set; }
 
         /// <summary>Starts with an empty list and no map.</summary>
         public NavigationContext(NavigationHandler nav)

@@ -227,7 +227,7 @@ namespace SO2RAccess
             _ctx.IsWorldmap = onWorldmap; // the world map planner reads it
 
             ClearGuideResume();
-            _ctx.Nav.ClearFieldResume();
+            _ctx.Walker.ClearFieldResume();
             _ctx.Worldmap.ClearWorldmapResume();
             bool unverified = false;
             string startMessage = null;

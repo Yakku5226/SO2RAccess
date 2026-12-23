@@ -179,9 +179,9 @@ namespace SO2RAccess
             // found, the carved holes may have sealed the only lane. Retry once on the
             // un-carved mesh so NPC-aware pathing can never make a reachable target
             // unreachable — worst case equals the pre-carving behavior.
-            if (!_ctx.IsWorldmap && _ctx.Nav._carverPool.ActiveCount > 0 && !_ctx.Nav._carverPool.Suppressed)
+            if (!_ctx.IsWorldmap && _ctx.Walker._carverPool.ActiveCount > 0 && !_ctx.Walker._carverPool.Suppressed)
             {
-                _ctx.Nav._carverPool.Suppress(true);
+                _ctx.Walker._carverPool.Suppress(true);
                 try
                 {
                     if (CalculateAndStorePathCore(playerPos, targetPos, allowPartial, isCounter))
@@ -191,7 +191,7 @@ namespace SO2RAccess
                         return true;
                     }
                 }
-                finally { _ctx.Nav._carverPool.Suppress(false); }
+                finally { _ctx.Walker._carverPool.Suppress(false); }
             }
 
             // Last resort for a walk: every NavMesh route leaves the area
@@ -451,7 +451,7 @@ namespace SO2RAccess
             _ctx.PathTargetAtCalc = targetPos;
             _ctx.LastPathFromTraversal = fromTraversal;
 
-            _ctx.Nav.TrackPathStability(corners);
+            _ctx.Walker.TrackPathStability(corners);
             LogPath(corners);
         }
 
