@@ -118,7 +118,7 @@ namespace SO2RAccess
                 Vector3 inward = box.center - edge;
                 inward.y = 0f;
                 Vector3 spot = edge + Vector3.ClampMagnitude(inward, CrossingStepIn);
-                bool onFloor = SampleNavMeshFloorAware(spot, out NavMeshHit floor);
+                bool onFloor = _ctx.Paths.SampleNavMeshFloorAware(spot, out NavMeshHit floor);
                 if (onFloor) spot.y = floor.position.y;
                 DebugLogger.LogState(
                     $"NAV:CROSSING '{objectName}' trigger min=({box.min.x:F1},{box.min.y:F1},{box.min.z:F1}) " +

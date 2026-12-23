@@ -118,9 +118,9 @@ namespace SO2RAccess
         {
             string key = PositionKey(position);
             if (_doorRoomOfPoint.TryGetValue(key, out int known)) return known;
-            int found = SampleNavMeshFloorAware(position, out NavMeshHit hit) ? DoorRoomAt(hit.position) : -1;
+            int found = _ctx.Paths.SampleNavMeshFloorAware(position, out NavMeshHit hit) ? DoorRoomAt(hit.position) : -1;
             for (int room = 0; isPlayer && found < 0 && room < _doorRoomReps.Count; room++)
-                if (TryFindCompletePath(position, _doorRoomReps[room], _doorRoomPath)) found = room;
+                if (_ctx.Paths.TryFindCompletePath(position, _doorRoomReps[room], _doorRoomPath)) found = room;
             _doorRoomOfPoint[key] = found;
             return found;
         }
@@ -209,7 +209,7 @@ namespace SO2RAccess
         }
 
         /// <summary>True when a wall or gap lies on the straight line between two nearby floor points.</summary>
-        private static bool WallBetween(Vector3 from, Vector3 to)
+        internal static bool WallBetween(Vector3 from, Vector3 to)
         {
             float length = HorizontalDistance(from, to);
             if (length <= WallProbe.WallAuditSlack) return false;

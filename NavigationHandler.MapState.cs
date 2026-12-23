@@ -49,7 +49,7 @@ namespace SO2RAccess
                         var sp = saves[i];
                         if (sp == null) continue;
                         Vector3 p = sp.transform.position;
-                        bool nav = HasCompleteNavMeshPath(playerPos, p);
+                        bool nav = _ctx.Paths.HasCompleteNavMeshPath(playerPos, p);
                         bool trav = _ctx.Traversal.HasData && _ctx.Traversal.IsReachable(playerPos, p);
                         MelonLoader.MelonLogger.Msg(
                             $"[SO2RAccess] TRAVERSAL DIAG: save {i} " +
@@ -64,7 +64,7 @@ namespace SO2RAccess
                 {
                     if (c == null) continue;
                     Vector3 p = c.transform.position;
-                    bool nav = HasCompleteNavMeshPath(playerPos, p);
+                    bool nav = _ctx.Paths.HasCompleteNavMeshPath(playerPos, p);
                     bool trav = _ctx.Traversal.HasData && _ctx.Traversal.IsReachable(playerPos, p);
                     string label = c.IsAcquired ? $"opened {n}" : $"UNOPENED {n}";
                     MelonLoader.MelonLogger.Msg(
@@ -142,13 +142,13 @@ namespace SO2RAccess
         {
             string hop = $"({from.x:F1},{from.y:F1},{from.z:F1})->({to.x:F1},{to.y:F1},{to.z:F1})";
             if (!NavMesh.SamplePosition(from, out NavMeshHit a, 1.0f, NavMesh.AllAreas) ||
-                Mathf.Abs(a.position.y - from.y) > FloorChangeThreshold)
+                Mathf.Abs(a.position.y - from.y) > NavMeshPaths.FloorChangeThreshold)
             {
                 DebugLogger.LogState($"TRAVERSAL bridge {hop} rejected: start is off the NavMesh.");
                 return false;
             }
             if (!NavMesh.SamplePosition(to, out NavMeshHit b, 1.0f, NavMesh.AllAreas) ||
-                Mathf.Abs(b.position.y - to.y) > FloorChangeThreshold)
+                Mathf.Abs(b.position.y - to.y) > NavMeshPaths.FloorChangeThreshold)
             {
                 DebugLogger.LogState($"TRAVERSAL bridge {hop} rejected: end is off the NavMesh.");
                 return false;
@@ -161,7 +161,7 @@ namespace SO2RAccess
                 return false;
             }
 
-            Vector3[] corners = CopyCorners(_bridgePath);
+            Vector3[] corners = NavMeshPaths.CopyCorners(_bridgePath);
             float pathLength = 0f;
             for (int i = 1; i < corners.Length; i++)
                 pathLength += Vector3.Distance(corners[i - 1], corners[i]);
@@ -173,7 +173,7 @@ namespace SO2RAccess
                 return false;
             }
 
-            if (NavMeshPathCrossesWall(corners, out string blocker))
+            if (NavMeshPaths.NavMeshPathCrossesWall(corners, out string blocker))
             {
                 DebugLogger.LogState($"TRAVERSAL bridge {hop} rejected: crosses {blocker}.");
                 return false;

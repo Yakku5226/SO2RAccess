@@ -371,8 +371,8 @@ namespace SO2RAccess
         {
             corners = null;
             _roomPath ??= new NavMeshPath();
-            if (!TryFindCompletePath(start, end, _roomPath)) return false;
-            var path = CopyCorners(_roomPath);
+            if (!_ctx.Paths.TryFindCompletePath(start, end, _roomPath)) return false;
+            var path = NavMeshPaths.CopyCorners(_roomPath);
             for (int i = 0; i + 1 < path.Length; i++)
             {
                 int steps = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(path[i], path[i + 1])));

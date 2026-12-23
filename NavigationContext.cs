@@ -161,6 +161,9 @@ namespace SO2RAccess
         /// <summary>The debug audits (F11 on field maps, F7 and F11 on the world map): they compare what the navigation</summary>
         public NavigationAudits Audits { get; set; }
 
+        /// <summary>Questions to the game's NavMesh</summary>
+        public NavMeshPaths Paths { get; set; }
+
         /// <summary>Starts with an empty list and no map.</summary>
         public NavigationContext(NavigationHandler nav)
         {

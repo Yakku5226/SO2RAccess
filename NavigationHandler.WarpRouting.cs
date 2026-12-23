@@ -207,8 +207,8 @@ namespace SO2RAccess
             {
                 if (!NavMesh.SamplePosition(side, out NavMeshHit hit, 1.0f, NavMesh.AllAreas)) continue;
                 if (ActiveWarpPanelAt(hit.position, out _)) continue;
-                if (TryFindCompletePath(playerPos, hit.position, scratch)
-                    && !PathCrossesActiveWarp(CopyCorners(scratch), hit.position, out _))
+                if (_ctx.Paths.TryFindCompletePath(playerPos, hit.position, scratch)
+                    && !PathCrossesActiveWarp(NavMeshPaths.CopyCorners(scratch), hit.position, out _))
                 {
                     approach = hit.position;
                     return true;
@@ -240,8 +240,8 @@ namespace SO2RAccess
         {
             if (ActiveWarpPanelAt(targetPos, out Vector3 centre))
                 return WarpApproachPoint(playerPos, centre, out _);
-            return TryFindCompletePath(playerPos, targetPos, _ctx.NavPath)
-                && !PathCrossesActiveWarp(CopyCorners(_ctx.NavPath), targetPos, out _);
+            return _ctx.Paths.TryFindCompletePath(playerPos, targetPos, _ctx.NavPath)
+                && !PathCrossesActiveWarp(NavMeshPaths.CopyCorners(_ctx.NavPath), targetPos, out _);
         }
 
         #endregion

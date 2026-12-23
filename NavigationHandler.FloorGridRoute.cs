@@ -109,7 +109,7 @@ namespace SO2RAccess
                 for (int i = 0; i + 1 < corners.Length; i++)
                 {
                     float dy = corners[i + 1].y - corners[i].y;
-                    if (targetAbove ? dy < FloorChangeThreshold * 0.5f : dy > -FloorChangeThreshold * 0.5f)
+                    if (targetAbove ? dy < NavMeshPaths.FloorChangeThreshold * 0.5f : dy > -NavMeshPaths.FloorChangeThreshold * 0.5f)
                         continue;
                     float dxz = HorizontalDistance(corners[i], corners[i + 1]);
                     if (dxz > 0.5f && Mathf.Abs(dy) / dxz < FloorProbeGrid.RampMinRatio) continue;

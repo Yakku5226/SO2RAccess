@@ -98,9 +98,6 @@ namespace SO2RAccess
         /// </summary>
         private const float ArrivalVerticalTolerance = 2.0f;
 
-        /// <summary>Max distance to snap a world position onto the NavMesh surface.</summary>
-        private const float NavMeshSampleRadius = 5f;
-
         /// <summary>Seconds between path recalculations when following a moving NPC.</summary>
         private const float PathRecalcInterval = 1.5f;
 
@@ -158,15 +155,6 @@ namespace SO2RAccess
         /// Clamped to [-1, 1] after scaling.
         /// </summary>
         private const float CameraFollowScale = 1.5f;
-
-        /// <summary>
-        /// Minimum Y-position change (in world units) to count as a different
-        /// level: drives "(above)/(below)" labels, partial-path honesty and the
-        /// floor-grid ramp logic. Typical floor height in the game is ~4 units.
-        /// (The old "Went upstairs/downstairs" announcement built on this was
-        /// removed 2026-09-05 — it was an elevation heuristic, not stairs.)
-        /// </summary>
-        private const float FloorChangeThreshold = 2.0f;
 
         #endregion
 
@@ -352,6 +340,7 @@ namespace SO2RAccess
         {
             _ctx = new NavigationContext(this);
             _ctx.Audits = new NavigationAudits(_ctx);
+            _ctx.Paths = new NavMeshPaths(_ctx);
             _bridgePath = new NavMeshPath();
             _ctx.Traversal.BridgeVerifier = VerifyBreadcrumbBridge;
         }

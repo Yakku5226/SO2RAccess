@@ -83,7 +83,7 @@ namespace SO2RAccess
             Vector3 local = Quaternion.Inverse(barrier.Rotation) * (p - barrier.Centre);
             return Mathf.Abs(local.x) <= barrier.Size.x * 0.5f + BarrierCrossMargin
                 && Mathf.Abs(local.z) <= barrier.Size.z * 0.5f + BarrierCrossMargin
-                && Mathf.Abs(local.y) <= barrier.Size.y * 0.5f + FloorChangeThreshold;
+                && Mathf.Abs(local.y) <= barrier.Size.y * 0.5f + NavMeshPaths.FloorChangeThreshold;
         }
 
         /// <summary>True when <paramref name="p"/> is on a bridge's span (between its end starts).</summary>
@@ -212,7 +212,7 @@ namespace SO2RAccess
             string key = PositionKey(p);
             if (_islandOfPoint.TryGetValue(key, out int cached)) return cached;
             int island = -1;
-            if (SampleNavMeshFloorAware(p, out NavMeshHit hit))
+            if (_ctx.Paths.SampleNavMeshFloorAware(p, out NavMeshHit hit))
                 for (int r = 0; r < _islandReps.Count && island < 0; r++)
                     if (Connected(_islandReps[r], hit.position)) island = r;
             _islandOfPoint[key] = island;
@@ -226,7 +226,7 @@ namespace SO2RAccess
             if (_islandOfPlayer.TryGetValue(key, out int cached)) return cached;
             int island = -1;
             for (int r = 0; r < _islandReps.Count && island < 0; r++)
-                if (TryFindCompletePath(p, _islandReps[r], _islandPath))
+                if (_ctx.Paths.TryFindCompletePath(p, _islandReps[r], _islandPath))
                     island = r;
             _islandOfPlayer[key] = island;
             return island;
@@ -284,8 +284,8 @@ namespace SO2RAccess
                 if (from >= 0 && to >= 0)
                     return FindBridgeSteps(from, to)?.Count ?? int.MaxValue;
             }
-            return TryFindCompletePath(playerPos, targetPos, _ctx.NavPath)
-                && !PathCrossesClosedBarrier(CopyCorners(_ctx.NavPath), out _)
+            return _ctx.Paths.TryFindCompletePath(playerPos, targetPos, _ctx.NavPath)
+                && !PathCrossesClosedBarrier(NavMeshPaths.CopyCorners(_ctx.NavPath), out _)
                 ? 0 : int.MaxValue;
         }
 
@@ -327,8 +327,8 @@ namespace SO2RAccess
         /// <summary>Appends a complete NavMesh leg (without its first corner) to the route.</summary>
         private bool AppendLeg(List<Vector3> route, Vector3 from, Vector3 to)
         {
-            if (!TryFindCompletePath(from, to, _islandPath)) return false;
-            var leg = CopyCorners(_islandPath);
+            if (!_ctx.Paths.TryFindCompletePath(from, to, _islandPath)) return false;
+            var leg = NavMeshPaths.CopyCorners(_islandPath);
             for (int i = 1; i < leg.Length; i++) route.Add(leg[i]);
             return true;
         }

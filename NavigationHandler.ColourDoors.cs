@@ -107,7 +107,7 @@ namespace SO2RAccess
         private string _colourSetting = "";
 
         /// <summary>True on a map with colour-locked doors.</summary>
-        private bool HasColourDoors => _colourDoors.Count > 0;
+        internal bool HasColourDoors => _colourDoors.Count > 0;
 
         /// <summary>True while at least one of them is locked.</summary>
         private bool AnyColourDoorLocked => _colourDoors.Exists(d => d.Locked);
@@ -320,7 +320,7 @@ namespace SO2RAccess
                 Vector3 pa = a.position, pb = b.position;
                 NavMesh.CalculatePath(pa, pb, NavMesh.AllAreas, path);
                 if (path.status != NavMeshPathStatus.PathComplete) continue;
-                var corners = CopyCorners(path);
+                var corners = NavMeshPaths.CopyCorners(path);
                 float length = 0f;
                 for (int i = 1; i < corners.Length; i++) length += HorizontalDistance(corners[i - 1], corners[i]);
                 float straight = HorizontalDistance(pa, pb);
@@ -463,8 +463,8 @@ namespace SO2RAccess
         /// </summary>
         private bool IsReachableAroundColourDoors(Vector3 playerPos, Vector3 targetPos)
         {
-            if (HasCompleteNavMeshPath(playerPos, targetPos)
-                && !PathCrossesClosedBarrier(CopyCorners(_ctx.NavPath), out _))
+            if (_ctx.Paths.HasCompleteNavMeshPath(playerPos, targetPos)
+                && !PathCrossesClosedBarrier(NavMeshPaths.CopyCorners(_ctx.NavPath), out _))
                 return true;
             return UseTraversal() && _ctx.Traversal.FindPath(playerPos, targetPos, out var route)
                 && route != null && !PathCrossesClosedBarrier(route, out _)

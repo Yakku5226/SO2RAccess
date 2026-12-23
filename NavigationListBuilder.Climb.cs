@@ -102,7 +102,7 @@ namespace SO2RAccess
             if (!c.EndsKnown) return "nav_climb";
 
             float span = c.High.y - c.Low.y;
-            if (span < FloorChangeThreshold) return "nav_climb";
+            if (span < NavMeshPaths.FloorChangeThreshold) return "nav_climb";
 
             bool nearLow = Mathf.Abs(c.Low.y - playerPos.y) <= Mathf.Abs(c.High.y - playerPos.y);
             return nearLow ? "nav_climb_up" : "nav_climb_down";

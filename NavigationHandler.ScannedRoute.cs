@@ -235,9 +235,9 @@ namespace SO2RAccess
             }
             if (NavMesh.SamplePosition(place, out NavMeshHit hit, 0.6f, NavMesh.AllAreas)
                 && Mathf.Abs(hit.position.y - place.y) <= 0.5f
-                && TryFindCompletePath(playerPos, hit.position, _ctx.NavPath))
+                && _ctx.Paths.TryFindCompletePath(playerPos, hit.position, _ctx.NavPath))
             {
-                corners = CopyCorners(_ctx.NavPath);
+                corners = NavMeshPaths.CopyCorners(_ctx.NavPath);
                 return corners.Length > 0;
             }
             return UseTraversal() && _ctx.Traversal.HasNodeWithin(place, 1.2f, 0.6f)

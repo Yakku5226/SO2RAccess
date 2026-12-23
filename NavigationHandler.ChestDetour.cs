@@ -102,7 +102,7 @@ namespace SO2RAccess
             if (!_ctx.AutoWalkAllowExit && PathCrossesMapExit(corners)) rule = "would cross a map exit";
             else if (PathCrossesActiveWarp(corners, targetPos, out _)) rule = "would step on an active warp panel";
             else if (PathCrossesClosedBarrier(corners, out string barrier)) rule = $"would run through barrier '{barrier}'";
-            else if (NavMeshPathCrossesWall(corners, out string blocker)) rule = $"crosses {blocker}";
+            else if (NavMeshPaths.NavMeshPathCrossesWall(corners, out string blocker)) rule = $"crosses {blocker}";
             return rule != null;
         }
 

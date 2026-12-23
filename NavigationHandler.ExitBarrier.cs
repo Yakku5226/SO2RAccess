@@ -128,7 +128,7 @@ namespace SO2RAccess
         /// </summary>
         private bool IsOnTargetLevel(float feetY, Vector3 target)
         {
-            if (Mathf.Abs(target.y - feetY) >= FloorChangeThreshold) return false;
+            if (Mathf.Abs(target.y - feetY) >= NavMeshPaths.FloorChangeThreshold) return false;
             if (_ctx.IsWorldmap) return true;
 
             FieldmapID mapId = FieldManager.Instance?.currentFieldmapID ?? FieldmapID.INVALID;
