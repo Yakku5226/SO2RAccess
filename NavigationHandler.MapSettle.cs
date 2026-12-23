@@ -87,7 +87,7 @@ namespace SO2RAccess
         {
             if (Time.time > _exitWatchUntil || Time.time < _exitWatchNextPoll) return;
             _exitWatchNextPoll = Time.time + ExitWatchPollSeconds;
-            if (_listExitCount < 0 || _isWorldmap || !ListBuiltForCurrentMap()) return;
+            if (_listExitCount < 0 || _ctx.IsWorldmap || !ListBuiltForCurrentMap()) return;
 
             int live = LiveExits().Count;
             if (live == _listExitCount) return;

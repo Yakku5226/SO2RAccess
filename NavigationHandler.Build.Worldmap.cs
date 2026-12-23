@@ -7,6 +7,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
 using static SO2RAccess.FlatGeometry;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -124,7 +125,7 @@ namespace SO2RAccess
         /// </summary>
         private void BuildWorldmapLocations(Vector3 playerPos, WorldmapID wmID)
         {
-            _categories[CAT_LOCATION].Clear();
+            _ctx.Categories[CAT_LOCATION].Clear();
 
             if (wmID == WorldmapID.INVALID) return;
 
@@ -303,7 +304,7 @@ namespace SO2RAccess
             }
 
             items.Sort((a, b) => a.Distance.CompareTo(b.Distance));
-            _categories[CAT_LOCATION].AddRange(items);
+            _ctx.Categories[CAT_LOCATION].AddRange(items);
         }
 
         /// <summary>

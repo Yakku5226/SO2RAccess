@@ -17,7 +17,7 @@ namespace SO2RAccess
         /// <summary>Flushes recorded breadcrumbs to disk (call on quit).</summary>
         public void SaveTraversal()
         {
-            try { _traversal.Save(); } catch { }
+            try { _ctx.Traversal.Save(); } catch { }
         }
 
         /// <summary>
@@ -30,13 +30,13 @@ namespace SO2RAccess
             try
             {
                 MelonLoader.MelonLogger.Msg(
-                    $"[SO2RAccess] TRAVERSAL DIAG: {_traversal.NodeCount} breadcrumbs, " +
-                    $"player snap node {_traversal.SnapToNode(playerPos)}.");
+                    $"[SO2RAccess] TRAVERSAL DIAG: {_ctx.Traversal.NodeCount} breadcrumbs, " +
+                    $"player snap node {_ctx.Traversal.SnapToNode(playerPos)}.");
 
                 // One-way drops detected (jump-down ledges): should match the known
                 // ledges on the map. Their uphill direction is blocked.
                 MelonLoader.MelonLogger.Msg(
-                    $"[SO2RAccess] TRAVERSAL DIAG: {_traversal.DropSummary()}");
+                    $"[SO2RAccess] TRAVERSAL DIAG: {_ctx.Traversal.DropSummary()}");
 
                 // Save points (the reported failure target). Report reachability so
                 // we can tell "routes the long way" from "genuinely cannot climb up".
@@ -50,7 +50,7 @@ namespace SO2RAccess
                         if (sp == null) continue;
                         Vector3 p = sp.transform.position;
                         bool nav = HasCompleteNavMeshPath(playerPos, p);
-                        bool trav = _traversal.HasData && _traversal.IsReachable(playerPos, p);
+                        bool trav = _ctx.Traversal.HasData && _ctx.Traversal.IsReachable(playerPos, p);
                         MelonLoader.MelonLogger.Msg(
                             $"[SO2RAccess] TRAVERSAL DIAG: save {i} " +
                             $"({p.x:F1},{p.y:F1},{p.z:F1}) navMeshComplete={nav} traversal={trav}");
@@ -65,7 +65,7 @@ namespace SO2RAccess
                     if (c == null) continue;
                     Vector3 p = c.transform.position;
                     bool nav = HasCompleteNavMeshPath(playerPos, p);
-                    bool trav = _traversal.HasData && _traversal.IsReachable(playerPos, p);
+                    bool trav = _ctx.Traversal.HasData && _ctx.Traversal.IsReachable(playerPos, p);
                     string label = c.IsAcquired ? $"opened {n}" : $"UNOPENED {n}";
                     MelonLoader.MelonLogger.Msg(
                         $"[SO2RAccess] TRAVERSAL DIAG: chest {label} " +
@@ -98,13 +98,13 @@ namespace SO2RAccess
 
                 // Only record when the player is actually in control (not in
                 // camp/battle/dialogue) so cutscene motion doesn't pollute the map.
-                if (!IsFieldFree()) { _traversal.BreakTrail(); return; }
+                if (!IsFieldFree()) { _ctx.Traversal.BreakTrail(); return; }
 
                 var player = fm.GetControlPlayer();
-                if (player == null) { _traversal.BreakTrail(); return; }
+                if (player == null) { _ctx.Traversal.BreakTrail(); return; }
 
                 Vector3 playerPos = player.transform.position;
-                _traversal.RecordPosition(playerPos);
+                _ctx.Traversal.RecordPosition(playerPos);
                 TrackTeleport(fm, playerPos);
                 TrackFlowerPuzzle(fm);
                 TrackRoomPuzzle(fm);
@@ -113,7 +113,7 @@ namespace SO2RAccess
                 if (_traversalSaveTimer >= 10f)
                 {
                     _traversalSaveTimer = 0f;
-                    _traversal.Save();
+                    _ctx.Traversal.Save();
                 }
             }
             catch (Exception ex)
@@ -190,16 +190,16 @@ namespace SO2RAccess
         {
             if (!Main.DebugMode || !IsFieldFree())
             {
-                _wmTrail.Break();
+                _ctx.WorldmapTrail.Break();
                 return;
             }
             var player = fm.GetControlPlayer();
             if (player == null)
             {
-                _wmTrail.Break();
+                _ctx.WorldmapTrail.Break();
                 return;
             }
-            _wmTrail.Record(player.transform.position, WorldmapTravel.CurrentMode());
+            _ctx.WorldmapTrail.Record(player.transform.position, WorldmapTravel.CurrentMode());
         }
 
         /// <summary>
@@ -218,16 +218,16 @@ namespace SO2RAccess
                     if (_fieldmapInitialized)
                     {
                         _fieldmapInitialized = false;
-                        _lastFieldmapID = FieldmapID.INVALID;
+                        _ctx.FieldmapID = FieldmapID.INVALID;
                     }
                     return;
                 }
 
                 FieldmapID current = fm.currentFieldmapID;
-                if (current == _lastFieldmapID) return;
+                if (current == _ctx.FieldmapID) return;
 
-                FieldmapID previous = _lastFieldmapID;
-                _lastFieldmapID = current;
+                FieldmapID previous = _ctx.FieldmapID;
+                _ctx.FieldmapID = current;
                 _chestBoxesReadAt = float.MinValue; // other map, other chests
 
                 // The background nav list belongs to the old map — drop it so
@@ -240,7 +240,7 @@ namespace SO2RAccess
                 // announcement below is the feedback the player needs).
                 StopGuidance("map change");
                 InvalidateFloorGrid();
-                _wmTrail.Clear();
+                _ctx.WorldmapTrail.Clear();
 
                 // Skip INVALID transitions.
                 if (current == FieldmapID.INVALID)
@@ -271,12 +271,12 @@ namespace SO2RAccess
                 if (!fm.IsWorldmap())
                 {
                     // Load this map's recorded breadcrumbs (saves the previous map).
-                    try { _traversal.StartMap(current.ToString()); }
+                    try { _ctx.Traversal.StartMap(current.ToString()); }
                     catch (Exception ex) { DebugLogger.LogState($"TRAVERSAL StartMap error: {ex.Message}"); }
                 }
                 else
                 {
-                    try { _traversal.Save(); } catch { }
+                    try { _ctx.Traversal.Save(); } catch { }
                 }
             }
             catch (Exception ex)

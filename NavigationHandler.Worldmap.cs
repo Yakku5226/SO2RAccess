@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using static SO2RAccess.FlatGeometry;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -66,13 +67,6 @@ namespace SO2RAccess
         #endregion
 
         #region World Map State
-
-        /// <summary>
-        /// True when the current field is a world map (Expel/Nede overworld).
-        /// Set at the start of ScanAndOpenList, persists during auto-walk,
-        /// cleared when auto-walk ends or the nav list closes.
-        /// </summary>
-        private bool _isWorldmap;
 
         /// <summary>Timer for world map stuck detection during auto-walk.</summary>
         private float _wmStuckTimer;
@@ -188,21 +182,21 @@ namespace SO2RAccess
         /// from the CalcHeight-based A* pathfinder via left stick injection.
         /// The world map's native movement pipeline reads GetPlayerControlStick()
         /// (not GetLeftStick()), so both are hooked to inject synthetic stick input.
-        /// Called from Update() when _isWorldmap is true.
+        /// Called from Update() when _ctx.IsWorldmap is true.
         /// </summary>
         private void UpdateWorldmapAutoWalk(FieldPlayer player, Vector3 playerPos)
         {
             // If the target has a live transform (chest, enemy), update position.
-            if (_autoWalkTransform != null)
-                _autoWalkTarget = _autoWalkTransform.position;
+            if (_ctx.AutoWalkTransform != null)
+                _ctx.AutoWalkTarget = _ctx.AutoWalkTransform.position;
 
             // XZ distance to final target.
-            float targetDx = _autoWalkTarget.x - playerPos.x;
-            float targetDz = _autoWalkTarget.z - playerPos.z;
+            float targetDx = _ctx.AutoWalkTarget.x - playerPos.x;
+            float targetDz = _ctx.AutoWalkTarget.z - playerPos.z;
             float targetDist = Mathf.Sqrt(targetDx * targetDx + targetDz * targetDz);
 
             // --- Arrival check at final target ---
-            if (_autoWalkCategoryIndex == CAT_LOCATION)
+            if (_ctx.AutoWalkCategoryIndex == CAT_LOCATION)
             {
                 // Locations: arrive ONLY when the game shows THIS location's "Press X to enter"
                 // prompt — i.e. the player has entered the location's enter-trigger ring (a
@@ -228,7 +222,7 @@ namespace SO2RAccess
                 // ≤ 8 m, so 12 m covers every legitimate early bubble.
                 // Do NOT re-face here: the prompt is up for the player's
                 // CURRENT facing, and rotating could dismiss it.
-                if (_autoWalkCategoryIndex == CAT_INTERACTABLE &&
+                if (_ctx.AutoWalkCategoryIndex == CAT_INTERACTABLE &&
                     FieldPromptHandler.FishPromptShowing &&
                     // The creep / shore search left the stand on purpose (a remembered
                     // bubble can lie farther out), so any bubble during it is the arrival.
@@ -236,9 +230,9 @@ namespace SO2RAccess
                 {
                     _wmFishCreepActive = false;
                     StopAutoWalk();
-                    AnnounceArrival(Loc.Get("nav_autowalk_arrived", _autoWalkLabel));
+                    AnnounceArrival(Loc.Get("nav_autowalk_arrived", _ctx.AutoWalkLabel));
                     DebugLogger.LogState(
-                        $"NAV auto-walk arrived at '{_autoWalkLabel}' " +
+                        $"NAV auto-walk arrived at '{_ctx.AutoWalkLabel}' " +
                         "(fishing prompt shown).");
                     return;
                 }
@@ -254,9 +248,9 @@ namespace SO2RAccess
                     return;
                 }
 
-                bool isInteractable = _autoWalkCategoryIndex == CAT_CHEST
-                    || _autoWalkCategoryIndex == CAT_SAVE
-                    || _autoWalkCategoryIndex == CAT_INTERACTABLE;
+                bool isInteractable = _ctx.AutoWalkCategoryIndex == CAT_CHEST
+                    || _ctx.AutoWalkCategoryIndex == CAT_SAVE
+                    || _ctx.AutoWalkCategoryIndex == CAT_INTERACTABLE;
                 float arrivalRadius = isInteractable
                     ? InteractableArrivalRadius : AutoWalkArrivalRadius;
 
@@ -267,7 +261,7 @@ namespace SO2RAccess
                     // arrivalRadius short of the verified stand cell. Creep onto
                     // the stand and wait for the bubble instead of announcing here
                     // (NavigationHandler.Worldmap.Fishing.cs).
-                    if (_autoWalkCategoryIndex == CAT_INTERACTABLE && _autoWalkIsFishing)
+                    if (_ctx.AutoWalkCategoryIndex == CAT_INTERACTABLE && _ctx.AutoWalkIsFishing)
                     {
                         // The game cannot fish from a mount: its player check
                         // throws on the bunny (log 2026-09-26 15:35, 85 errors
@@ -290,9 +284,9 @@ namespace SO2RAccess
                     StopAutoWalk();
                     LogNpcArrivalDiagnostics(player, playerPos, targetDist);
 
-                    string arrivalMsg = Loc.Get("nav_autowalk_arrived", _autoWalkLabel);
+                    string arrivalMsg = Loc.Get("nav_autowalk_arrived", _ctx.AutoWalkLabel);
                     AnnounceArrival(arrivalMsg);
-                    DebugLogger.LogState($"NAV auto-walk arrived at '{_autoWalkLabel}'.");
+                    DebugLogger.LogState($"NAV auto-walk arrived at '{_ctx.AutoWalkLabel}'.");
                     return;
                 }
             }
@@ -374,7 +368,7 @@ namespace SO2RAccess
                         // recalculating. Distance alone never counts as arrival (the ring, not a
                         // fixed radius, defines "close enough to enter"); a genuine stuck short of
                         // the ring falls through to recalc/unreachable below.
-                        if (_autoWalkCategoryIndex == CAT_LOCATION &&
+                        if (_ctx.AutoWalkCategoryIndex == CAT_LOCATION &&
                             EnterPromptMatchesTarget())
                         {
                             ArriveAtWorldmapLocation("enter prompt shown (stuck)");
@@ -390,8 +384,8 @@ namespace SO2RAccess
                         // wall-hugging floor route (proven by goal-cell
                         // clearance logs, 2026-07-10).
                         Vector3 recalcGoal =
-                            _autoWalkCategoryIndex == CAT_LOCATION
-                                ? _wmPathGoal : _autoWalkTarget;
+                            _ctx.AutoWalkCategoryIndex == CAT_LOCATION
+                                ? _wmPathGoal : _ctx.AutoWalkTarget;
                         var newPath = WorldmapPathfinder.FindPath(
                             playerPos, WmRouteGoals(recalcGoal),
                             WorldmapTravel.CurrentMode(),
@@ -401,7 +395,7 @@ namespace SO2RAccess
                             _wmPathWaypoints = newPath;
                             _wmPathIndex = 0;
                             // The re-plan may end on another ring point.
-                            if (_autoWalkCategoryIndex == CAT_LOCATION)
+                            if (_ctx.AutoWalkCategoryIndex == CAT_LOCATION)
                                 _wmPathGoal = newPath[newPath.Length - 1];
                             _wmLastStuckCheckPos = playerPos;
                             _wmStuckTimer = 0f;
@@ -419,7 +413,7 @@ namespace SO2RAccess
                         else
                         {
                             DebugLogger.LogState("NAV worldmap: recalc found no path.");
-                            ScreenReader.Say(Loc.Get("nav_autowalk_unreachable", _autoWalkLabel));
+                            ScreenReader.Say(Loc.Get("nav_autowalk_unreachable", _ctx.AutoWalkLabel));
                             CancelAutoWalk();
                             return;
                         }
@@ -428,7 +422,7 @@ namespace SO2RAccess
                     {
                         DebugLogger.LogState(
                             $"NAV worldmap: stuck after {WmMaxRecalcAttempts} recalcs. Cancelling.");
-                        ScreenReader.Say(Loc.Get("nav_autowalk_unreachable", _autoWalkLabel));
+                        ScreenReader.Say(Loc.Get("nav_autowalk_unreachable", _ctx.AutoWalkLabel));
                         CancelAutoWalk();
                         return;
                     }
@@ -587,8 +581,8 @@ namespace SO2RAccess
         /// </summary>
         private void FaceAutoWalkFacePosition(FieldPlayer player, Vector3 playerPos)
         {
-            if (!_autoWalkFacePosition.HasValue || player == null) return;
-            Vector3 toFace = _autoWalkFacePosition.Value - playerPos;
+            if (!_ctx.AutoWalkFacePosition.HasValue || player == null) return;
+            Vector3 toFace = _ctx.AutoWalkFacePosition.Value - playerPos;
             toFace.y = 0f;
             if (toFace.sqrMagnitude > 0.01f)
                 player.transform.rotation =
@@ -605,9 +599,9 @@ namespace SO2RAccess
         private void ArriveAtWorldmapLocation(string reason)
         {
             StopAutoWalk();
-            AnnounceArrival(Loc.Get("nav_autowalk_arrived", _autoWalkLabel));
+            AnnounceArrival(Loc.Get("nav_autowalk_arrived", _ctx.AutoWalkLabel));
             DebugLogger.LogState(
-                $"NAV auto-walk arrived at '{_autoWalkLabel}' ({reason}).");
+                $"NAV auto-walk arrived at '{_ctx.AutoWalkLabel}' ({reason}).");
         }
 
         /// <summary>
@@ -623,7 +617,7 @@ namespace SO2RAccess
         /// against a town we merely pass (e.g. Krosse City) tripping arrival for a distant target
         /// (e.g. Mountain Palace).
         /// </summary>
-        private bool EnterPromptMatchesTarget() => EnterPromptMatches(_autoWalkLabel);
+        private bool EnterPromptMatchesTarget() => EnterPromptMatches(_ctx.AutoWalkLabel);
 
         /// <summary>
         /// The same test for any destination label (spoken directions use it too). The names
@@ -666,7 +660,7 @@ namespace SO2RAccess
         /// other target — <c>FindPath</c> itself falls from the comfort tier to the
         /// 0.50 m floor tier when it must. Leaves the route in
         /// <see cref="_wmPathWaypoints"/> / <see cref="_wmPathGoal"/>. Requires
-        /// <see cref="_isWorldmap"/>.
+        /// <see cref="_ctx.IsWorldmap"/>.
         /// </summary>
         private bool PlanWorldmapRoute(ref NavItem item, Vector3 playerPos, int categoryIndex,
             ref Vector3 walkTarget)
@@ -747,7 +741,7 @@ namespace SO2RAccess
 
                 // Also log CalcHeight at player pos and toward target.
                 float hHere = GameUtility.CalcHeight(playerPos, out bool sHere, 50f);
-                Vector3 ahead = playerPos + (_autoWalkTarget - playerPos).normalized * 3f;
+                Vector3 ahead = playerPos + (_ctx.AutoWalkTarget - playerPos).normalized * 3f;
                 float hAhead = GameUtility.CalcHeight(ahead, out bool sAhead, 50f);
                 DebugLogger.LogState(
                     $"NAV stuck terrain: here={hHere:F2}({(sHere ? "Y" : "N")}) " +

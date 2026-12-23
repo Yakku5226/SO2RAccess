@@ -6,101 +6,13 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 using static SO2RAccess.Compass;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
     public partial class NavigationHandler
     {
         #region Data Model
-
-        private struct NavItem
-        {
-            public string    Label;
-            public float     Distance;
-            public Vector3   Position;
-            /// <summary>
-            /// Live transform of the target object (NPCs, chests, markers).
-            /// Updated each frame during auto-walk so moving NPCs are tracked.
-            /// Null for exits — their position in the world does not change.
-            /// </summary>
-            public Transform LiveTransform;
-            /// <summary>
-            /// True for functional NPCs (shops, inns, guilds) that are commonly
-            /// behind counters. These skip the NavMesh reachability filter because
-            /// the game allows interaction over the counter.
-            /// </summary>
-            public bool      IsCounterNpc;
-            /// <summary>
-            /// Optional world position to face on arrival (e.g. water center for
-            /// fishing spots). Used instead of LiveTransform for facing when the
-            /// target object is off the NavMesh and shouldn't drive distance checks.
-            /// </summary>
-            public Vector3?  FacePosition;
-            /// <summary>
-            /// True for targets that are still listed but no longer worth a beacon:
-            /// an opened chest. Set by the builder so beacon code never parses labels.
-            /// </summary>
-            public bool      Consumed;
-            /// <summary>
-            /// What the target is when it is an interactable (fishing spot, gathering
-            /// point, switch…); None for everything else. Set by the builder so the
-            /// beacon code and the arrival logic never parse labels.
-            /// </summary>
-            public InteractableKind Kind;
-            /// <summary>
-            /// Name for the messages after the start of a walk, when the list label
-            /// says things that are no longer true on arrival; null = the label.
-            /// </summary>
-            public string    ArrivalLabel;
-            /// <summary>True for fishing spots on any map.</summary>
-            public bool      IsFishing => Kind == InteractableKind.Fishing;
-            /// <summary>True for world map dungeon symbols; cities are the other Location kind.</summary>
-            public bool      IsDungeon;
-            /// <summary>World map places only: the place's identity, which decides which gates are its own.</summary>
-            public LocalityID Locality;
-            /// <summary>How the target takes the player to another map without being a door or gate.</summary>
-            public CrossingKind Crossing;
-            /// <summary>
-            /// True when a PROVEN region lookup says the target cannot be reached in
-            /// the current travel mode (world map fishing stands). The builder
-            /// annotates the label; the item stays listed.
-            /// </summary>
-            public bool      Unreachable;
-            /// <summary>
-            /// World map fishing only: the lake's nearest bake-PROVEN stand, set when
-            /// it differs from the listed nearest-shore stand. The route planner
-            /// retargets to it once, silently, when the nearest stand's route is
-            /// refused by the body sweep (user decision 2026-09-09).
-            /// </summary>
-            public Vector3?  FishingFallback;
-            /// <summary>Water point to face at <see cref="FishingFallback"/>.</summary>
-            public Vector3?  FishingFallbackFace;
-            /// <summary>World map fishing only: the listed stand's proof swept nothing (see <see cref="FishingStandEntry.GridOnlyProof"/>).</summary>
-            public bool      FishingGridOnlyProof;
-            /// <summary>World map fishing only: the same for <see cref="FishingFallback"/>.</summary>
-            public bool      FishingFallbackGridOnly;
-            /// <summary>
-            /// Identity for stable numbering: something that names the same
-            /// thing after the field is rebuilt (chests use their save flag,
-            /// fishing spots their water place ID). Null = the resting position
-            /// rounded to half a metre is used. Never a Unity object or instance
-            /// ID: a battle reloads the field and every object comes back with a
-            /// new ID, which used to renumber every chest after every fight.
-            /// </summary>
-            public string Identity;
-            /// <summary>
-            /// Loc key wrapped around the numbered label for a state the player
-            /// can see ("{0}, pressed" for a switch); null for none. Applied by
-            /// the builder after numbering so the number stays stable.
-            /// </summary>
-            public string NoteKey;
-            /// <summary>
-            /// Identity of the group the item belongs to, numbered in that group's
-            /// sequence: a switch carries the boulder it feeds ("boulder16:1506"),
-            /// spoken as "Switch 3, boulder 2". Null for everything else.
-            /// </summary>
-            public string GroupIdentity;
-        }
 
         #endregion
 
@@ -116,7 +28,7 @@ namespace SO2RAccess
         /// </summary>
         private void BuildChests(Vector3 playerPos)
         {
-            _categories[CAT_CHEST].Clear();
+            _ctx.Categories[CAT_CHEST].Clear();
 
             var found = UnityEngine.Object.FindObjectsOfType<FieldTreasureBox>();
             if (found == null) return;
@@ -130,7 +42,7 @@ namespace SO2RAccess
                 float   dist  = Vector3.Distance(playerPos, pos);
 
                 // World map: skip distant chests (they're likely across ocean/mountains).
-                if (_isWorldmap && dist > WorldmapChestMaxDistance) continue;
+                if (_ctx.IsWorldmap && dist > WorldmapChestMaxDistance) continue;
 
                 // Use PascalCase property (IsAcquired) not backing field (isAcquired).
                 // IL2CPP backing fields can return stale/wrong values for distant objects.
@@ -177,7 +89,7 @@ namespace SO2RAccess
                     $"[{item.Label}] dist={item.Distance:F1} id={item.Identity ?? PositionKey(item.Position)}");
             }
 
-            _categories[CAT_CHEST].AddRange(items);
+            _ctx.Categories[CAT_CHEST].AddRange(items);
         }
 
         /// <summary>
@@ -187,7 +99,7 @@ namespace SO2RAccess
         /// </summary>
         private void BuildExits(Vector3 playerPos)
         {
-            _categories[CAT_EXIT].Clear();
+            _ctx.Categories[CAT_EXIT].Clear();
 
             var found = UnityEngine.Object.FindObjectsOfType<FieldMapjumpCollision>();
             if (found == null)
@@ -250,7 +162,7 @@ namespace SO2RAccess
             // Behind a locked colour door likewise: listed, marked "no path".
             SortAndFilterUnreachable(items, playerPos, keepUnreachable: WarpIslands != null || HasColourDoors);
 
-            _categories[CAT_EXIT].AddRange(items);
+            _ctx.Categories[CAT_EXIT].AddRange(items);
         }
 
         /// <summary>
@@ -311,7 +223,7 @@ namespace SO2RAccess
             Il2CppSystem.Collections.Generic.List<FieldLocationPoint> list,
             Vector3 playerPos)
         {
-            _categories[CAT_MARKER].Clear();
+            _ctx.Categories[CAT_MARKER].Clear();
 
             // DIAGNOSTIC (debug-only): dump every location point defined for this
             // map from game data, with world position and discovered flag. This is
@@ -388,8 +300,8 @@ namespace SO2RAccess
             SortAndFilterUnreachable(discoveredItems, playerPos, false,
                 ("nav_marker_discovered", "nav_marker_discovered_n"));
 
-            _categories[CAT_MARKER].AddRange(items);
-            _categories[CAT_MARKER].AddRange(discoveredItems);
+            _ctx.Categories[CAT_MARKER].AddRange(items);
+            _ctx.Categories[CAT_MARKER].AddRange(discoveredItems);
         }
 
         /// <summary>
@@ -688,7 +600,7 @@ namespace SO2RAccess
                     $"pos=({item.Position.x:F1},{item.Position.y:F1},{item.Position.z:F1})");
             }
 
-            _categories[CAT_EVENT].AddRange(items);
+            _ctx.Categories[CAT_EVENT].AddRange(items);
         }
 
         /// <summary>
@@ -700,7 +612,7 @@ namespace SO2RAccess
             Il2CppSystem.Collections.Generic.List<FieldSavePoint> list,
             Vector3 playerPos)
         {
-            _categories[CAT_SAVE].Clear();
+            _ctx.Categories[CAT_SAVE].Clear();
             if (list == null) return;
 
             var items = new List<NavItem>();
@@ -736,7 +648,7 @@ namespace SO2RAccess
             SortAndFilterUnreachable(items, playerPos, false,
                 ("nav_save", "nav_save_n"), ("nav_save_recovery", "nav_save_recovery_n"));
 
-            _categories[CAT_SAVE].AddRange(items);
+            _ctx.Categories[CAT_SAVE].AddRange(items);
         }
 
         /// <summary>
@@ -750,19 +662,19 @@ namespace SO2RAccess
         /// </summary>
         private void BuildFishingSpots(Vector3 playerPos)
         {
-            var items = _isWorldmap
+            var items = _ctx.IsWorldmap
                 ? CollectWorldmapFishingSpots(playerPos)
                 : CollectFieldFishingSpots(playerPos);
             if (items.Count == 0) return;
 
-            if (_isWorldmap)
+            if (_ctx.IsWorldmap)
                 items.Sort((a, b) => a.Distance.CompareTo(b.Distance));
             else
                 SortAndFilterUnreachable(items, playerPos);
 
             // Mark them for the beacon system, number them if there are several,
             // then annotate the proven-unreachable ones (world map only).
-            bool bunny = _isWorldmap && WorldmapTravel.CurrentMode() == WorldmapTravelMode.Bunny;
+            bool bunny = _ctx.IsWorldmap && WorldmapTravel.CurrentMode() == WorldmapTravelMode.Bunny;
             for (int i = 0; i < items.Count; i++)
             {
                 var item = items[i];
@@ -777,7 +689,7 @@ namespace SO2RAccess
                 items[i] = item;
             }
 
-            _categories[CAT_INTERACTABLE].AddRange(items);
+            _ctx.Categories[CAT_INTERACTABLE].AddRange(items);
 
             foreach (var item in items)
                 DebugLogger.LogGameValue("NAV:FISHING",
@@ -847,7 +759,7 @@ namespace SO2RAccess
             Il2CppSystem.Collections.Generic.List<FieldStairs> list,
             Vector3 playerPos)
         {
-            _categories[CAT_STAIRS].Clear();
+            _ctx.Categories[CAT_STAIRS].Clear();
             if (list == null) return;
 
             var items = new List<NavItem>();
@@ -886,7 +798,7 @@ namespace SO2RAccess
             SortAndFilterUnreachable(items, playerPos, false,
                 ("nav_stairs_up", "nav_stairs_up_n"), ("nav_stairs_down", "nav_stairs_down_n"));
 
-            _categories[CAT_STAIRS].AddRange(items);
+            _ctx.Categories[CAT_STAIRS].AddRange(items);
         }
 
         /// <summary>
@@ -899,7 +811,7 @@ namespace SO2RAccess
             Il2CppSystem.Collections.Generic.List<FieldDoor> list,
             Vector3 playerPos)
         {
-            _categories[CAT_DOOR].Clear();
+            _ctx.Categories[CAT_DOOR].Clear();
             if (list == null) return;
 
             var items = new List<NavItem>();
@@ -949,7 +861,7 @@ namespace SO2RAccess
                 ("nav_door_stone_open", "nav_door_stone_open_n"),
                 ("nav_door_stone_closed", "nav_door_stone_closed_n"));
 
-            _categories[CAT_DOOR].AddRange(items);
+            _ctx.Categories[CAT_DOOR].AddRange(items);
         }
 
         /// <summary>
@@ -1120,10 +1032,10 @@ namespace SO2RAccess
         private int GetStableNumber(string group, NavItem item)
         {
             string identity = item.Identity ?? PositionKey(item.Position);
-            if (!_stableNumbers.TryGetValue(group, out var numbers))
+            if (!_ctx.StableNumbers.TryGetValue(group, out var numbers))
             {
                 numbers = new Dictionary<string, int>();
-                _stableNumbers[group] = numbers;
+                _ctx.StableNumbers[group] = numbers;
             }
 
             if (!numbers.TryGetValue(identity, out int number))

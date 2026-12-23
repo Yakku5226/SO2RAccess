@@ -78,7 +78,7 @@ namespace SO2RAccess
                     (playerNode >= 0 ? $"component={grid.ComponentOf(playerNode)}" : "(no node under player!)"));
 
                 var st = new AuditState { Grid = grid };
-                if (_traversal.HasData)
+                if (_ctx.Traversal.HasData)
                 {
                     AuditNodeCoverage(st);
                     AuditEdges(st);
@@ -95,7 +95,7 @@ namespace SO2RAccess
                 AuditNavItems(st, playerPos, playerNode);
                 LogFloorMap(playerPos);
 
-                bool pass = _traversal.HasData && st.NodesMissed == 0
+                bool pass = _ctx.Traversal.HasData && st.NodesMissed == 0
                             && st.EdgesMissed == 0 && st.DropViolations == 0;
                 MelonLogger.Msg(
                     $"[SO2RAccess] [GRIDAUDIT] RESULT {(pass ? "PASS" : "FAIL")}: " +
@@ -122,13 +122,13 @@ namespace SO2RAccess
         private void AuditNodeCoverage(AuditState st)
         {
             var grid = st.Grid;
-            var nodes = _traversal.Nodes;
+            var nodes = _ctx.Traversal.Nodes;
             int total = nodes.Count;
             st.Match = new int[total];
             st.Airborne = new bool[total];
 
             var dropEnds = new HashSet<int>();
-            foreach (var (hi, lo) in _traversal.OneWayDrops) { dropEnds.Add(hi); dropEnds.Add(lo); }
+            foreach (var (hi, lo) in _ctx.Traversal.OneWayDrops) { dropEnds.Add(hi); dropEnds.Add(lo); }
 
             int listed = 0;
             for (int i = 0; i < total; i++)
@@ -140,7 +140,7 @@ namespace SO2RAccess
                 float dy = loose >= 0 ? grid.NodePosition(loose).y - nodes[i].y : float.NaN;
                 bool touchesDrop = dropEnds.Contains(i);
                 if (!touchesDrop)
-                    foreach (int nb in _traversal.OutNeighbours(i))
+                    foreach (int nb in _ctx.Traversal.OutNeighbours(i))
                         if (dropEnds.Contains(nb)) { touchesDrop = true; break; }
                 bool airborne = touchesDrop && loose >= 0 && dy < -AuditMatchY;
 
@@ -167,9 +167,9 @@ namespace SO2RAccess
         private void AuditEdges(AuditState st)
         {
             var grid = st.Grid;
-            var nodes = _traversal.Nodes;
+            var nodes = _ctx.Traversal.Nodes;
             int listed = 0;
-            foreach (var (a, b) in _traversal.Edges)
+            foreach (var (a, b) in _ctx.Traversal.Edges)
             {
                 st.EdgeTotal++;
                 if (st.Airborne[a] || st.Airborne[b]) { st.EdgesAirborne++; continue; }
@@ -207,8 +207,8 @@ namespace SO2RAccess
         private void AuditDrops(AuditState st)
         {
             var grid = st.Grid;
-            var nodes = _traversal.Nodes;
-            foreach (var (hi, lo) in _traversal.OneWayDrops)
+            var nodes = _ctx.Traversal.Nodes;
+            foreach (var (hi, lo) in _ctx.Traversal.OneWayDrops)
             {
                 st.Drops++;
                 if (st.Match[hi] < 0 || st.Match[lo] < 0) continue;
@@ -234,7 +234,7 @@ namespace SO2RAccess
         private void AuditWalkedSlopes(AuditState st)
         {
             var grid = st.Grid;
-            var nodes = _traversal.Nodes;
+            var nodes = _ctx.Traversal.Nodes;
             st.WalkedPerRun = new int[grid.AllRuns.Count];
 
             // Breadcrumbs inside each run (any breadcrumb, flat or not).
@@ -247,7 +247,7 @@ namespace SO2RAccess
 
             int slopeEdges = 0, bothSloped = 0, inRun = 0, listedFlat = 0;
             var edgesPerRun = new Dictionary<int, int>();
-            foreach (var (a, b) in _traversal.Edges)
+            foreach (var (a, b) in _ctx.Traversal.Edges)
             {
                 if (st.Match[a] < 0 || st.Match[b] < 0) continue;
                 Vector3 p = nodes[a], q = nodes[b];
@@ -328,7 +328,7 @@ namespace SO2RAccess
             foreach (var (label, pos) in targets)
             {
                 int node = grid.FindNode(pos, AuditMatchXz * 2f, 3f);
-                bool trav = _traversal.HasData && _traversal.IsReachable(playerPos, pos);
+                bool trav = _ctx.Traversal.HasData && _ctx.Traversal.IsReachable(playerPos, pos);
                 string gridSide;
                 if (node < 0) gridSide = "no grid floor under target";
                 else if (playerNode < 0) gridSide = "no grid floor under player";
@@ -351,9 +351,9 @@ namespace SO2RAccess
         {
             var grid = st.Grid;
             int listed = 0;
-            for (int cat = 0; cat < _categories.Length; cat++)
+            for (int cat = 0; cat < _ctx.Categories.Length; cat++)
             {
-                var items = _categories[cat];
+                var items = _ctx.Categories[cat];
                 if (items == null) continue;
                 for (int i = 0; i < items.Count; i++)
                 {

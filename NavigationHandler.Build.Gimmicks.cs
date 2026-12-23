@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -263,7 +264,7 @@ namespace SO2RAccess
                 SortAndFilterUnreachable(items, playerPos, keepUnreachable);
                 if (inactiveWarps.Count > 0)
                     items = items.OrderBy(it => inactiveWarps.Contains(PositionKey(it.Position))).ToList();
-                _categories[CategoryOf(pair.Key)].AddRange(items);
+                _ctx.Categories[CategoryOf(pair.Key)].AddRange(items);
 
                 foreach (var item in items)
                     DebugLogger.LogGameValue("NAV:GIMMICK",

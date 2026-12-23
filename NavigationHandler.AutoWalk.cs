@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 using static SO2RAccess.FlatGeometry;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -66,25 +67,25 @@ namespace SO2RAccess
         /// </summary>
         public void AutoWalkTo()
         {
-            if (!_isOpen) return;
+            if (!_ctx.IsListOpen) return;
             if (AnnounceReplacedSelection()) return;
-            var cat = _categories[_currentCategoryIndex];
-            if (cat.Count == 0 || _currentItemIndex >= cat.Count) return;
+            var cat = _ctx.Categories[_ctx.CategoryIndex];
+            if (cat.Count == 0 || _ctx.ItemIndex >= cat.Count) return;
 
             // A new explicit walk supersedes any pending battle-resume.
             ClearFieldResume();
             ClearWorldmapResume();
 
-            var item = cat[_currentItemIndex];
+            var item = cat[_ctx.ItemIndex];
 
             // Allow the hard map-exit barrier to be bypassed ONLY when the target
             // itself is an exit (the player explicitly wants to walk through it).
-            _autoWalkAllowExit = IsExitCategory(_currentCategoryIndex);
+            _ctx.AutoWalkAllowExit = IsExitCategory(_ctx.CategoryIndex);
 
             // Flying is kept apart from walking: a mounted party gets the flight
             // driver (NavigationHandler.Psynard.cs), never the route planner or
             // the walking stick injection.
-            if (_isWorldmap && FieldState.IsRidingPsynard())
+            if (_ctx.IsWorldmap && FieldState.IsRidingPsynard())
             {
                 if (!FieldState.TryGetControlPosition(out Vector3 mountPos))
                 {
@@ -138,8 +139,8 @@ namespace SO2RAccess
             bool pathFound;
             try
             {
-                pathFound = _isWorldmap
-                    ? PlanWorldmapRoute(ref item, playerPos, _currentCategoryIndex, ref walkTarget)
+                pathFound = _ctx.IsWorldmap
+                    ? PlanWorldmapRoute(ref item, playerPos, _ctx.CategoryIndex, ref walkTarget)
                     : PlanFieldWalk(playerPos, walkTarget, item.IsCounterNpc);
             }
             catch (Exception ex)
@@ -152,7 +153,7 @@ namespace SO2RAccess
 
             if (!pathFound)
             {
-                ScreenReader.Say(Loc.Get(PathFailKey(_isWorldmap), item.Label));
+                ScreenReader.Say(Loc.Get(PathFailKey(_ctx.IsWorldmap), item.Label));
                 return;
             }
 
@@ -161,19 +162,19 @@ namespace SO2RAccess
             StopGuidance("auto-walk started");
             ClearGuideResume();
 
-            _autoWalkTarget        = walkTarget;
-            _autoWalkLabel         = item.ArrivalLabel ?? item.Label;
-            _autoWalkTransform     = item.LiveTransform; // may be null for exits
+            _ctx.AutoWalkTarget        = walkTarget;
+            _ctx.AutoWalkLabel         = item.ArrivalLabel ?? item.Label;
+            _ctx.AutoWalkTransform     = item.LiveTransform; // may be null for exits
             _autoWalkIsCounter      = item.IsCounterNpc;
-            _autoWalkFacePosition   = item.FacePosition;
-            _autoWalkIsFishing      = item.IsFishing;
-            _autoWalkCrossing       = item.Crossing;
+            _ctx.AutoWalkFacePosition   = item.FacePosition;
+            _ctx.AutoWalkIsFishing      = item.IsFishing;
+            _ctx.AutoWalkCrossing       = item.Crossing;
             _autoWalkDifferentFloor = !IsOnTargetLevel(playerPos.y, item.Position);
-            _autoWalkCategoryIndex = _currentCategoryIndex;
+            _ctx.AutoWalkCategoryIndex = _ctx.CategoryIndex;
             ActivateWalk();
 
             // Initialize stuck detection.
-            if (_isWorldmap)
+            if (_ctx.IsWorldmap)
             {
                 _wmStuckTimer        = 0f;
                 _wmLastStuckCheckPos = playerPos;
@@ -188,7 +189,7 @@ namespace SO2RAccess
 
             // Close the list — the player is now running, not browsing. The
             // items stay so the beacons need not rebuild (see GamepadCloseNav).
-            _isOpen = false;
+            _ctx.IsListOpen = false;
 
             _spatialSensor.Reset(); // fresh wedge/obstacle state for this walk
 
@@ -198,14 +199,14 @@ namespace SO2RAccess
             _carveRefreshTimer  = CarverRefreshInterval; // first placement at once
             _carvePeriodicTimer = 0f;
             _carveWedgeRecalcs  = 0;
-            _carveForceRecalcAt = (!_isWorldmap && ModSettings.NpcAwarePathfindingEnabled)
+            _carveForceRecalcAt = (!_ctx.IsWorldmap && ModSettings.NpcAwarePathfindingEnabled)
                 ? Time.time + CarveSettleDelay
                 : 0f;
 
             // Fresh carve-oscillation (livelock) state for this walk.
             ResetLivelockState();
 
-            _unverifiedSpoken = !_isWorldmap && _lastPathUnverified;
+            _unverifiedSpoken = !_ctx.IsWorldmap && _ctx.LastPathUnverified;
             _walkStartMessage = Loc.Get(
                 _unverifiedSpoken ? "nav_autowalk_start_unverified" : "nav_autowalk_start", item.Label);
             ScreenReader.Say(_walkStartMessage);
@@ -213,7 +214,7 @@ namespace SO2RAccess
             DebugLogger.LogState(
                 $"NAV auto-walk started. target={item.Label} " +
                 $"pos=({item.Position.x:F1},{item.Position.y:F1},{item.Position.z:F1}) " +
-                $"waypoints={_pathCorners.Length}");
+                $"waypoints={_ctx.PathCorners.Length}");
         }
 
         /// <summary>
@@ -222,7 +223,7 @@ namespace SO2RAccess
         /// </summary>
         private void ActivateWalk()
         {
-            _isAutoWalking            = true;
+            _ctx.IsAutoWalking            = true;
             _autoWalkArrived          = false;
             _autoWalkArrivalAnnounced = false;
             _pathExhaustRecalcs       = 0;
@@ -258,27 +259,27 @@ namespace SO2RAccess
             CancelAutoFly();
             // Before the early return: a new map must never inherit holes.
             _carverPool.DeactivateAll();
-            if (!_isAutoWalking) return;
-            _isAutoWalking         = false;
+            if (!_ctx.IsAutoWalking) return;
+            _ctx.IsAutoWalking         = false;
             _autoWalkArrived       = false;
             _autoWalkIsCounter      = false;
-            _autoWalkIsFishing      = false;
-            _autoWalkCrossing       = CrossingKind.None;
+            _ctx.AutoWalkIsFishing      = false;
+            _ctx.AutoWalkCrossing       = CrossingKind.None;
             _autoWalkDifferentFloor = false;
-            _autoWalkCategoryIndex = 0;
-            _autoWalkTransform     = null;
+            _ctx.AutoWalkCategoryIndex = 0;
+            _ctx.AutoWalkTransform     = null;
             _staticIsAutoWalking = false;
             _staticAutoWalkStickDir = Vector2.zero;
             _staticCameraStickX     = 0f;
             _wmFishCreepActive      = false;
-            _pathCorners                = null;
-            _pathCornerIndex            = 0;
-            _pathRecalcTimer            = 0f;
+            _ctx.PathCorners                = null;
+            _ctx.PathCornerIndex            = 0;
+            _ctx.PathRecalcTimer            = 0f;
             _fieldStuckTimer            = 0f;
             _fieldStuckRecalcAttempted  = false;
             _isAvoidingObstacle         = false;
             _avoidanceAttempt           = 0;
-            _isWorldmap                 = false;
+            _ctx.IsWorldmap                 = false;
             _carveForceRecalcAt         = 0f;
             _carveRefreshTimer          = 0f;
             _carvePeriodicTimer         = 0f;
@@ -321,18 +322,18 @@ namespace SO2RAccess
             _fieldResumePending       = true;
             _fieldResumeBattleSeen    = false;
             _fieldResumeFreeTimer     = 0f;
-            _fieldResumeTarget        = _autoWalkTarget;
-            _fieldResumeLabel         = _autoWalkLabel;
-            _fieldResumeCategoryIndex = _autoWalkCategoryIndex;
-            _fieldResumeTransform     = _autoWalkTransform;
-            _fieldResumeFacePosition  = _autoWalkFacePosition;
+            _fieldResumeTarget        = _ctx.AutoWalkTarget;
+            _fieldResumeLabel         = _ctx.AutoWalkLabel;
+            _fieldResumeCategoryIndex = _ctx.AutoWalkCategoryIndex;
+            _fieldResumeTransform     = _ctx.AutoWalkTransform;
+            _fieldResumeFacePosition  = _ctx.AutoWalkFacePosition;
             _fieldResumeIsCounter     = _autoWalkIsCounter;
-            _fieldResumeIsFishing     = _autoWalkIsFishing;
-            _fieldResumeCrossing      = _autoWalkCrossing;
+            _fieldResumeIsFishing     = _ctx.AutoWalkIsFishing;
+            _fieldResumeCrossing      = _ctx.AutoWalkCrossing;
             try { _fieldResumeMapId = FieldManager.Instance?.currentFieldmapID ?? FieldmapID.INVALID; }
             catch { _fieldResumeMapId = FieldmapID.INVALID; }
             DebugLogger.LogState(
-                $"NAV field: interruption, saving potential resume for '{_autoWalkLabel}'.");
+                $"NAV field: interruption, saving potential resume for '{_ctx.AutoWalkLabel}'.");
         }
 
         /// <summary>Clears a pending field resume without resuming.</summary>
@@ -423,7 +424,7 @@ namespace SO2RAccess
                 catch { _fieldResumeTransform = null; }
             }
 
-            _autoWalkAllowExit = IsExitCategory(_fieldResumeCategoryIndex);
+            _ctx.AutoWalkAllowExit = IsExitCategory(_fieldResumeCategoryIndex);
 
             bool pathFound;
             try
@@ -447,22 +448,22 @@ namespace SO2RAccess
                 return;
             }
 
-            _autoWalkTarget         = target;
-            _autoWalkLabel          = _fieldResumeLabel;
-            _autoWalkTransform      = _fieldResumeTransform;
+            _ctx.AutoWalkTarget         = target;
+            _ctx.AutoWalkLabel          = _fieldResumeLabel;
+            _ctx.AutoWalkTransform      = _fieldResumeTransform;
             _autoWalkIsCounter      = _fieldResumeIsCounter;
-            _autoWalkFacePosition   = _fieldResumeFacePosition;
-            _autoWalkIsFishing      = _fieldResumeIsFishing;
-            _autoWalkCrossing       = _fieldResumeCrossing;
+            _ctx.AutoWalkFacePosition   = _fieldResumeFacePosition;
+            _ctx.AutoWalkIsFishing      = _fieldResumeIsFishing;
+            _ctx.AutoWalkCrossing       = _fieldResumeCrossing;
             _autoWalkDifferentFloor = !IsOnTargetLevel(playerPos.y, target);
-            _autoWalkCategoryIndex  = _fieldResumeCategoryIndex;
-            _isWorldmap             = false;
+            _ctx.AutoWalkCategoryIndex  = _fieldResumeCategoryIndex;
+            _ctx.IsWorldmap             = false;
             ActivateWalk();
             ResetFieldWalkState(playerPos);
             ResetLivelockState();
             _carveRefreshTimer          = CarverRefreshInterval; // first placement at once
 
-            string label = _autoWalkLabel;
+            string label = _ctx.AutoWalkLabel;
             ClearFieldResume();
 
             ScreenReader.Say(Loc.Get("nav_autowalk_resuming", label));
@@ -548,13 +549,13 @@ namespace SO2RAccess
         /// </summary>
         private void StopAutoWalk()
         {
-            _isAutoWalking       = false;
+            _ctx.IsAutoWalking       = false;
             _staticIsAutoWalking = false;
             _staticAutoWalkStickDir = Vector2.zero;
             _staticCameraStickX  = 0f;
             _wmFishCreepActive   = false;
             _isAvoidingObstacle  = false;
-            _pathCorners         = null;
+            _ctx.PathCorners         = null;
             _breadcrumbsAfterExitRefusal = false;
             // The holes around people serve a running walk only; left behind they
             // make targets look unreachable.
@@ -755,7 +756,7 @@ namespace SO2RAccess
             out Vector3[] corners)
         {
             corners = null;
-            if (!_traversal.FindPath(playerPos, targetPos, out var route) || route == null)
+            if (!_ctx.Traversal.FindPath(playerPos, targetPos, out var route) || route == null)
                 return false;
 
             string reason = null;
@@ -803,7 +804,7 @@ namespace SO2RAccess
         {
             try
             {
-                bool complete = TryFindCompletePath(playerPos, targetPos, _navPath);
+                bool complete = TryFindCompletePath(playerPos, targetPos, _ctx.NavPath);
                 if (complete)
                     DebugLogger.LogState(
                         "NAV: NavMesh path is COMPLETE — using direct walk.");
@@ -822,7 +823,7 @@ namespace SO2RAccess
             // World map: connected-region compare for the current travel
             // mode (replaces the old straight-line CalcHeight ocean check,
             // which false-hid chests behind lake fingers).
-            if (_isWorldmap)
+            if (_ctx.IsWorldmap)
                 return WorldmapModeRegionReachable(playerPos, targetPos);
 
             // Two-colour warp maps: active panels are walls (WarpRouting.cs).
@@ -842,7 +843,7 @@ namespace SO2RAccess
             // player has actually walked).
             if (HasCompleteNavMeshPath(playerPos, targetPos))
                 return true;
-            if (UseTraversal() && _traversal.IsReachable(playerPos, targetPos))
+            if (UseTraversal() && _ctx.Traversal.IsReachable(playerPos, targetPos))
                 return true;
             return false;
         }
@@ -855,11 +856,11 @@ namespace SO2RAccess
         private string PathFailKey(bool onWorldmap)
         {
             if (onWorldmap && WorldmapPathfinder.LastGridMissing) return "nav_wm_grid_missing";
-            if (_lastPathBlockedByExit) return "nav_autowalk_route_exits";
-            if (_lastPathBlockedByWarp) return "nav_autowalk_route_warp";
+            if (_ctx.LastPathBlockedByExit) return "nav_autowalk_route_exits";
+            if (_ctx.LastPathBlockedByWarp) return "nav_autowalk_route_warp";
             if (!onWorldmap && AnyColourDoorLocked)
                 return OnlyClosedDoorsShut ? "nav_autowalk_route_closed_door" : "nav_autowalk_route_locked_door";
-            if (_lastPathBlockedByBarrier) return "nav_autowalk_route_barrier";
+            if (_ctx.LastPathBlockedByBarrier) return "nav_autowalk_route_barrier";
             if (onWorldmap && WorldmapPathfinder.LastNoPathWasDisconnected) return "nav_autowalk_no_land_route";
             return "nav_autowalk_unreachable";
         }
@@ -875,7 +876,7 @@ namespace SO2RAccess
         private bool IsCounterInReach(Vector3 playerPos, Vector3 npcPos, out float endGap)
         {
             endGap = -1f;
-            if (_isWorldmap || IsReachable(playerPos, npcPos)) return true;
+            if (_ctx.IsWorldmap || IsReachable(playerPos, npcPos)) return true;
             try
             {
                 if (!SampleNavMeshFloorAware(playerPos, out NavMeshHit playerHit)
@@ -901,7 +902,7 @@ namespace SO2RAccess
 
         /// <summary>
         /// Calculates a NavMesh path from the player to the target and populates
-        /// <see cref="_pathCorners"/> and <see cref="_pathCornerIndex"/>.
+        /// <see cref="_ctx.PathCorners"/> and <see cref="_ctx.PathCornerIndex"/>.
         /// Returns true if a usable path was found.
         /// When <paramref name="allowPartial"/> is true, a partial path is accepted
         /// — the player walks as close as the NavMesh allows (e.g. to a counter).
@@ -918,14 +919,14 @@ namespace SO2RAccess
             bool skipComfortTier = false)
         {
             if (TryStayOnStretch(playerPos, targetPos)) return true; // ScannedRoute.cs
-            _lastPathUnverified = false;
-            _lastPathEndsOverLedge = false;
+            _ctx.LastPathUnverified = false;
+            _ctx.LastPathEndsOverLedge = false;
             bool ok = CalculateAndStorePathCore(playerPos, targetPos, allowPartial,
                 isCounter, skipComfortTier);
             if (ok)
             {
                 // A walk that only now has to leave the proven way says so.
-                if (_lastPathUnverified && _isAutoWalking && !_unverifiedSpoken)
+                if (_ctx.LastPathUnverified && _ctx.IsAutoWalking && !_unverifiedSpoken)
                 {
                     _unverifiedSpoken = true;
                     ScreenReader.Say(Loc.Get("nav_guide_unverified_switch"), interrupt: false);
@@ -937,7 +938,7 @@ namespace SO2RAccess
             // found, the carved holes may have sealed the only lane. Retry once on the
             // un-carved mesh so NPC-aware pathing can never make a reachable target
             // unreachable — worst case equals the pre-carving behavior.
-            if (!_isWorldmap && _carverPool.ActiveCount > 0 && !_carverPool.Suppressed)
+            if (!_ctx.IsWorldmap && _carverPool.ActiveCount > 0 && !_carverPool.Suppressed)
             {
                 _carverPool.Suppress(true);
                 try
@@ -954,7 +955,7 @@ namespace SO2RAccess
 
             // Last resort for a walk: every NavMesh route leaves the area
             // (NavigationHandler.ExitBarrier.cs).
-            if (!_isWorldmap && _breadcrumbsAfterExitRefusal && _lastPathBlockedByExit)
+            if (!_ctx.IsWorldmap && _breadcrumbsAfterExitRefusal && _ctx.LastPathBlockedByExit)
                 return TryBreadcrumbsAfterExitRefusal(playerPos, targetPos, isCounter);
             return false;
         }
@@ -968,7 +969,7 @@ namespace SO2RAccess
             bool skipComfortTier = false)
         {
             // World map has no NavMesh — use the game's A* pathfinder instead.
-            if (_isWorldmap)
+            if (_ctx.IsWorldmap)
                 return WorldmapCalculateAndStorePath(playerPos, targetPos,
                     skipComfortTier: skipComfortTier);
 
@@ -989,12 +990,12 @@ namespace SO2RAccess
             Vector3[] corners;
             bool fromTraversal = false;
             int unverifiedFrom = -1;
-            _lastPathBlockedByExit = false;
-            _lastPathBlockedByWarp = false;
-            _lastPathBlockedByBarrier = false;
+            _ctx.LastPathBlockedByExit = false;
+            _ctx.LastPathBlockedByWarp = false;
+            _ctx.LastPathBlockedByBarrier = false;
             _pathBentAroundChests = false;
-            _lastPathWasPartial = false;
-            _lastPathFromTraversal = false;
+            _ctx.LastPathWasPartial = false;
+            _ctx.LastPathFromTraversal = false;
 
             // Flower-bridge map, target on another island: over the fewest
             // bridges (FlowerRouting.cs). Same island: the NavMesh below, which
@@ -1019,9 +1020,9 @@ namespace SO2RAccess
             }
             // 1. A COMPLETE NavMesh path (towns / connected areas) — smooth and
             //    reliable. Probe around the player to beat NavMesh fragmentation.
-            else if (TryFindCompletePath(playerPos, targetPos, _navPath))
+            else if (TryFindCompletePath(playerPos, targetPos, _ctx.NavPath))
             {
-                corners = CopyCorners(_navPath);
+                corners = CopyCorners(_ctx.NavPath);
                 // 1b. A complete NavMesh path that runs through a wall face is a
                 //     NavMesh that lies about this map (Krosse event copy,
                 //     2026-09-23: its only link to the inn went through a closed
@@ -1045,7 +1046,7 @@ namespace SO2RAccess
                 {
                     corners = rightFloor;
                     fromTraversal = walked;
-                    _lastPathUnverified = !walked;
+                    _ctx.LastPathUnverified = !walked;
                 }
             }
             // 2. A recorded traversal route (dungeons the player has walked). The
@@ -1054,7 +1055,7 @@ namespace SO2RAccess
             //    otherwise route over recorded paths that don't stop at the counter
             //    front — it must use the partial NavMesh path below instead.
             else if (!isCounter && UseTraversal() &&
-                     _traversal.FindPath(playerPos, targetPos, out var tc) && tc != null
+                     _ctx.Traversal.FindPath(playerPos, targetPos, out var tc) && tc != null
                      && !BreadcrumbsEndBehindLockedDoor(tc, playerPos, targetPos))
             {
                 corners = tc;
@@ -1063,14 +1064,14 @@ namespace SO2RAccess
                 //     route stays when the scan finds nothing better.
                 if (EndsOverLedge(tc))
                 {
-                    _lastPathEndsOverLedge = true;
+                    _ctx.LastPathEndsOverLedge = true;
                     DebugLogger.LogState("NAV: the breadcrumb route ends on a ledge above the target.");
                     if (TryScannedRoute(playerPos, targetPos, out var overLedge, out unverifiedFrom))
                     {
                         corners = overLedge;
                         fromTraversal = false;
-                        _lastPathEndsOverLedge = false;
-                        _lastPathUnverified = true;
+                        _ctx.LastPathEndsOverLedge = false;
+                        _ctx.LastPathUnverified = true;
                     }
                 }
             }
@@ -1083,11 +1084,11 @@ namespace SO2RAccess
                     && SampleNavMeshFloorAware(targetPos, out NavMeshHit targetHit))
                 {
                     NavMesh.CalculatePath(playerHit.position, targetHit.position,
-                        NavMesh.AllAreas, _navPath);
-                    if (_navPath.status != NavMeshPathStatus.PathInvalid)
+                        NavMesh.AllAreas, _ctx.NavPath);
+                    if (_ctx.NavPath.status != NavMeshPathStatus.PathInvalid)
                     {
-                        corners = CopyCorners(_navPath);
-                        _lastPathWasPartial = _navPath.status == NavMeshPathStatus.PathPartial;
+                        corners = CopyCorners(_ctx.NavPath);
+                        _ctx.LastPathWasPartial = _ctx.NavPath.status == NavMeshPathStatus.PathPartial;
                     }
                 }
                 // 4. No proven way at all: a scanned stretch may fill the gap.
@@ -1095,24 +1096,24 @@ namespace SO2RAccess
                     && TryScannedRoute(playerPos, targetPos, out var scanned, out unverifiedFrom))
                 {
                     corners = scanned;
-                    _lastPathWasPartial = false;
-                    _lastPathUnverified = true;
+                    _ctx.LastPathWasPartial = false;
+                    _ctx.LastPathUnverified = true;
                 }
                 if (corners == null) return false;
             }
 
             // The NavMesh does not know the chests (ChestDetour.cs). Recorded routes
             // were walked with the chests in place.
-            if (!fromTraversal && !_lastPathUnverified)
+            if (!fromTraversal && !_ctx.LastPathUnverified)
                 corners = AroundChests(corners, targetPos);
 
             // Hard map-exit barrier. NavMesh paths are tested whole; recorded
             // routes only on their unwalked final leg to the target.
-            if (!_autoWalkAllowExit && (fromTraversal
+            if (!_ctx.AutoWalkAllowExit && (fromTraversal
                     ? TraversalEndCrossesMapExit(corners, playerPos)
                     : PathCrossesMapExit(corners)))
             {
-                _lastPathBlockedByExit = true;
+                _ctx.LastPathBlockedByExit = true;
                 DebugLogger.LogState(
                     "NAV: path rejected — it would cross a map exit.");
                 return false;
@@ -1121,7 +1122,7 @@ namespace SO2RAccess
             // Hard active-warp-panel barrier: stepping on one warps the player away.
             if (PathCrossesActiveWarp(corners, targetPos, out Vector3 warpPanel))
             {
-                _lastPathBlockedByWarp = true;
+                _ctx.LastPathBlockedByWarp = true;
                 DebugLogger.LogState(
                     $"NAV: path rejected — it would step on the active warp panel at " +
                     $"({warpPanel.x:F1},{warpPanel.z:F1}).");
@@ -1132,7 +1133,7 @@ namespace SO2RAccess
             // and a recorded route may have been walked while one stood open.
             if (PathCrossesClosedBarrier(corners, out string barrierName))
             {
-                _lastPathBlockedByBarrier = true;
+                _ctx.LastPathBlockedByBarrier = true;
                 DebugLogger.LogState(
                     $"NAV: path rejected — it would run through the closed barrier '{barrierName}'.");
                 return false;
@@ -1151,22 +1152,22 @@ namespace SO2RAccess
         private bool StoreRouteVia(Vector3 playerPos, Vector3 via, Vector3 end, bool allowPartial)
         {
             if (!CalculateAndStorePathCore(playerPos, via, allowPartial)) return false;
-            var corners = new Vector3[_pathCorners.Length + 1];
-            Array.Copy(_pathCorners, corners, _pathCorners.Length);
+            var corners = new Vector3[_ctx.PathCorners.Length + 1];
+            Array.Copy(_ctx.PathCorners, corners, _ctx.PathCorners.Length);
             corners[corners.Length - 1] = end;
-            _pathCorners = corners;
-            _pathTargetAtCalc = end;
+            _ctx.PathCorners = corners;
+            _ctx.PathTargetAtCalc = end;
             return true;
         }
 
         /// <summary>Makes an accepted field route the current path.</summary>
         private void StorePath(Vector3[] corners, Vector3 targetPos, bool fromTraversal)
         {
-            _pathCorners = corners;
-            _pathCornerIndex = corners.Length > 1 ? 1 : 0;
-            _pathRecalcTimer = 0f;
-            _pathTargetAtCalc = targetPos;
-            _lastPathFromTraversal = fromTraversal;
+            _ctx.PathCorners = corners;
+            _ctx.PathCornerIndex = corners.Length > 1 ? 1 : 0;
+            _ctx.PathRecalcTimer = 0f;
+            _ctx.PathTargetAtCalc = targetPos;
+            _ctx.LastPathFromTraversal = fromTraversal;
 
             TrackPathStability(corners);
             LogPath(corners);
@@ -1199,7 +1200,7 @@ namespace SO2RAccess
         /// </summary>
         private void TrackPathStability(Vector3[] corners)
         {
-            if (_isWorldmap) return;
+            if (_ctx.IsWorldmap) return;
 
             Vector3 dir = Vector3.zero;
             if (corners != null && corners.Length >= 2)
@@ -1231,8 +1232,8 @@ namespace SO2RAccess
             bool people = IsBlockedByPersonAhead(playerPos);
             ScreenReader.Say(Loc.Get(
                 people ? "nav_autowalk_blocked_people" : "nav_autowalk_stuck",
-                _autoWalkLabel));
-            DebugLogger.LogState($"NAV give-up: blockedByPeople={people} label='{_autoWalkLabel}'.");
+                _ctx.AutoWalkLabel));
+            DebugLogger.LogState($"NAV give-up: blockedByPeople={people} label='{_ctx.AutoWalkLabel}'.");
             LogBlockerProbe(playerPos);
         }
 
@@ -1245,9 +1246,9 @@ namespace SO2RAccess
         private void LogBlockerProbe(Vector3 playerPos)
         {
             if (!Main.DebugMode) return;
-            Vector3 heading = _pathCorners != null && _pathCornerIndex < _pathCorners.Length
-                ? _pathCorners[_pathCornerIndex] - playerPos
-                : _autoWalkTarget - playerPos;
+            Vector3 heading = _ctx.PathCorners != null && _ctx.PathCornerIndex < _ctx.PathCorners.Length
+                ? _ctx.PathCorners[_ctx.PathCornerIndex] - playerPos
+                : _ctx.AutoWalkTarget - playerPos;
             heading.y = 0f;
             if (heading.sqrMagnitude < 0.001f) heading = Vector3.forward;
             try
@@ -1277,7 +1278,7 @@ namespace SO2RAccess
         {
             try
             {
-                Vector3 dir = _autoWalkTarget - playerPos;
+                Vector3 dir = _ctx.AutoWalkTarget - playerPos;
                 dir.y = 0f;
                 if (dir.sqrMagnitude < 1e-4f) return false;
                 dir.Normalize();
@@ -1348,8 +1349,8 @@ namespace SO2RAccess
                 // Own horizontal distance to the target — the loop's targetDist is
                 // float.MaxValue for different-floor targets, which would neuter the
                 // best-approach guard, so compute it here (XZ works on any floor).
-                float ddx = _autoWalkTarget.x - playerPos.x;
-                float ddz = _autoWalkTarget.z - playerPos.z;
+                float ddx = _ctx.AutoWalkTarget.x - playerPos.x;
+                float ddz = _ctx.AutoWalkTarget.z - playerPos.z;
                 float targetDist = Mathf.Sqrt(ddx * ddx + ddz * ddz);
 
                 // Detours legitimately change direction — never count those as reversals.
@@ -1391,9 +1392,9 @@ namespace SO2RAccess
                     // player would wander off around it). A direct 2-point path presses the
                     // player into the blockers; the game's own collision stops them there and
                     // the wedge/timeout give-up fires with the blocker right ahead.
-                    _pathCorners = new[] { playerPos, _autoWalkTarget };
-                    _pathCornerIndex = 1;
-                    _pathRecalcTimer = 0f;
+                    _ctx.PathCorners = new[] { playerPos, _ctx.AutoWalkTarget };
+                    _ctx.PathCornerIndex = 1;
+                    _ctx.PathRecalcTimer = 0f;
                     // fall through and walk the committed straight-line route this frame.
                 }
             }
@@ -1426,7 +1427,7 @@ namespace SO2RAccess
         /// </summary>
         private void UpdateFieldCarvers(Vector3 playerPos)
         {
-            if (_isWorldmap || !ModSettings.NpcAwarePathfindingEnabled)
+            if (_ctx.IsWorldmap || !ModSettings.NpcAwarePathfindingEnabled)
             {
                 if (_carverPool.ActiveCount > 0) _carverPool.DeactivateAll();
                 return;
@@ -1472,7 +1473,7 @@ namespace SO2RAccess
                     float dSq = (p - playerPos).sqrMagnitude;
                     if (dSq > bandSq) continue;
                     // Don't carve the goal NPC (or anything sitting right on it).
-                    if ((p - _autoWalkTarget).sqrMagnitude < 1.0f) continue;
+                    if ((p - _ctx.AutoWalkTarget).sqrMagnitude < 1.0f) continue;
 
                     cand.Add((p, dSq));
                 }
@@ -1502,13 +1503,13 @@ namespace SO2RAccess
 
             // Determine the direction we were heading toward.
             Vector3 headingDir;
-            if (_pathCorners != null && _pathCornerIndex < _pathCorners.Length)
+            if (_ctx.PathCorners != null && _ctx.PathCornerIndex < _ctx.PathCorners.Length)
             {
-                headingDir = _pathCorners[_pathCornerIndex] - playerPos;
+                headingDir = _ctx.PathCorners[_ctx.PathCornerIndex] - playerPos;
             }
             else
             {
-                headingDir = _autoWalkTarget - playerPos;
+                headingDir = _ctx.AutoWalkTarget - playerPos;
             }
             headingDir.y = 0f;
             if (headingDir.sqrMagnitude < 0.001f)
@@ -1518,7 +1519,7 @@ namespace SO2RAccess
             // Snap the target onto NavMesh so CalculatePath can find it.
             // Without this, different-floor targets (Y far from NavMesh surface)
             // cause PathInvalid for every candidate, making detours always fail.
-            if (!SampleNavMeshFloorAware(_autoWalkTarget, out NavMeshHit targetHit))
+            if (!SampleNavMeshFloorAware(_ctx.AutoWalkTarget, out NavMeshHit targetHit))
             {
                 DebugLogger.LogState("NAV obstacle avoidance: target not on NavMesh.");
                 return false;
@@ -1565,10 +1566,10 @@ namespace SO2RAccess
                         continue;
 
                     // Verify a path exists from the detour point to the destination.
-                    NavMesh.CalculatePath(hit.position, navTarget, NavMesh.AllAreas, _navPath);
-                    if (_navPath.status == NavMeshPathStatus.PathInvalid)
+                    NavMesh.CalculatePath(hit.position, navTarget, NavMesh.AllAreas, _ctx.NavPath);
+                    if (_ctx.NavPath.status == NavMeshPathStatus.PathInvalid)
                         continue;
-                    if (_navPath.status == NavMeshPathStatus.PathPartial
+                    if (_ctx.NavPath.status == NavMeshPathStatus.PathPartial
                         && !_autoWalkIsCounter && !_autoWalkDifferentFloor)
                         continue;
 

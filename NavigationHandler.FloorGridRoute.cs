@@ -62,7 +62,7 @@ namespace SO2RAccess
         /// <summary>
         /// A floor-grid route from the player to a target, honouring the map-exit
         /// barrier like every other route. Used only when breadcrumbs and the
-        /// NavMesh have no answer. Sets <see cref="_lastPathBlockedByExit"/> when
+        /// NavMesh have no answer. Sets <see cref="_ctx.LastPathBlockedByExit"/> when
         /// the only grid route would leave the map.
         /// </summary>
         private bool TryFloorGridRoute(Vector3 playerPos, Vector3 target,
@@ -78,9 +78,9 @@ namespace SO2RAccess
                 DebugLogger.LogState("NAV floor grid: no route (no node under an end, or different components).");
                 return false;
             }
-            if (!_autoWalkAllowExit && PathCrossesMapExit(corners))
+            if (!_ctx.AutoWalkAllowExit && PathCrossesMapExit(corners))
             {
-                _lastPathBlockedByExit = true;
+                _ctx.LastPathBlockedByExit = true;
                 DebugLogger.LogState("NAV floor grid: route rejected — it would cross a map exit.");
                 corners = null;
                 return false;

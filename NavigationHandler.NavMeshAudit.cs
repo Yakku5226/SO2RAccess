@@ -31,14 +31,14 @@ namespace SO2RAccess
         public void RunNavMeshAudit(Vector3 playerPos)
         {
             const string tag = "[SO2RAccess] [NAVMESHAUDIT]";
-            if (_isWorldmap || _traversal == null || !_traversal.HasData)
+            if (_ctx.IsWorldmap || _ctx.Traversal == null || !_ctx.Traversal.HasData)
             {
                 MelonLogger.Msg($"{tag} no breadcrumbs on this map — nothing to compare.");
                 return;
             }
 
             float startMs = Time.realtimeSinceStartup * 1000f;
-            var nodes = _traversal.Nodes;
+            var nodes = _ctx.Traversal.Nodes;
             var onMesh = new Vector3?[nodes.Count];
             int misses = 0, listed = 0;
             for (int i = 0; i < nodes.Count; i++)
@@ -55,11 +55,11 @@ namespace SO2RAccess
             }
 
             var drops = new HashSet<(int, int)>();
-            foreach (var (hi, lo) in _traversal.OneWayDrops) drops.Add((hi, lo));
+            foreach (var (hi, lo) in _ctx.Traversal.OneWayDrops) drops.Add((hi, lo));
             var seen = new HashSet<(int, int)>();
             int judged = 0, cuts = 0, unjudged = 0, skippedDrops = 0;
             listed = 0;
-            foreach (var (a, b) in _traversal.Edges)
+            foreach (var (a, b) in _ctx.Traversal.Edges)
             {
                 var key = a < b ? (a, b) : (b, a);
                 if (!seen.Add(key)) continue;

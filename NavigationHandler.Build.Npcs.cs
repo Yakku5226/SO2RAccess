@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -21,8 +22,8 @@ namespace SO2RAccess
         /// </summary>
         private void BuildNpcs(Vector3 playerPos, FieldmapID mapID)
         {
-            _categories[CAT_NPC].Clear();
-            _categories[CAT_EVENT].Clear(); // PA NPCs go here; BuildEvents appends later
+            _ctx.Categories[CAT_NPC].Clear();
+            _ctx.Categories[CAT_EVENT].Clear(); // PA NPCs go here; BuildEvents appends later
 
             var npcParams = TryGetNpcParams(mapID);
             DebugLogger.LogState(
@@ -210,10 +211,10 @@ namespace SO2RAccess
             SortAndFilterUnreachable(paItems, playerPos);
             SortAndFilterUnreachable(eventNpcItems, playerPos);
 
-            _categories[CAT_NPC].AddRange(npcItems);
-            _categories[CAT_INTERACTABLE].AddRange(interactItems);
-            _categories[CAT_EVENT].AddRange(paItems);
-            _categories[CAT_EVENT].AddRange(eventNpcItems);
+            _ctx.Categories[CAT_NPC].AddRange(npcItems);
+            _ctx.Categories[CAT_INTERACTABLE].AddRange(interactItems);
+            _ctx.Categories[CAT_EVENT].AddRange(paItems);
+            _ctx.Categories[CAT_EVENT].AddRange(eventNpcItems);
         }
 
         /// <summary>

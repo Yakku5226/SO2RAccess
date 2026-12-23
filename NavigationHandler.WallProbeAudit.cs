@@ -42,16 +42,16 @@ namespace SO2RAccess
         /// </summary>
         public void RunWallProbeAudit(Vector3 playerPos)
         {
-            if (!_traversal.HasData)
+            if (!_ctx.Traversal.HasData)
             {
                 MelonLogger.Msg("[SO2RAccess] [WALLAUDIT] no breadcrumbs on this map — nothing to audit.");
                 return;
             }
 
             var drops = new HashSet<(int, int)>();
-            foreach (var (hi, lo) in _traversal.OneWayDrops) drops.Add((hi, lo));
+            foreach (var (hi, lo) in _ctx.Traversal.OneWayDrops) drops.Add((hi, lo));
 
-            RunWallProbeAuditCore("WALLAUDIT", _traversal.Nodes, _traversal.Edges, drops,
+            RunWallProbeAuditCore("WALLAUDIT", _ctx.Traversal.Nodes, _ctx.Traversal.Edges, drops,
                 (_, _) => WallProbe.Field, skipSteep: true, WallProbe.Field);
         }
 
@@ -64,7 +64,7 @@ namespace SO2RAccess
         /// </summary>
         public void RunWorldmapWallProbeAudit(Vector3 playerPos)
         {
-            if (_wmTrail.EdgeCount == 0)
+            if (_ctx.WorldmapTrail.EdgeCount == 0)
             {
                 MelonLogger.Msg("[SO2RAccess] [WMWALLAUDIT] no trail recorded yet — walk around in debug mode first.");
                 ScreenReader.Say(Loc.Get("debug_wmwallaudit_no_trail"), false);
@@ -74,10 +74,10 @@ namespace SO2RAccess
             var foot = WallProbe.Worldmap(WallProbe.WorldmapMaskFor(WorldmapTravelMode.Foot));
             var bunny = WallProbe.Worldmap(WallProbe.WorldmapMaskFor(WorldmapTravelMode.Bunny));
             MelonLogger.Msg($"[SO2RAccess] [WMWALLAUDIT] profiles: foot {foot}, bunny {bunny}; " +
-                            $"{_wmTrail.Nodes.Count} nodes, {_wmTrail.EdgeCount} edges.");
+                            $"{_ctx.WorldmapTrail.Nodes.Count} nodes, {_ctx.WorldmapTrail.EdgeCount} edges.");
 
-            RunWallProbeAuditCore("WMWALLAUDIT", _wmTrail.Nodes, _wmTrail.Edges, new HashSet<(int, int)>(),
-                (a, _) => _wmTrail.ModeOf(a) == WorldmapTravelMode.Bunny ? bunny : foot,
+            RunWallProbeAuditCore("WMWALLAUDIT", _ctx.WorldmapTrail.Nodes, _ctx.WorldmapTrail.Edges, new HashSet<(int, int)>(),
+                (a, _) => _ctx.WorldmapTrail.ModeOf(a) == WorldmapTravelMode.Bunny ? bunny : foot,
                 skipSteep: false, foot);
         }
 

@@ -2,6 +2,7 @@ using Il2CppGame;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -89,7 +90,7 @@ namespace SO2RAccess
             NumberDuplicateLabels(items, "nav_climb",      "nav_climb_n");
 
             SortAndFilterUnreachable(items, playerPos);
-            _categories[CAT_STAIRS].AddRange(items);
+            _ctx.Categories[CAT_STAIRS].AddRange(items);
         }
 
         /// <summary>

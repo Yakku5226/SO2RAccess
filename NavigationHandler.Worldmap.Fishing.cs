@@ -197,7 +197,7 @@ namespace SO2RAccess
                 return;
             }
 
-            float toStand = HorizontalDistance(playerPos, _autoWalkTarget);
+            float toStand = HorizontalDistance(playerPos, _ctx.AutoWalkTarget);
             float crept = HorizontalDistance(playerPos, _wmFishCreepStart);
             if (toStand <= WmFishStandTolerance || crept >= WmFishCreepMaxDist
                 || Time.time >= _wmFishCreepDeadline)
@@ -206,7 +206,7 @@ namespace SO2RAccess
                 return;
             }
 
-            CreepToward(_autoWalkTarget, playerPos);
+            CreepToward(_ctx.AutoWalkTarget, playerPos);
         }
 
         /// <summary>
@@ -246,7 +246,7 @@ namespace SO2RAccess
             _wmFishStillUntil = Time.time + WmFishBubbleWaitSeconds;
             DebugLogger.LogState(
                 $"NAV WM fishing: player check TRUE at ({playerPos.x:F1},{playerPos.y:F1},{playerPos.z:F1}), " +
-                $"{HorizontalDistance(playerPos, _autoWalkTarget):F1} m from the stand — standing still for the bubble.");
+                $"{HorizontalDistance(playerPos, _ctx.AutoWalkTarget):F1} m from the stand — standing still for the bubble.");
             ReleaseStick();
             return true;
         }
@@ -279,7 +279,7 @@ namespace SO2RAccess
         /// <summary>Step two: from the stand on toward the baked water point.</summary>
         private void BeginWaterCreep(FieldPlayer player, Vector3 playerPos, float toStand, float crept)
         {
-            if (!_autoWalkFacePosition.HasValue)
+            if (!_ctx.AutoWalkFacePosition.HasValue)
             {
                 // No water point to aim at (should not happen for a baked stand): hold as before.
                 BeginBubbleHold(player, playerPos, "no water point to creep toward");
@@ -287,11 +287,11 @@ namespace SO2RAccess
             }
             // Fixed bearing stand -> water: aiming at the point itself turns
             // arbitrary once the player gets close to it.
-            Vector3 bearing = _autoWalkFacePosition.Value - _autoWalkTarget;
+            Vector3 bearing = _ctx.AutoWalkFacePosition.Value - _ctx.AutoWalkTarget;
             bearing.y = 0f;
             if (bearing.sqrMagnitude < 0.01f)
             {
-                bearing = _autoWalkFacePosition.Value - playerPos;
+                bearing = _ctx.AutoWalkFacePosition.Value - playerPos;
                 bearing.y = 0f;
             }
             // A real bubble seen near this stand before beats the baked bearing.
@@ -327,7 +327,7 @@ namespace SO2RAccess
         /// <summary>One frame of the water creep: stop at a stall (the edge), the distance cap or the deadline.</summary>
         private void UpdateWaterCreep(FieldPlayer player, Vector3 playerPos)
         {
-            float fromStand = HorizontalDistance(playerPos, _autoWalkTarget);
+            float fromStand = HorizontalDistance(playerPos, _ctx.AutoWalkTarget);
             // The baked water point is NOT a stop: on a shore without an edge the bubble
             // zone can lie past it. The fixed bearing keeps the aim steady while crossing
             // it; the player check (UpdateStandStill) ends the creep where fishing works.
@@ -380,7 +380,7 @@ namespace SO2RAccess
         {
             // After a water creep the fixed stand -> water bearing is the base; the
             // "no water point" path (no creep ran) falls back to the facing.
-            _wmFishFanBase = _autoWalkFacePosition.HasValue && _wmFishWaterBearing.sqrMagnitude > 0.5f
+            _wmFishFanBase = _ctx.AutoWalkFacePosition.HasValue && _wmFishWaterBearing.sqrMagnitude > 0.5f
                 ? _wmFishWaterBearing
                 : player.transform.forward;
             _wmFishFanStep   = 0;

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 using static SO2RAccess.FlatGeometry;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -13,19 +14,6 @@ namespace SO2RAccess
     public partial class NavigationHandler
     {
         #region Crossings
-
-        /// <summary>How a crossing is used once the player is there.</summary>
-        private enum CrossingKind
-        {
-            /// <summary>Not a crossing.</summary>
-            None,
-
-            /// <summary>Stepping onto the spot starts it (an event trigger on the floor).</summary>
-            WalkIn,
-
-            /// <summary>Somebody takes the party across when spoken to.</summary>
-            Talk,
-        }
 
         /// <summary>
         /// The known crossings, by the map they start on and the exact name of the
@@ -49,9 +37,6 @@ namespace SO2RAccess
 
         /// <summary>Arrival radius (m) on a walk-in crossing: the normal radius would stop outside the trigger.</summary>
         private const float CrossingArrivalRadius = 0.4f;
-
-        /// <summary>How the target of the current auto-walk is used, when it is a crossing.</summary>
-        private CrossingKind _autoWalkCrossing;
 
         /// <summary>
         /// Adds this map's crossings to the Exits category. A crossing is listed
@@ -95,8 +80,8 @@ namespace SO2RAccess
             if (items.Count == 0) return;
 
             SortAndFilterUnreachable(items, playerPos, keepUnreachable: true);
-            _categories[CAT_EXIT].AddRange(items);
-            _categories[CAT_EXIT].Sort((a, b) => a.Distance.CompareTo(b.Distance));
+            _ctx.Categories[CAT_EXIT].AddRange(items);
+            _ctx.Categories[CAT_EXIT].Sort((a, b) => a.Distance.CompareTo(b.Distance));
         }
 
         /// <summary>Position of the person who takes the party across, or null when not in the scene.</summary>

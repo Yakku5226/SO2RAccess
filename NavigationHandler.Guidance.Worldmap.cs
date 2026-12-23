@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using static SO2RAccess.FlatGeometry;
 using static SO2RAccess.Compass;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -219,7 +220,7 @@ namespace SO2RAccess
         private bool ResumeWorldmapGuidance(Vector3 playerPos, Vector3 target, string label,
             Transform liveTransform, int categoryIndex, WorldmapGuideResume resume)
         {
-            _isWorldmap       = true; // the planner reads it
+            _ctx.IsWorldmap       = true; // the planner reads it
             _guideWmCentre    = resume.Centre;
             _guideWmFace      = resume.Face;
             _guideWmLocality  = resume.Locality;

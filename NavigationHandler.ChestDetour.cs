@@ -99,7 +99,7 @@ namespace SO2RAccess
         private bool BreaksRouteRule(Vector3[] corners, Vector3 targetPos, out string rule)
         {
             rule = null;
-            if (!_autoWalkAllowExit && PathCrossesMapExit(corners)) rule = "would cross a map exit";
+            if (!_ctx.AutoWalkAllowExit && PathCrossesMapExit(corners)) rule = "would cross a map exit";
             else if (PathCrossesActiveWarp(corners, targetPos, out _)) rule = "would step on an active warp panel";
             else if (PathCrossesClosedBarrier(corners, out string barrier)) rule = $"would run through barrier '{barrier}'";
             else if (NavMeshPathCrossesWall(corners, out string blocker)) rule = $"crosses {blocker}";

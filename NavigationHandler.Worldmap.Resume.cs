@@ -1,6 +1,7 @@
 using Il2CppGame;
 using System;
 using UnityEngine;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -53,19 +54,19 @@ namespace SO2RAccess
             _wmResumeBattleSeen =
                 Time.time - _wmLastBattleResumeTime < WmResumeCarryWindow;
             _wmResumeFreeTimer = 0f;
-            _wmResumeTarget = _autoWalkTarget;
+            _wmResumeTarget = _ctx.AutoWalkTarget;
             _wmResumeMapId = FieldManager.Instance?.WorldmapID ?? default;
-            _wmResumeLabel = _autoWalkLabel;
-            _wmResumeCategoryIndex = _autoWalkCategoryIndex;
-            _wmResumeTransform = _autoWalkTransform;
+            _wmResumeLabel = _ctx.AutoWalkLabel;
+            _wmResumeCategoryIndex = _ctx.AutoWalkCategoryIndex;
+            _wmResumeTransform = _ctx.AutoWalkTransform;
             // Fishing identity too — CancelAutoWalk clears both, and without
             // them the resumed walk skips the bubble-confirmed arrival
             // (false "Arrived").
-            _wmResumeIsFishing = _autoWalkIsFishing;
-            _wmResumeFacePosition = _autoWalkFacePosition;
+            _wmResumeIsFishing = _ctx.AutoWalkIsFishing;
+            _wmResumeFacePosition = _ctx.AutoWalkFacePosition;
             // Blocked positions are kept across battles on purpose.
             DebugLogger.LogState(
-                $"NAV worldmap: interrupted, saving resume for '{_autoWalkLabel}'" +
+                $"NAV worldmap: interrupted, saving resume for '{_ctx.AutoWalkLabel}'" +
                 (_wmResumeBattleSeen ? " (within the post-battle carry window)." : "."));
             CancelAutoWalk();
         }
@@ -167,25 +168,25 @@ namespace SO2RAccess
             DebugLogger.LogState(
                 $"NAV worldmap: resuming auto-walk to '{_wmResumeLabel}'.");
 
-            _autoWalkTarget = _wmResumeTarget;
-            _autoWalkLabel = _wmResumeLabel;
-            _autoWalkCategoryIndex = _wmResumeCategoryIndex;
-            _autoWalkTransform = _wmResumeTransform;
-            _autoWalkIsFishing = _wmResumeIsFishing;
-            _autoWalkFacePosition = _wmResumeFacePosition;
-            _isWorldmap = true;
+            _ctx.AutoWalkTarget = _wmResumeTarget;
+            _ctx.AutoWalkLabel = _wmResumeLabel;
+            _ctx.AutoWalkCategoryIndex = _wmResumeCategoryIndex;
+            _ctx.AutoWalkTransform = _wmResumeTransform;
+            _ctx.AutoWalkIsFishing = _wmResumeIsFishing;
+            _ctx.AutoWalkFacePosition = _wmResumeFacePosition;
+            _ctx.IsWorldmap = true;
             ClearWorldmapResume();
             _wmLastBattleResumeTime = Time.time;
 
             // Update target from live transform if available.
-            if (_autoWalkTransform != null)
-                _autoWalkTarget = _autoWalkTransform.position;
+            if (_ctx.AutoWalkTransform != null)
+                _ctx.AutoWalkTarget = _ctx.AutoWalkTransform.position;
 
             // Resume goal: locations re-plan to the stored ring point (the
             // entrance), NOT the town-centre symbol — a centre-aimed resume
             // always collapses to a wall-hugging floor route (2026-07-10).
-            Vector3 resumeGoal = _autoWalkCategoryIndex == CAT_LOCATION
-                ? _wmPathGoal : _autoWalkTarget;
+            Vector3 resumeGoal = _ctx.AutoWalkCategoryIndex == CAT_LOCATION
+                ? _wmPathGoal : _ctx.AutoWalkTarget;
 
             var player = fm.GetControlPlayer();
             if (player == null)
@@ -202,9 +203,9 @@ namespace SO2RAccess
             {
                 // Post-battle position has no route to the target (e.g. pushed
                 // into a sealed pocket). Announce instead of walking blind.
-                ScreenReader.Say(Loc.Get(PathFailKey(true), _autoWalkLabel));
+                ScreenReader.Say(Loc.Get(PathFailKey(true), _ctx.AutoWalkLabel));
                 DebugLogger.LogState(
-                    $"NAV resume: no path to '{_autoWalkLabel}' after battle — resume abandoned.");
+                    $"NAV resume: no path to '{_ctx.AutoWalkLabel}' after battle — resume abandoned.");
                 return;
             }
 
@@ -214,9 +215,9 @@ namespace SO2RAccess
             _wmDiagTimer = 0f;
             // _wmBlockedPositions is kept so the walk remembers previously stuck
             // areas; planning the route has reset _wmRecalcCount.
-            ScreenReader.Say(Loc.Get("nav_autowalk_resuming", _autoWalkLabel));
+            ScreenReader.Say(Loc.Get("nav_autowalk_resuming", _ctx.AutoWalkLabel));
             DebugLogger.LogState(
-                $"NAV auto-walk resumed. target={_autoWalkLabel} " +
+                $"NAV auto-walk resumed. target={_ctx.AutoWalkLabel} " +
                 $"waypoints={_wmPathWaypoints?.Length ?? 0}");
         }
     }

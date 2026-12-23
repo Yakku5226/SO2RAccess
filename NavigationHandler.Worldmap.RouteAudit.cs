@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using static SO2RAccess.FlatGeometry;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -69,7 +70,7 @@ namespace SO2RAccess
             // Same list build the nav menu uses (logs its own [WMReach] lines).
             BuildWorldmapLocations(playerPos, fm.WorldmapID);
             EnsureWmMapjumpCache("route audit");
-            var locations = _categories[CAT_LOCATION];
+            var locations = _ctx.Categories[CAT_LOCATION];
             sb.AppendLine($"[RouteAudit] {locations.Count} locations to audit; " +
                 $"{_wmMapjumpCache.Count} map jumps for the gate pinch rule.");
             MelonLogger.Msg(sb.ToString());

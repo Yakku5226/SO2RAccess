@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using static SO2RAccess.FlatGeometry;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -90,7 +91,7 @@ namespace SO2RAccess
             }
 
             string targetNote = "item position";
-            if (_currentCategoryIndex == CAT_LOCATION
+            if (_ctx.CategoryIndex == CAT_LOCATION
                 && TryFindLandingSpot(target, out Vector3 landing, out string spotNote))
             {
                 target = landing;
@@ -129,7 +130,7 @@ namespace SO2RAccess
         /// <summary>Closes the overlay the way a walk start does, without touching walk state.</summary>
         private void CloseListForFlight()
         {
-            if (_isOpen) GamepadCloseNav();
+            if (_ctx.IsListOpen) GamepadCloseNav();
         }
 
         /// <summary>
@@ -464,7 +465,7 @@ namespace SO2RAccess
                 Vector3 approach = ChoosePsynardApproach(mountPos, forward, out string side);
                 float dist = HorizontalDistance(playerPos, mountPos);
 
-                _categories[CAT_INTERACTABLE].Add(new NavItem
+                _ctx.Categories[CAT_INTERACTABLE].Add(new NavItem
                 {
                     Label         = Loc.Get("nav_psynard_row"),
                     Distance      = dist,

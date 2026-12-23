@@ -312,9 +312,9 @@ namespace SO2RAccess
 
             if (panel == null || panelDist > WarpPanelTouchRadius) return;
 
-            if (_isAutoWalking) StopAutoWalk();
+            if (_ctx.IsAutoWalking) StopAutoWalk();
             StopGuidance("warped");
-            _listForceRebuild = true;
+            _ctx.ListForceRebuild = true;
             RefreshWarpState(fm);   // the other colour's panels are walls now
 
             ScreenReader.Say(WarpedMessage(to));

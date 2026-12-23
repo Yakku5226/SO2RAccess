@@ -284,8 +284,8 @@ namespace SO2RAccess
                 if (from >= 0 && to >= 0)
                     return FindBridgeSteps(from, to)?.Count ?? int.MaxValue;
             }
-            return TryFindCompletePath(playerPos, targetPos, _navPath)
-                && !PathCrossesClosedBarrier(CopyCorners(_navPath), out _)
+            return TryFindCompletePath(playerPos, targetPos, _ctx.NavPath)
+                && !PathCrossesClosedBarrier(CopyCorners(_ctx.NavPath), out _)
                 ? 0 : int.MaxValue;
         }
 
@@ -377,7 +377,7 @@ namespace SO2RAccess
         /// Route over a chosen bridge: to its near end, then straight across to
         /// the far side. Once the player is on the bridge (a recalculation mid
         /// crossing) the route is the straight rest of the way, never back.
-        /// Leaves the route in <see cref="_pathCorners"/>.
+        /// Leaves the route in <see cref="_ctx.PathCorners"/>.
         /// </summary>
         private bool RouteAcrossBridge(Vector3 playerPos, Vector3 far, Vector3 near, bool allowPartial)
         {
@@ -410,8 +410,8 @@ namespace SO2RAccess
                 // Heading: the end nearest the next corner of the current route;
                 // without one, the end nearest the target.
                 Vector3 heading = targetPos;
-                if (_pathCorners != null && _pathCorners.Length > 0)
-                    heading = _pathCorners[Mathf.Clamp(_pathCornerIndex, 0, _pathCorners.Length - 1)];
+                if (_ctx.PathCorners != null && _ctx.PathCorners.Length > 0)
+                    heading = _ctx.PathCorners[Mathf.Clamp(_ctx.PathCornerIndex, 0, _ctx.PathCorners.Length - 1)];
                 Vector3 exit = HorizontalDistance(ends[0], heading) <= HorizontalDistance(ends[1], heading)
                     ? ends[0] : ends[1];
 
@@ -422,11 +422,11 @@ namespace SO2RAccess
                     StoreStraightRoute(playerPos, exit);
                     return true;
                 }
-                var corners = new Vector3[_pathCorners.Length + 1];
+                var corners = new Vector3[_ctx.PathCorners.Length + 1];
                 corners[0] = playerPos;
-                Array.Copy(_pathCorners, 0, corners, 1, _pathCorners.Length);
-                _pathCorners = corners;
-                _pathCornerIndex = 1;
+                Array.Copy(_ctx.PathCorners, 0, corners, 1, _ctx.PathCorners.Length);
+                _ctx.PathCorners = corners;
+                _ctx.PathCornerIndex = 1;
                 return true;
             }
             return false;
@@ -435,11 +435,11 @@ namespace SO2RAccess
         private void StoreStraightRoute(Vector3 from, Vector3 to)
         {
             var straight = new[] { from, to };
-            _pathCorners      = straight;
-            _pathCornerIndex  = 1;
-            _pathRecalcTimer  = 0f;
-            _pathTargetAtCalc = to;
-            _lastPathFromTraversal = false;
+            _ctx.PathCorners      = straight;
+            _ctx.PathCornerIndex  = 1;
+            _ctx.PathRecalcTimer  = 0f;
+            _ctx.PathTargetAtCalc = to;
+            _ctx.LastPathFromTraversal = false;
             LogPath(straight);
         }
 

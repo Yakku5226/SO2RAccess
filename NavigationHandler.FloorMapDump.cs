@@ -45,8 +45,8 @@ namespace SO2RAccess
             // Extent: the breadcrumbs, the nav items and the player, padded.
             var b = new Bounds(playerPos, Vector3.zero);
             foreach (var (_, pos) in marks) b.Encapsulate(pos);
-            if (_traversal.HasData)
-                foreach (var n in _traversal.Nodes) b.Encapsulate(n);
+            if (_ctx.Traversal.HasData)
+                foreach (var n in _ctx.Traversal.Nodes) b.Encapsulate(n);
             b.Expand(new Vector3(6f, 0f, 6f));
 
             int w = Mathf.CeilToInt(b.size.x / FloorMapCell) + 1;
@@ -207,9 +207,9 @@ namespace SO2RAccess
             const string symbols = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
             var marks = new List<(char symbol, Vector3 pos)>();
             var legend = new List<string>();
-            for (int cat = 0; cat < _categories.Length && marks.Count < symbols.Length; cat++)
+            for (int cat = 0; cat < _ctx.Categories.Length && marks.Count < symbols.Length; cat++)
             {
-                var items = _categories[cat];
+                var items = _ctx.Categories[cat];
                 if (items == null) continue;
                 for (int i = 0; i < items.Count && marks.Count < symbols.Length; i++)
                 {

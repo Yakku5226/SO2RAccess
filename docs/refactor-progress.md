@@ -15,3 +15,6 @@ Start: all tours (label start) match the baseline, except one enemy line in batt
 ## Block 2
 - Shared now: `FlatGeometry`, `Compass`, `GraphSearch` (breadcrumbs and floor grid), `EmbeddedText`, `StoreRouteVia` (bridges and warp panels), `ForgetBattleSkillScreen`. The offline test project got the new files and one stand-in function (Clamp01); no check was changed. All tours: same, except chance events (5 Fol found on the way in town-shop, a paralysis in battle); both repeated with the next step.
 - Left apart on purpose: quest and mission status texts (different words), picture books (crash rule), stairs and door lists, the fish collector screens, keyboard and gamepad key names: they look alike, but a shared version would only hide the differences.
+
+## Block 3
+- Step 1, `NavigationContext`, `NavItem`, `NavCategory`: only moves. Tours town-shop, town, dungeon, worldmap same. Flower: one enemy stood at another spot (the compare tool ignores numbers but not a minus sign). Battle: another enemy was targeted and a vegetable was picked up with a full bag. The battle tour differs in lines like these on almost every run, also before any change (run `start`); each line was checked by hand, none comes from the code.

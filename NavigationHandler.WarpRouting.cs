@@ -220,7 +220,7 @@ namespace SO2RAccess
         /// <summary>
         /// Route to a chosen active panel: to its reachable edge, then one
         /// straight step onto the centre (the only crossing allowed). Leaves the
-        /// route in <see cref="_pathCorners"/> like <see cref="CalculateAndStorePathCore"/>.
+        /// route in <see cref="_ctx.PathCorners"/> like <see cref="CalculateAndStorePathCore"/>.
         /// </summary>
         private bool RouteOntoWarpPanel(Vector3 playerPos, Vector3 centre, bool allowPartial)
         {
@@ -240,8 +240,8 @@ namespace SO2RAccess
         {
             if (ActiveWarpPanelAt(targetPos, out Vector3 centre))
                 return WarpApproachPoint(playerPos, centre, out _);
-            return TryFindCompletePath(playerPos, targetPos, _navPath)
-                && !PathCrossesActiveWarp(CopyCorners(_navPath), targetPos, out _);
+            return TryFindCompletePath(playerPos, targetPos, _ctx.NavPath)
+                && !PathCrossesActiveWarp(CopyCorners(_ctx.NavPath), targetPos, out _);
         }
 
         #endregion

@@ -45,12 +45,6 @@ namespace SO2RAccess
         /// <summary>A last leg dropping at least this much (m), steeper than 45 degrees, goes over a ledge.</summary>
         private const float LedgeMinDrop = 1.5f;
 
-        /// <summary>The stored path ends with a scanned stretch nobody has walked yet.</summary>
-        private bool _lastPathUnverified;
-
-        /// <summary>The stored path is a recorded route whose last leg drops over a ledge.</summary>
-        private bool _lastPathEndsOverLedge;
-
         /// <summary>First corner of the stored path that lies on the scanned stretch.</summary>
         private int _unverifiedFromCorner;
 
@@ -63,7 +57,7 @@ namespace SO2RAccess
 
         /// <summary>True while auto-walk is on the part of its route nobody has walked yet.</summary>
         private bool OnUnverifiedStretch =>
-            _lastPathUnverified && _pathCorners != null && _pathCornerIndex >= _unverifiedFromCorner;
+            _ctx.LastPathUnverified && _ctx.PathCorners != null && _ctx.PathCornerIndex >= _unverifiedFromCorner;
 
         /// <summary>Forgets the scanned stretch (map change, or it proved to be blocked).</summary>
         private void ClearScannedStretch()
@@ -101,7 +95,7 @@ namespace SO2RAccess
         /// </summary>
         private bool TryStayOnStretch(Vector3 playerPos, Vector3 target)
         {
-            if (!_isAutoWalking || !OnUnverifiedStretch || _scannedStretch == null
+            if (!_ctx.IsAutoWalking || !OnUnverifiedStretch || _scannedStretch == null
                 || Vector3.Distance(target, _scannedTarget) > 1f
                 || !TryJoinStretch(playerPos, _scannedStretch, out var corners, out int from)
                 || from != 1) return false;
@@ -121,7 +115,7 @@ namespace SO2RAccess
             corners = null;
             unverifiedFrom = 0;
             // Islands that must be crossed by warp panel or bridge have their own routes.
-            if (_isWorldmap || _warpTwoColour || HasFlowerPuzzle) return false;
+            if (_ctx.IsWorldmap || _warpTwoColour || HasFlowerPuzzle) return false;
 
             bool sameTarget = Vector3.Distance(target, _scannedTarget) <= 1f;
             if (_scannedStretch != null && sameTarget
@@ -129,7 +123,7 @@ namespace SO2RAccess
                 return ScannedRouteAllowed(corners, target);
 
             float age = Time.unscaledTime - _scannedAt;
-            if ((_isAutoWalking || _guideActive) && age < (sameTarget ? ScannedRetryDelay : ScannedMovedDelay))
+            if ((_ctx.IsAutoWalking || _guideActive) && age < (sameTarget ? ScannedRetryDelay : ScannedMovedDelay))
                 return false;
 
             _scannedTarget = target;
@@ -189,7 +183,7 @@ namespace SO2RAccess
         /// <summary>A scanned route respects map exits and closed doors like every other route.</summary>
         private bool ScannedRouteAllowed(Vector3[] corners, Vector3 target)
         {
-            bool exit = !_autoWalkAllowExit && PathCrossesMapExit(corners);
+            bool exit = !_ctx.AutoWalkAllowExit && PathCrossesMapExit(corners);
             if (!exit && !PathCrossesPuzzleWall(corners, target)) return true;
             DebugLogger.LogState($"NAV scanned route: rejected, it crosses {(exit ? "a map exit" : "a closed barrier")}.");
             return false;
@@ -241,12 +235,12 @@ namespace SO2RAccess
             }
             if (NavMesh.SamplePosition(place, out NavMeshHit hit, 0.6f, NavMesh.AllAreas)
                 && Mathf.Abs(hit.position.y - place.y) <= 0.5f
-                && TryFindCompletePath(playerPos, hit.position, _navPath))
+                && TryFindCompletePath(playerPos, hit.position, _ctx.NavPath))
             {
-                corners = CopyCorners(_navPath);
+                corners = CopyCorners(_ctx.NavPath);
                 return corners.Length > 0;
             }
-            return UseTraversal() && _traversal.HasNodeWithin(place, 1.2f, 0.6f)
+            return UseTraversal() && _ctx.Traversal.HasNodeWithin(place, 1.2f, 0.6f)
                 && TryProvenTraversalRoute(playerPos, place, out corners);
         }
 
@@ -283,10 +277,10 @@ namespace SO2RAccess
         private void GiveUpUnverifiedWalk(Vector3 playerPos)
         {
             DebugLogger.LogState(
-                $"NAV scanned route: stuck on the unverified stretch, corner {_pathCornerIndex} of {_pathCorners.Length}. Stopping.");
-            LogStuckBlocker(playerPos, _pathCorners[Mathf.Min(_pathCornerIndex, _pathCorners.Length - 1)]);
+                $"NAV scanned route: stuck on the unverified stretch, corner {_ctx.PathCornerIndex} of {_ctx.PathCorners.Length}. Stopping.");
+            LogStuckBlocker(playerPos, _ctx.PathCorners[Mathf.Min(_ctx.PathCornerIndex, _ctx.PathCorners.Length - 1)]);
             LogBlockerProbe(playerPos);
-            ScreenReader.Say(Loc.Get("nav_autowalk_unverified_stuck", _autoWalkLabel));
+            ScreenReader.Say(Loc.Get("nav_autowalk_unverified_stuck", _ctx.AutoWalkLabel));
             ClearScannedStretch();
             CancelAutoWalk();
         }

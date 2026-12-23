@@ -129,7 +129,7 @@ namespace SO2RAccess
         private bool IsOnTargetLevel(float feetY, Vector3 target)
         {
             if (Mathf.Abs(target.y - feetY) >= FloorChangeThreshold) return false;
-            if (_isWorldmap) return true;
+            if (_ctx.IsWorldmap) return true;
 
             FieldmapID mapId = FieldManager.Instance?.currentFieldmapID ?? FieldmapID.INVALID;
             if (mapId != _knownExitMapId) CollectMapExitZones(0f);
@@ -301,7 +301,7 @@ namespace SO2RAccess
                 return false;
             }
 
-            _lastPathBlockedByExit = false;
+            _ctx.LastPathBlockedByExit = false;
             _lastPathFromExitFallback = true;
             DebugLogger.LogState(
                 "NAV: NavMesh only leads through a map exit - taking the recorded breadcrumb route instead.");

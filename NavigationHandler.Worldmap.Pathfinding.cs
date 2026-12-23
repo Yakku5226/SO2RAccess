@@ -647,9 +647,9 @@ namespace SO2RAccess
             }
 
             // Still need these for shared code compatibility.
-            _pathCorners = new Vector3[] { targetPos };
-            _pathCornerIndex = 0;
-            _pathRecalcTimer = 0f;
+            _ctx.PathCorners = new Vector3[] { targetPos };
+            _ctx.PathCornerIndex = 0;
+            _ctx.PathRecalcTimer = 0f;
 
             return true;
         }

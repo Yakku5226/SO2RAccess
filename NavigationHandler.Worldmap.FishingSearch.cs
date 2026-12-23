@@ -38,7 +38,7 @@ namespace SO2RAccess
             {
                 var fm = FieldManager.Instance;
                 if (fm == null) return null;
-                return WorldmapBubbleMemory.NearestWithin(fm.WorldmapID, _autoWalkTarget, WmFishRememberedMaxMeters);
+                return WorldmapBubbleMemory.NearestWithin(fm.WorldmapID, _ctx.AutoWalkTarget, WmFishRememberedMaxMeters);
             }
             catch (Exception ex)
             {
@@ -59,7 +59,7 @@ namespace SO2RAccess
             string stop = null;
             if (toGoal <= WmFishRememberedReachMeters)
                 stop = "on the remembered bubble point, player check still false";
-            else if (fromStand >= HorizontalDistance(_autoWalkTarget, goal) + WmFishRememberedOvershootMeters)
+            else if (fromStand >= HorizontalDistance(_ctx.AutoWalkTarget, goal) + WmFishRememberedOvershootMeters)
                 stop = $"walked past the remembered bubble point ({toGoal:F1} m away)";
             if (stop != null && _wmFishBubbleGoal.Facing.sqrMagnitude > 0.5f)
                 _wmFishWaterBearing = _wmFishBubbleGoal.Facing.normalized;
@@ -131,7 +131,7 @@ namespace SO2RAccess
             bearing.y = 0f;
             bearing = bearing.sqrMagnitude < 0.0001f ? Vector3.forward : bearing.normalized;
             Vector3 side = new Vector3(bearing.z, 0f, -bearing.x);
-            Vector3 stand = _autoWalkTarget;
+            Vector3 stand = _ctx.AutoWalkTarget;
 
             // Begin each side at the lane end nearer the player, then alternate.
             bool startFar = Vector3.Dot(playerPos - stand, bearing) > WmFishSearchLaneLength * 0.5f;
@@ -231,7 +231,7 @@ namespace SO2RAccess
         private void EndFishArrivalMounted()
         {
             _wmFishCreepActive = false;
-            string label = _autoWalkLabel;
+            string label = _ctx.AutoWalkLabel;
             DebugLogger.LogState(
                 $"NAV WM fishing: stand reached while mounted ({WorldmapTravel.CurrentMode()}) — no bubble possible, asking to dismount.");
             StopAutoWalk();
@@ -242,7 +242,7 @@ namespace SO2RAccess
         private void EndFishArrivalWithoutBubble(FieldPlayer player, string diagContext)
         {
             _wmFishCreepActive = false;
-            string label = _autoWalkLabel;
+            string label = _ctx.AutoWalkLabel;
             float shortBy = _wmFishStandShortMeters;
             LogFishingArrivalDiag(player, diagContext);
             StopAutoWalk();

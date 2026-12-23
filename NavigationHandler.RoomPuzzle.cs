@@ -7,6 +7,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using static SO2RAccess.FlatGeometry;
 using static SO2RAccess.Compass;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -277,7 +278,7 @@ namespace SO2RAccess
                 DebugLogger.LogState($"NAV:ROOM id {room.Id} col {room.Col} row {room.Row} target {target}: {items[items.Count - 1].Label}");
             }
             SortAndFilterUnreachable(items, playerPos, keepUnreachable: true);
-            _categories[CAT_INTERACTABLE].AddRange(items);
+            _ctx.Categories[CAT_INTERACTABLE].AddRange(items);
         }
 
         /// <summary>The way in rooms: "North", or "2 North, 1 East".</summary>

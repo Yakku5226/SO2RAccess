@@ -186,12 +186,12 @@ namespace SO2RAccess
         /// </summary>
         public void GuideTo()
         {
-            if (!_isOpen) return;
+            if (!_ctx.IsListOpen) return;
             if (AnnounceReplacedSelection()) return;
-            var cat = _categories[_currentCategoryIndex];
-            if (cat.Count == 0 || _currentItemIndex >= cat.Count) return;
+            var cat = _ctx.Categories[_ctx.CategoryIndex];
+            if (cat.Count == 0 || _ctx.ItemIndex >= cat.Count) return;
 
-            var item = cat[_currentItemIndex];
+            var item = cat[_ctx.ItemIndex];
 
             // Second press on the destination already being described = stop.
             if (_guideActive && IsSameGuideTarget(item))
@@ -204,7 +204,7 @@ namespace SO2RAccess
 
             // The scan that built the open list decided whether this is the
             // world map; remembered here because CancelAutoWalk clears the flag.
-            bool onWorldmap = _isWorldmap;
+            bool onWorldmap = _ctx.IsWorldmap;
 
             Vector3 playerPos;
             if (!TryGetPlayerPosition(out playerPos))
@@ -224,8 +224,8 @@ namespace SO2RAccess
             // Directions supersede an active walk — one navigation aid at a
             // time. Cancelled first, because CancelAutoWalk drops the stored
             // route and would throw away a path computed before it.
-            if (_isAutoWalking) CancelAutoWalk();
-            _isWorldmap = onWorldmap; // the world map planner reads it
+            if (_ctx.IsAutoWalking) CancelAutoWalk();
+            _ctx.IsWorldmap = onWorldmap; // the world map planner reads it
 
             ClearGuideResume();
             ClearFieldResume();
@@ -233,9 +233,9 @@ namespace SO2RAccess
             bool unverified = false;
             string startMessage = null;
             bool routed = onWorldmap
-                ? TryRouteForWorldmapGuidance(ref item, playerPos, _currentCategoryIndex,
+                ? TryRouteForWorldmapGuidance(ref item, playerPos, _ctx.CategoryIndex,
                     out target, out startMessage)
-                : TryRouteForGuidance(playerPos, target, _currentCategoryIndex,
+                : TryRouteForGuidance(playerPos, target, _ctx.CategoryIndex,
                     item.IsCounterNpc, out unverified);
             if (!routed)
             {
@@ -246,10 +246,10 @@ namespace SO2RAccess
             // Close the list — the player is now following directions, not
             // browsing. The gamepad overlay rebuilds on the next L2 hold; the
             // items stay so the beacons need not rebuild (see GamepadCloseNav).
-            _isOpen = false;
+            _ctx.IsListOpen = false;
 
             StartGuidance(playerPos, target, item.ArrivalLabel ?? item.Label, item.LiveTransform,
-                _currentCategoryIndex, item.IsCounterNpc, unverified, onWorldmap,
+                _ctx.CategoryIndex, item.IsCounterNpc, unverified, onWorldmap,
                 startMessage ?? Loc.Get(unverified ? "nav_guide_unverified_start" : "nav_guide_start", item.Label),
                 item.Crossing);
             if (item.IsFishing) WarnIfNoFishingSkill();
@@ -261,13 +261,13 @@ namespace SO2RAccess
         /// a map exit when the exit is the destination), else the floor grid.
         /// Directions move nothing, so an unverified grid route only costs the
         /// player a walk — and that walk records breadcrumbs that verify it.
-        /// Leaves the route in <see cref="_pathCorners"/>.
+        /// Leaves the route in <see cref="_ctx.PathCorners"/>.
         /// </summary>
         private bool TryRouteForGuidance(Vector3 playerPos, Vector3 target, int categoryIndex,
             bool isCounter, out bool unverified)
         {
             unverified = false;
-            _autoWalkAllowExit = IsExitCategory(categoryIndex);
+            _ctx.AutoWalkAllowExit = IsExitCategory(categoryIndex);
 
             bool routed;
             try
@@ -280,14 +280,14 @@ namespace SO2RAccess
                 DebugLogger.LogState($"NAV guidance: NavMesh error: {ex.Message}");
                 routed = false;
             }
-            unverified = routed && _lastPathUnverified;
+            unverified = routed && _ctx.LastPathUnverified;
 
-            if ((!routed || GuideRouteFallsShort(target)) && !_lastPathBlockedByExit
+            if ((!routed || GuideRouteFallsShort(target)) && !_ctx.LastPathBlockedByExit
                 && TryFloorGridRoute(playerPos, target, out var gridCorners, out _)
                 && !PathCrossesPuzzleWall(gridCorners, target))
             {
-                _pathCorners     = gridCorners;
-                _pathCornerIndex = gridCorners.Length > 1 ? 1 : 0;
+                _ctx.PathCorners     = gridCorners;
+                _ctx.PathCornerIndex = gridCorners.Length > 1 ? 1 : 0;
                 routed     = true;
                 unverified = true;
             }
@@ -296,7 +296,7 @@ namespace SO2RAccess
 
         /// <summary>
         /// Activates directions toward a destination whose route is already
-        /// computed (<see cref="_pathCorners"/> on a field, the world map route
+        /// computed (<see cref="_ctx.PathCorners"/> on a field, the world map route
         /// fields otherwise), speaks <paramref name="startMessage"/>, then the
         /// first leg. Shared by a fresh start and a resume after battle.
         /// </summary>
@@ -381,10 +381,10 @@ namespace SO2RAccess
         /// </summary>
         private bool GuideRouteFallsShort(Vector3 target)
         {
-            if (_lastPathEndsOverLedge) return true;
-            if (!_lastPathWasPartial || _pathCorners == null || _pathCorners.Length == 0)
+            if (_ctx.LastPathEndsOverLedge) return true;
+            if (!_ctx.LastPathWasPartial || _ctx.PathCorners == null || _ctx.PathCorners.Length == 0)
                 return false;
-            Vector3 end = _pathCorners[_pathCorners.Length - 1];
+            Vector3 end = _ctx.PathCorners[_ctx.PathCorners.Length - 1];
             return !IsOnTargetLevel(end.y, target)
                 || HorizontalDistance(end, target) > GuidePartialShortMeters;
         }
@@ -413,7 +413,7 @@ namespace SO2RAccess
         /// </summary>
         private bool IsSameGuideTarget(NavItem item)
         {
-            if (_currentCategoryIndex == _guideCategoryIndex
+            if (_ctx.CategoryIndex == _guideCategoryIndex
                 && (IsSameTransform(item.LiveTransform, _guideTransform)
                     || Vector3.Distance(item.Position, _guideTarget) < 0.5f))
                 return true;
@@ -499,7 +499,7 @@ namespace SO2RAccess
         /// </summary>
         private void RefreshGuideRoute(Vector3 playerPos)
         {
-            _autoWalkAllowExit = IsExitCategory(_guideCategoryIndex);
+            _ctx.AutoWalkAllowExit = IsExitCategory(_guideCategoryIndex);
 
             bool routed;
             try
@@ -520,13 +520,13 @@ namespace SO2RAccess
                     _guideRouteLost = false;
                     DebugLogger.LogState("NAV guidance: route recovered.");
                 }
-                if (_lastPathUnverified && !_guideUnverified)
+                if (_ctx.LastPathUnverified && !_guideUnverified)
                 {
                     _guideUnverified = true;
                     ScreenReader.Say(Loc.Get("nav_guide_unverified_switch"));
                     _guideLastSpeakTime = Time.time;
                 }
-                else if (_guideUnverified && !_lastPathUnverified)
+                else if (_guideUnverified && !_ctx.LastPathUnverified)
                 {
                     _guideUnverified = false;
                     DebugLogger.LogState("NAV guidance: a walked/NavMesh route now exists — leaving the floor-grid route.");
@@ -537,12 +537,12 @@ namespace SO2RAccess
 
             // Floor-grid fallback (see GuideTo). Announced once on the switch
             // from a verified route; silent while it simply continues.
-            if (!_lastPathBlockedByExit
+            if (!_ctx.LastPathBlockedByExit
                 && TryFloorGridRoute(playerPos, _guideTarget, out var gridCorners, out _)
                 && !PathCrossesPuzzleWall(gridCorners, _guideTarget))
             {
-                _pathCorners     = gridCorners;
-                _pathCornerIndex = gridCorners.Length > 1 ? 1 : 0;
+                _ctx.PathCorners     = gridCorners;
+                _ctx.PathCornerIndex = gridCorners.Length > 1 ? 1 : 0;
                 if (!_guideUnverified)
                 {
                     _guideUnverified = true;
@@ -586,8 +586,8 @@ namespace SO2RAccess
         private void BuildGuideLegs(Vector3 playerPos, Vector3 target)
         {
             // corners[0] is the player's own snapped position — the first
-            // real waypoint is index 1 (matching _pathCornerIndex).
-            BuildGuideLegsFrom(_pathCorners, 1, playerPos, target, GuideLegMergeDegrees, GuideMinLegLength);
+            // real waypoint is index 1 (matching _ctx.PathCornerIndex).
+            BuildGuideLegsFrom(_ctx.PathCorners, 1, playerPos, target, GuideLegMergeDegrees, GuideMinLegLength);
         }
 
         /// <summary>

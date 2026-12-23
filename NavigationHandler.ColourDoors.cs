@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 using static SO2RAccess.FlatGeometry;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -153,7 +154,7 @@ namespace SO2RAccess
 
             // The rows quote the setting, also when no door on this floor changes.
             string setting = string.Join("|", _colourDoors.ConvertAll(d => d.Setting ?? ""));
-            if (announce && setting != _colourSetting) _listForceRebuild = true;
+            if (announce && setting != _colourSetting) _ctx.ListForceRebuild = true;
             _colourSetting = setting;
 
             // Carving takes effect a moment after the carvers move, so a list
@@ -162,7 +163,7 @@ namespace SO2RAccess
                 && Time.unscaledTime > _puzzleCarveChangedAt + CarveSettleTime)
             {
                 _colourCarveRebuildPending = false;
-                _listForceRebuild = true;
+                _ctx.ListForceRebuild = true;
             }
         }
 
@@ -345,7 +346,7 @@ namespace SO2RAccess
                     : door.Shortcut ? "nav_barrier_now_closed" : "nav_colour_door_now_locked", names[door.Key]));
             }
             if (spoken.Count == 0) return;
-            _listForceRebuild = true;
+            _ctx.ListForceRebuild = true;
             ScreenReader.Say(string.Join(" ", spoken), interrupt: false);
         }
 
@@ -453,7 +454,7 @@ namespace SO2RAccess
                 DebugLogger.LogState($"NAV:DOOR11 [{items[items.Count - 1].Label}] {door.Detail}");
             }
             SortAndFilterUnreachable(items, playerPos, keepUnreachable: true);
-            _categories[CAT_DOOR].AddRange(items);
+            _ctx.Categories[CAT_DOOR].AddRange(items);
         }
 
         /// <summary>
@@ -463,9 +464,9 @@ namespace SO2RAccess
         private bool IsReachableAroundColourDoors(Vector3 playerPos, Vector3 targetPos)
         {
             if (HasCompleteNavMeshPath(playerPos, targetPos)
-                && !PathCrossesClosedBarrier(CopyCorners(_navPath), out _))
+                && !PathCrossesClosedBarrier(CopyCorners(_ctx.NavPath), out _))
                 return true;
-            return UseTraversal() && _traversal.FindPath(playerPos, targetPos, out var route)
+            return UseTraversal() && _ctx.Traversal.FindPath(playerPos, targetPos, out var route)
                 && route != null && !PathCrossesClosedBarrier(route, out _)
                 && !BreadcrumbsEndBehindLockedDoor(route, playerPos, targetPos);
         }

@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using static SO2RAccess.FlatGeometry;
 using static SO2RAccess.Compass;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -89,9 +90,6 @@ namespace SO2RAccess
 
         /// <summary>Crossing target (far end, by <see cref="PositionKey"/>) → near end, set at list build.</summary>
         private readonly Dictionary<string, Vector3> _bridgeNearEnds = new Dictionary<string, Vector3>();
-
-        /// <summary>The last path calculation failed because the route runs through a closed barrier.</summary>
-        private bool _lastPathBlockedByBarrier;
 
         /// <summary>True on a map with the flower-bridge puzzle.</summary>
         private bool HasFlowerPuzzle => _flowerBarriers.Count > 0 || _flowerBridges.Count > 0;
@@ -282,7 +280,7 @@ namespace SO2RAccess
                 spoken.Add(n.HasValue ? Loc.Get(key, Loc.Get("nav_barrier_n", n.Value)) : Loc.Get(key + "_plain"));
             }
             if (spoken.Count == 0) return;
-            _listForceRebuild = true;
+            _ctx.ListForceRebuild = true;
             ScreenReader.Say(string.Join(" ", spoken), interrupt: false);
         }
 
@@ -331,7 +329,7 @@ namespace SO2RAccess
 
         /// <summary>The stable number already handed out for this identity, null when there is none yet.</summary>
         private int? KnownStableNumber(string group, string identity) =>
-            _stableNumbers.TryGetValue(group, out var numbers) && numbers.TryGetValue(identity, out int n)
+            _ctx.StableNumbers.TryGetValue(group, out var numbers) && numbers.TryGetValue(identity, out int n)
                 ? n : (int?)null;
 
         /// <summary>
@@ -405,8 +403,8 @@ namespace SO2RAccess
             // Sorting by distance keeps the nearest first; the filter only marks.
             SortAndFilterUnreachable(barriers, playerPos, keepUnreachable: true);
             SortAndFilterUnreachable(bridges, playerPos, keepUnreachable: true);
-            _categories[CAT_DOOR].AddRange(barriers);
-            _categories[CAT_INTERACTABLE].AddRange(bridges);
+            _ctx.Categories[CAT_DOOR].AddRange(barriers);
+            _ctx.Categories[CAT_INTERACTABLE].AddRange(bridges);
 
             foreach (var barrier in _flowerBarriers)
                 DebugLogger.LogState(

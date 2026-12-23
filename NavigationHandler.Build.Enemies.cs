@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -18,7 +19,7 @@ namespace SO2RAccess
         /// </summary>
         private void BuildEnemies(Vector3 playerPos)
         {
-            _categories[CAT_ENEMY].Clear();
+            _ctx.Categories[CAT_ENEMY].Clear();
 
             var found = UnityEngine.Object.FindObjectsOfType<FieldEnemy>();
             if (found == null || found.Length == 0) return;
@@ -36,7 +37,7 @@ namespace SO2RAccess
                 float   dist = Vector3.Distance(playerPos, pos);
 
                 // World map: skip distant enemies.
-                if (_isWorldmap && dist > WorldmapEnemyMaxDistance) continue;
+                if (_ctx.IsWorldmap && dist > WorldmapEnemyMaxDistance) continue;
 
                 // Get symbol type for difficulty label
                 string typeName = "";
@@ -148,7 +149,7 @@ namespace SO2RAccess
                 }
             }
 
-            _categories[CAT_ENEMY].AddRange(items);
+            _ctx.Categories[CAT_ENEMY].AddRange(items);
         }
 
 
