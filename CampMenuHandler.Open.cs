@@ -19,16 +19,16 @@ namespace SO2RAccess
         {
             IsCampOpen = true;
             _campOpenTime = UnityEngine.Time.time;
-            _campWindow = __instance;
+            CampWindow = __instance;
 
             // Detect field shortcut IC (D-pad Down opens directly to SelectSpecialSkill).
             UIDefine.CampState openState = UIDefine.CampState.Menu;
             try { openState = __instance.OpenCampState; }
             catch { /* fallback to Menu */ }
 
-            _isFieldShortcutIC = (openState == UIDefine.CampState.SelectSpecialSkill);
+            ItemCreationMenu.IsFieldShortcut = (openState == UIDefine.CampState.SelectSpecialSkill);
 
-            if (_isFieldShortcutIC)
+            if (ItemCreationMenu.IsFieldShortcut)
             {
                 ScreenReader.SayHeading(Loc.Get("ic_shortcut_screen"));
                 DebugLogger.LogState("CampMenu: field shortcut IC opened.");
@@ -48,7 +48,7 @@ namespace SO2RAccess
             // --- STALE-SEED GUIDE FOR FUTURE SUB-SCREENS ---
             // ALL sub-screen selectors have activeInHierarchy=True permanently.
             // The root menu selector ALSO stays active when inside a sub-screen.
-            // Sub-screens are gated by _lastRootMenuItemName, which passes as soon as
+            // Sub-screens are gated by LastRootMenuItemName, which passes as soon as
             // the root menu cursor highlights the item — BEFORE the user confirms.
             //
             // To prevent spurious announcements when merely highlighting a root item:
@@ -115,7 +115,7 @@ namespace SO2RAccess
 
             _statusSelector = __instance.statusSelector;
             ResetStatusScreen();
-            _lastRootMenuItemName = "";
+            LastRootMenuItemName = "";
 
             if (_statusSelector != null)
                 DebugLogger.LogState("CampMenu: status selector cached.");
@@ -226,13 +226,13 @@ namespace SO2RAccess
                 MelonLogger.Warning("[CAMP] campWindow.formationSelector is null.");
             }
 
-            _skillSelector = __instance.skillSelector;
+            SkillSelector = __instance.skillSelector;
             _skillState.Reset();
 
-            if (_skillSelector != null)
+            if (SkillSelector != null)
             {
                 DebugLogger.LogState("CampMenu: skill selector cached.");
-                StaleSuppressIfActive(_skillSelector.gameObject, _skillState, "CampSkill");
+                StaleSuppressIfActive(SkillSelector.gameObject, _skillState, "CampSkill");
             }
             else
             {
@@ -347,7 +347,7 @@ namespace SO2RAccess
             _missionLastCategory = -1;
 
             // --- Item Creation ---
-            CacheItemCreationSelectors(__instance);
+            ItemCreationMenu.CacheItemCreationSelectors(__instance);
 
             _playerDataSelector = __instance.playerDataSelector;
             _playerDataPresenter = _playerDataSelector?.playerDataPresenter;

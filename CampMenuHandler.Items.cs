@@ -38,7 +38,7 @@ namespace SO2RAccess
             if (_itemSelector == null) return;
 
             // Only poll when the root menu highlights "Item".
-            if (_lastRootMenuItemName != "Item") return;
+            if (LastRootMenuItemName != "Item") return;
 
             try
             {

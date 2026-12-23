@@ -6,8 +6,8 @@ using System.Text;
 
 namespace SO2RAccess
 {
-    // Partial class fragment of CampMenuHandler (Item Creation): material-slot + inventory pickers, factor rate, item-name resolution.
-    public partial class CampMenuHandler
+    // Material-slot + inventory pickers, factor rate, item-name resolution.
+    internal static partial class ItemCreationMenu
     {
         #region Screen 3b: Material Selection
 
@@ -23,7 +23,7 @@ namespace SO2RAccess
         /// when actually on the material screen. The Set hook is a bonus
         /// signal but not required.
         /// </summary>
-        private void UpdateICMaterialSelection()
+        private static void UpdateICMaterialSelection()
         {
             if (_icAddMaterialSelector == null) return;
 
@@ -108,7 +108,7 @@ namespace SO2RAccess
         /// Polls the material slot list (SelectMaterial state).
         /// Items are InvestFactorItemData — resolve names via ParameterManager.
         /// </summary>
-        private void PollMaterialSelectCursor()
+        private static void PollMaterialSelectCursor()
         {
             if (_icMaterialSelectListBase == null)
             {
@@ -191,7 +191,7 @@ namespace SO2RAccess
         /// Polls the item list (ItemList state).
         /// Items are UIItemListItemData with itemName, itemCount, itemDescription.
         /// </summary>
-        private void PollMaterialItemListCursor()
+        private static void PollMaterialItemListCursor()
         {
             if (_icMaterialItemListBase == null)
             {
@@ -249,7 +249,7 @@ namespace SO2RAccess
         /// <summary>
         /// Announces the current factor success rate from the factorInformationPresenter.
         /// </summary>
-        private void AnnounceMaterialFactorRate()
+        private static void AnnounceMaterialFactorRate()
         {
             try
             {

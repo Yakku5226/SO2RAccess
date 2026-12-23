@@ -103,7 +103,7 @@ namespace SO2RAccess
         /// </summary>
         private static bool IsRootBattleSkillMenu()
         {
-            return _lastRootMenuItemName == "BattleSkill";
+            return LastRootMenuItemName == "BattleSkill";
         }
 
         /// <summary>
@@ -113,8 +113,8 @@ namespace SO2RAccess
         /// </summary>
         private static bool IsEnhanceBattleSkillMenu()
         {
-            return _lastRootMenuItemName == "BattleSkillPoint"
-                || _lastRootMenuItemName == "CombatPoint";
+            return LastRootMenuItemName == "BattleSkillPoint"
+                || LastRootMenuItemName == "CombatPoint";
         }
 
         #endregion
@@ -162,14 +162,14 @@ namespace SO2RAccess
                     // Don't cache or announce yet — the hook will do that.
                     _battleSkillWasActive = true;
                     ForgetBattleSkillScreen();
-                    DebugLogger.LogState($"CampBattleSkill: heading pending for '{_lastRootMenuItemName}'.");
+                    DebugLogger.LogState($"CampBattleSkill: heading pending for '{LastRootMenuItemName}'.");
                 }
-                else if (_lastRootMenuItemName != _lastBattleSkillMenuItem)
+                else if (LastRootMenuItemName != _lastBattleSkillMenuItem)
                 {
                     // Switched between skill sub-items (e.g. CombatPoint → BattleSkillPoint).
                     // Must re-cache inner selectors since each sub-item uses a different one.
                     ForgetBattleSkillScreen();
-                    DebugLogger.LogState($"CampBattleSkill: sub-item changed to '{_lastRootMenuItemName}', re-caching.");
+                    DebugLogger.LogState($"CampBattleSkill: sub-item changed to '{LastRootMenuItemName}', re-caching.");
                 }
 
                 // Safety net for the character tabs (L1/R1). The switch is normally
@@ -215,7 +215,7 @@ namespace SO2RAccess
             _combatSkillLastState = UICampCombatSkillSelector.State.Normal;
             _combatSkillToggleLastIndex = -1;
             _combatSkillToggleLastIsUse = false;
-            _lastBattleSkillMenuItem = _lastRootMenuItemName;
+            _lastBattleSkillMenuItem = LastRootMenuItemName;
             _battleSkillCharTab.Reset();
         }
 
@@ -571,7 +571,7 @@ namespace SO2RAccess
                         balance = ReadSkillPointBalance(_battleSkillInnerSelector);
                     }
 
-                    bool isCombat = _lastRootMenuItemName == "CombatPoint";
+                    bool isCombat = LastRootMenuItemName == "CombatPoint";
 
                     DebugLogger.LogGameValue("CampBattleSkill.enhance",
                         $"name='{data.battleSkillName}' lv={data.skillLevel}/{data.skillLevelMax} " +
@@ -742,12 +742,12 @@ namespace SO2RAccess
         /// <summary>
         /// Caches the appropriate inner selector and announces the heading.
         /// Called from the hook on the first fire after root menu item changes.
-        /// Uses _lastRootMenuItemName to determine which inner selector to cache
+        /// Uses LastRootMenuItemName to determine which inner selector to cache
         /// and which heading to announce (root vs enhance, battle vs combat).
         /// </summary>
         private static void CacheBattleSkillInnerSelectors()
         {
-            if (_lastRootMenuItemName == "CombatPoint")
+            if (LastRootMenuItemName == "CombatPoint")
             {
                 _combatSkillInnerSelector = _battleSkillOuterSelector.combatSkillSelector;
                 _combatSkillListBase = _combatSkillInnerSelector?.TryCast<UIListSelectorBase>();
@@ -772,7 +772,7 @@ namespace SO2RAccess
                     : "camp_enhance_battleskill_screen";
 
                 ScreenReader.Say(Loc.Get(headingKey));
-                DebugLogger.LogState($"CampBattleSkill: cached (battle skills) for '{_lastRootMenuItemName}'.");
+                DebugLogger.LogState($"CampBattleSkill: cached (battle skills) for '{LastRootMenuItemName}'.");
             }
         }
 

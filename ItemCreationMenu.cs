@@ -7,40 +7,43 @@ using System.Text;
 namespace SO2RAccess
 {
     /// <summary>
-    /// Item Creation sub-screen accessibility (Camp → Item Creation).
-    ///
-    /// Flow:
-    ///   Screen 1 — Skill Selection (UICampSelectSpecialSkillSelector : UIListSelectorBase)
-    ///     Tabs: ItemCreation / SpecialSkill / SuperSpecialSkill.
-    ///     Hook: UISpecialSkillInformationPresenter.Set(skillName, skillDescription, ...).
-    ///
-    ///   Screen 2 — Action List (UICampSpecialSkillActionSelectorBase : UIListSelectorBase)
-    ///     Generic for all skill types (Craft, Alchemy, Cooking, etc.).
-    ///     Hook: UIItemCreationInformationPresenter.Set(UIItemCreationInformationData).
-    ///     Data: UISpecialSkillConsumeListItemData — actionName, itemCount, canDecision.
-    ///
-    ///   Screen 3 — Material Selection (UICampSpecialSkillAddMaterialSelector)
-    ///     Two sub-states: SelectMaterial (slot list) and ItemList (inventory picker).
-    ///     Hook: AddMaterialSelector.Set (CallerCount 1) for entry detection.
-    ///     Data: InvestFactorItemData (slots), UIItemListItemData (inventory items).
-    ///     Factor rate from UIPercentagePresenter.targetPercentage.
-    ///
-    ///   Screen 4 — Result (UICampSpecialSkillResultSelector : UIListSelectorBase)
-    ///     Data: UICampSpecialSkillResultListItemData — itemName, result, isSuccess.
-    ///
-    /// All navigation is native-only (polling). Hooks capture info panel data.
+    /// The item creation screens of the camp menu (specialties, super specialties, materials, results) and the
+    /// skill learning tab next to them. Called by <see cref="CampMenuHandler"/>, which knows when the camp menu is open.
     /// </summary>
-    public partial class CampMenuHandler
+    internal static partial class ItemCreationMenu
     {
+        // Item Creation sub-screen accessibility (Camp → Item Creation).
+        //
+        // Flow:
+        //   Screen 1 — Skill Selection (UICampSelectSpecialSkillSelector : UIListSelectorBase)
+        //     Tabs: ItemCreation / SpecialSkill / SuperSpecialSkill.
+        //     Hook: UISpecialSkillInformationPresenter.Set(skillName, skillDescription, ...).
+        //
+        //   Screen 2 — Action List (UICampSpecialSkillActionSelectorBase : UIListSelectorBase)
+        //     Generic for all skill types (Craft, Alchemy, Cooking, etc.).
+        //     Hook: UIItemCreationInformationPresenter.Set(UIItemCreationInformationData).
+        //     Data: UISpecialSkillConsumeListItemData — actionName, itemCount, canDecision.
+        //
+        //   Screen 3 — Material Selection (UICampSpecialSkillAddMaterialSelector)
+        //     Two sub-states: SelectMaterial (slot list) and ItemList (inventory picker).
+        //     Hook: AddMaterialSelector.Set (CallerCount 1) for entry detection.
+        //     Data: InvestFactorItemData (slots), UIItemListItemData (inventory items).
+        //     Factor rate from UIPercentagePresenter.targetPercentage.
+        //
+        //   Screen 4 — Result (UICampSpecialSkillResultSelector : UIListSelectorBase)
+        //     Data: UICampSpecialSkillResultListItemData — itemName, result, isSuccess.
+        //
+        // All navigation is native-only (polling). Hooks capture info panel data.
+
         #region Item Creation Fields
 
         /// <summary>True when IC opened via field shortcut (D-pad Down), not camp root menu.</summary>
-        private static bool _isFieldShortcutIC;
+        internal static bool IsFieldShortcut;
 
         // --- Screen 1: Skill Selection ---
-        private static UICampSelectSpecialSkillSelector _icSkillSelector;
-        private static readonly SubScreenState _icSkillState = new SubScreenState();
-        private static int _icLastTab = -1;
+        internal static UICampSelectSpecialSkillSelector SkillSelector;
+        internal static readonly SubScreenState SkillState = new SubScreenState();
+        internal static int LastTab = -1;
 
         // --- Screen 2: Action List (generic for all skill types) ---
         /// <summary>All special skill selectors from UICampWindow, for activeInHierarchy scanning.</summary>
@@ -58,14 +61,14 @@ namespace SO2RAccess
 
         // --- Screen 2a: Train switch selector (toggle ON/OFF per party member) ---
         private static UICampSpecialSkillSwitchSelector _icTrainSwitchSelector;
-        private static int _icTrainSwitchLastIndex = -1;
+        internal static int TrainSwitchLastIndex = -1;
         /// <summary>Positions of all ON/OFF switches at the last look, to notice a change.</summary>
         private static string _icTrainSwitchStates = "";
 
         // --- Screen 2a: Scout action selector (Search/Escape/Nothing) ---
         private static UICampSpecialSkillScoutSelector _icScoutSelector;
         private static UIListSelectorBase _icScoutActionListBase;
-        private static int _icScoutLastIndex = -1;
+        internal static int ScoutLastIndex = -1;
 
         // --- Screen 2a: item-list-first special skills (Replication, Remaking) ---
         // These skills' first screen is an inventory item list (itemListSelector), NOT
@@ -89,7 +92,7 @@ namespace SO2RAccess
         private static int _icLastCreateCount = -1;
 
         // --- Screen 3: Result ---
-        private static UICampSpecialSkillResultSelector _icResultSelector;
+        internal static UICampSpecialSkillResultSelector ResultSelector;
         private static readonly SubScreenState _icResultState = new SubScreenState();
         /// <summary>Time.time after which the result index reset takes effect (animation delay).</summary>
         private static float _icResultReadyTime;
@@ -119,7 +122,7 @@ namespace SO2RAccess
         private static int[] _icSelLastIndex;
 
         /// <summary>Index (into _icAllSelectors) of the focused skill's selector, or -1.</summary>
-        private static int _icFocusedIdx = -1;
+        internal static int FocusedIdx = -1;
 
         /// <summary>
         /// Signature of the result content we last reacted to. Used to detect a freshly
@@ -137,13 +140,13 @@ namespace SO2RAccess
         /// Caches item creation selectors from the camp window.
         /// Called from CampWindow_Open_Postfix (static context).
         /// </summary>
-        private static void CacheItemCreationSelectors(UICampWindow window)
+        internal static void CacheItemCreationSelectors(UICampWindow window)
         {
-            _icSkillSelector = window.selectSpecialSkillSelector;
-            _icSkillState.Reset();
-            _icLastTab = -1;
+            SkillSelector = window.selectSpecialSkillSelector;
+            SkillState.Reset();
+            LastTab = -1;
 
-            _icResultSelector = window.specialSkillResultSelector;
+            ResultSelector = window.specialSkillResultSelector;
             _icResultState.Reset();
             // Seed with the result selector's CURRENT signature (not null) so stale
             // result data left over from a previous creation isn't mistaken for a fresh
@@ -159,10 +162,10 @@ namespace SO2RAccess
             _icLastCharTab = -1;
             _icActiveSkillId = SpecialSkillID.INVALID;
             _icTrainSwitchSelector = null;
-            _icTrainSwitchLastIndex = -1;
+            TrainSwitchLastIndex = -1;
             _icScoutSelector = window.scoutSelector;
             _icScoutActionListBase = null;
-            _icScoutLastIndex = -1;
+            ScoutLastIndex = -1;
             _icDuplicateSelector = window.duplicateSelector;
             _icRemakeSelector = window.remakeSelector;
             _icDuplicateItemListBase = null;
@@ -216,21 +219,21 @@ namespace SO2RAccess
             _icMaterialSelectListBase = null;
             _icMaterialItemListBase = null;
 
-            if (_icSkillSelector != null)
+            if (SkillSelector != null)
             {
                 DebugLogger.LogState("CampIC: skill selector cached.");
                 try
                 {
-                    if (_icSkillSelector.gameObject.activeInHierarchy)
+                    if (SkillSelector.gameObject.activeInHierarchy)
                     {
                         // Seed skill index, tab, and character tab to prevent stale
                         // announcements when scrolling past IC in root menu.
-                        var listBase = _icSkillSelector.TryCast<UIListSelectorBase>();
+                        var listBase = SkillSelector.TryCast<UIListSelectorBase>();
                         if (listBase != null)
-                            _icSkillState.SeedOnOpen(listBase.currentIndex);
+                            SkillState.SeedOnOpen(listBase.currentIndex);
                         else
-                            _icSkillState.SuppressNextHeading();
-                        _icLastTab = (int)_icSkillSelector.currentTab;
+                            SkillState.SuppressNextHeading();
+                        LastTab = (int)SkillSelector.currentTab;
 
                         // Seed character tab from the first active action selector.
                         foreach (var sel in _icAllSelectors)
@@ -251,7 +254,7 @@ namespace SO2RAccess
                 }
                 catch
                 {
-                    _icSkillState.SuppressNextHeading();
+                    SkillState.SuppressNextHeading();
                 }
             }
             else
@@ -281,16 +284,16 @@ namespace SO2RAccess
                 catch { /* skip */ }
             }
 
-            if (_icResultSelector != null)
+            if (ResultSelector != null)
             {
                 DebugLogger.LogState("CampIC: result selector cached.");
                 // Seed index (not just suppress heading) so stale polling doesn't
                 // re-announce old result data when scrolling past IC in root menu.
                 try
                 {
-                    if (_icResultSelector.gameObject.activeInHierarchy)
+                    if (ResultSelector.gameObject.activeInHierarchy)
                     {
-                        var listBase = _icResultSelector.TryCast<UIListSelectorBase>();
+                        var listBase = ResultSelector.TryCast<UIListSelectorBase>();
                         if (listBase != null)
                             _icResultState.SeedOnOpen(listBase.currentIndex);
                         else
@@ -321,12 +324,12 @@ namespace SO2RAccess
 
         /// <summary>
         /// Allocates and seeds <see cref="_icSelLastIndex"/> from the current state of
-        /// each selector's action list, and clears <see cref="_icFocusedIdx"/>.
+        /// each selector's action list, and clears <see cref="FocusedIdx"/>.
         /// Called once per camp open after _icAllSelectors is built.
         /// </summary>
         private static void SeedActionFocusTracking()
         {
-            _icFocusedIdx = -1;
+            FocusedIdx = -1;
             _icSelLastIndex = new int[_icAllSelectors.Count];
             for (int i = 0; i < _icAllSelectors.Count; i++)
             {
@@ -362,13 +365,13 @@ namespace SO2RAccess
         /// or via field shortcut (D-pad Down on field).
         /// </summary>
         private static bool IsICActive() =>
-            _lastRootMenuItemName == "ItemCreation" || _isFieldShortcutIC;
+            CampMenuHandler.LastRootMenuItemName == "ItemCreation" || IsFieldShortcut;
 
         /// <summary>
         /// Polls item creation sub-screens. Called from Update() when IC is active
         /// (camp root menu on ItemCreation, or field shortcut).
         /// </summary>
-        private void UpdateItemCreation()
+        internal static void UpdateItemCreation()
         {
             bool active = IsICActive();
 
@@ -403,27 +406,27 @@ namespace SO2RAccess
 
         #region Screen 1: Skill Selection
 
-        private void UpdateICSkillSelection()
+        private static void UpdateICSkillSelection()
         {
-            if (_icSkillSelector == null) return;
+            if (SkillSelector == null) return;
 
             bool isActive;
-            try { isActive = _icSkillSelector.gameObject.activeInHierarchy; }
+            try { isActive = SkillSelector.gameObject.activeInHierarchy; }
             catch { return; }
 
-            bool shouldPoll = _icSkillState.CheckEntry(
+            bool shouldPoll = SkillState.CheckEntry(
                 isActive,
                 () => ScreenReader.SayHeading(Loc.Get("ic_screen")),
                 "CampIC_Skill",
                 onHidden: () =>
                 {
-                    _icLastTab = -1;
+                    LastTab = -1;
                     _icPendingSkillName = null;
                     // If we were in field shortcut mode and the skill selector hid,
                     // the user backed out — clear shortcut flag so IC polling stops.
-                    if (_isFieldShortcutIC)
+                    if (IsFieldShortcut)
                     {
-                        _isFieldShortcutIC = false;
+                        IsFieldShortcut = false;
                         DebugLogger.LogState("CampIC: field shortcut IC cleared (skill selector hidden).");
                     }
                 });
@@ -431,14 +434,14 @@ namespace SO2RAccess
             if (!shouldPoll) return;
 
             // Leaving resets the tab while the selector stays active; that is no tab change.
-            if (!IsSelector(_icSkillSelector, _lastStackTopPointer)) return;
+            if (!CampMenuHandler.IsSelector(SkillSelector, CampMenuHandler.LastStackTopPointer)) return;
 
             AnnounceICTabChange();
 
             // The hook (SkillInfoPresenter_Set) handles cursor announcements for tabs 0/1.
             // Tab 2 (super specialty) uses a different info presenter whose Set is native-only,
             // so we poll and read its GameText fields directly.
-            if (_icLastTab == 2)
+            if (LastTab == 2)
                 TryPollSuperSpecialtyTab();
             else
                 TryPollSkillSelectionFallback();
@@ -451,14 +454,14 @@ namespace SO2RAccess
         /// </summary>
         private static void AnnounceICTabChange()
         {
-            if (_icSkillSelector == null) return;
+            if (SkillSelector == null) return;
 
             try
             {
-                int tab = (int)_icSkillSelector.currentTab;
-                if (tab != _icLastTab)
+                int tab = (int)SkillSelector.currentTab;
+                if (tab != LastTab)
                 {
-                    _icLastTab = tab;
+                    LastTab = tab;
                     // Clear pending hook data so fallback polling isn't blocked on new tab.
                     _icPendingSkillName = null;
                     string tabName = tab switch
@@ -482,19 +485,19 @@ namespace SO2RAccess
         /// Fallback polling for skill selection in case the hook doesn't fire.
         /// Reads currentIndex from the UIListSelectorBase.
         /// </summary>
-        private void TryPollSkillSelectionFallback()
+        private static void TryPollSkillSelectionFallback()
         {
             // If the hook already provides announcements, skip polling.
             if (_icPendingSkillName != null) return;
 
             try
             {
-                var listBase = _icSkillSelector.TryCast<UIListSelectorBase>();
+                var listBase = SkillSelector.TryCast<UIListSelectorBase>();
                 if (listBase == null) return;
 
                 int idx = listBase.currentIndex;
-                if (idx == _icSkillState.LastIndex) return;
-                _icSkillState.LastIndex = idx;
+                if (idx == SkillState.LastIndex) return;
+                SkillState.LastIndex = idx;
 
                 int count = listBase.currentDataList?.Count ?? 0;
                 if (count <= 0) return;
@@ -518,7 +521,7 @@ namespace SO2RAccess
         /// Fires when the material selection screen is initialized (CallerCount 1).
         /// Signals entry into the material selection flow.
         /// </summary>
-        private static void AddMaterialSelector_Set_IC_Postfix()
+        internal static void AddMaterialSelector_Set_IC_Postfix()
         {
             if (!IsICActive()) return;
 
@@ -537,7 +540,7 @@ namespace SO2RAccess
         /// Fires when the skill info panel updates (skill selection screen).
         /// Harmony calls this by name — must match nameof() in ApplyPatches.
         /// </summary>
-        private static void SkillInfoPresenter_Set_IC_Postfix(
+        internal static void SkillInfoPresenter_Set_IC_Postfix(
             string skillName, string skillDescription, int level)
         {
             if (string.IsNullOrEmpty(skillName)) return;
@@ -556,7 +559,7 @@ namespace SO2RAccess
             // Position from polling.
             try
             {
-                var listBase = _icSkillSelector?.TryCast<UIListSelectorBase>();
+                var listBase = SkillSelector?.TryCast<UIListSelectorBase>();
                 if (listBase != null)
                 {
                     int idx = listBase.currentIndex;
@@ -621,7 +624,7 @@ namespace SO2RAccess
         /// Fires when the creation info panel updates (action screen).
         /// Harmony calls this by name — must match nameof() in ApplyPatches.
         /// </summary>
-        private static void CreationInfoPresenter_Set_IC_Postfix(
+        internal static void CreationInfoPresenter_Set_IC_Postfix(
             UIItemCreationInformationPresenter __instance, UIItemCreationInformationData data)
         {
             if (data == null) return;
@@ -632,7 +635,7 @@ namespace SO2RAccess
             // so the row requirement and position below come from THIS skill's action
             // list, not the previously visited skill's (stale "Needs X" 2026-09-26).
             int stackFocus = ResolveFocusFromStack();
-            if (stackFocus >= 0 && stackFocus != _icFocusedIdx)
+            if (stackFocus >= 0 && stackFocus != FocusedIdx)
                 SwitchActionFocus(stackFocus, "stack, hook");
 
             CaptureOwnedCount(__instance, data);
@@ -759,7 +762,7 @@ namespace SO2RAccess
             if (sb.Length > 0)
             {
                 TrackCharacterTab();
-                ScreenReader.Say(_icCharTab.Decorate(sb.ToString()));
+                ScreenReader.Say(CampMenuHandler.ItemCreationCharTab.Decorate(sb.ToString()));
                 DebugLogger.LogState($"CampIC: creation hook: {catName ?? "?"}, creates={data.dataList?.Count ?? 0} items");
             }
         }
@@ -779,7 +782,7 @@ namespace SO2RAccess
         {
             try
             {
-                var selectSkillSel = _campWindow?.selectSpecialSkillSelector;
+                var selectSkillSel = CampMenuHandler.CampWindow?.selectSpecialSkillSelector;
                 if (selectSkillSel == null)
                 {
                     DebugLogger.LogState("CampIC: ReadCurrentSpecialSkillId — selectSpecialSkillSelector is null.");

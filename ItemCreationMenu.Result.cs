@@ -6,21 +6,21 @@ using System.Text;
 
 namespace SO2RAccess
 {
-    // Partial class fragment of CampMenuHandler (Item Creation): result-screen polling, new-result detection, result diagnostics.
-    public partial class CampMenuHandler
+    // Result-screen polling, new-result detection, result diagnostics.
+    internal static partial class ItemCreationMenu
     {
         #region Screen 3: Result
 
-        private void UpdateICResult()
+        private static void UpdateICResult()
         {
-            if (_icResultSelector == null) return;
+            if (ResultSelector == null) return;
 
             // The screen coming to the front schedules the announcement
             // (OnStackTopChanged); changed content is the second signal.
             DetectNewResult();
 
             bool isActive;
-            try { isActive = _icResultSelector.gameObject.activeInHierarchy; }
+            try { isActive = ResultSelector.gameObject.activeInHierarchy; }
             catch { return; }
 
             bool shouldPoll = _icResultState.CheckEntry(
@@ -38,7 +38,7 @@ namespace SO2RAccess
 
             try
             {
-                var listBase = _icResultSelector.TryCast<UIListSelectorBase>();
+                var listBase = ResultSelector.TryCast<UIListSelectorBase>();
                 if (listBase == null) return;
 
                 int idx = listBase.currentIndex;
@@ -95,9 +95,9 @@ namespace SO2RAccess
         /// <summary>
         /// Detects a changed result list by the signature of its first item and
         /// schedules the announcement. The same item created twice in a row has the
-        /// same signature; that case is covered by <see cref="OnStackTopChanged"/>.
+        /// same signature; that case is covered by <see cref="CampMenuHandler.OnStackTopChanged"/>.
         /// </summary>
-        private void DetectNewResult()
+        private static void DetectNewResult()
         {
             string sig = GetResultSignature();
 
@@ -111,7 +111,7 @@ namespace SO2RAccess
         /// Lets the first row of a new result be read after a short delay, which gives
         /// the result list time to fill.
         /// </summary>
-        private static void ScheduleResult(string reason)
+        internal static void ScheduleResult(string reason)
         {
             _icResultReadyTime = UnityEngine.Time.time + 0.5f;
             DebugLogger.LogState($"CampIC: new result ({reason}), announce scheduled.");
@@ -132,7 +132,7 @@ namespace SO2RAccess
             _icResultCursorStale = false;
             try
             {
-                var listBase = _icResultSelector?.TryCast<UIListSelectorBase>();
+                var listBase = ResultSelector?.TryCast<UIListSelectorBase>();
                 if (listBase != null)
                     _icResultState.SeedOnOpen(listBase.currentIndex);
                 else
@@ -156,7 +156,7 @@ namespace SO2RAccess
         {
             try
             {
-                var listBase = _icResultSelector?.TryCast<UIListSelectorBase>();
+                var listBase = ResultSelector?.TryCast<UIListSelectorBase>();
                 var list = listBase?.currentDataList;
                 if (list != null && list.Count > 0)
                 {

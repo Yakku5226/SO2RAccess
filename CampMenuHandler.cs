@@ -87,12 +87,12 @@ namespace SO2RAccess
         private static float _campOpenTime;
 
         /// <summary>Cached UICampWindow instance for detecting camp closure.</summary>
-        private static UICampWindow _campWindow = null;
+        internal static UICampWindow CampWindow = null;
 
         // Tracks which root menu item is highlighted (for sub-screen detection).
         // Holds the CampMenuItem ENUM identifier ("Equip", "BattleSkill", ...), which is
         // stable across game languages — never compare against on-screen text here.
-        private static string _lastRootMenuItemName = "";
+        internal static string LastRootMenuItemName = "";
 
         // Localized on-screen labels for root menu items, keyed by CampMenuItem enum
         // value. UICampMenuItemData carries no display text (only the enum), and the
@@ -116,13 +116,13 @@ namespace SO2RAccess
             // Detect camp window closure — clear IsCampOpen when the window is closed.
             // NOTE: gameObject.activeInHierarchy stays true even after camp closes,
             // so we use WindowComponent.IsOpened which properly tracks open/close state.
-            if (IsCampOpen && _campWindow != null)
+            if (IsCampOpen && CampWindow != null)
             {
                 try
                 {
                     // Grace period: IsOpened returns false during the opening animation,
                     // so ignore it for the first second after the Open postfix fires.
-                    if (!_campWindow.IsOpened && (UnityEngine.Time.time - _campOpenTime) > 1.0f)
+                    if (!CampWindow.IsOpened && (UnityEngine.Time.time - _campOpenTime) > 1.0f)
                     {
                         MarkCampClosed();
                         DebugLogger.LogState("CampMenu: window closed (IsCampOpen=false via IsOpened).");
@@ -148,8 +148,8 @@ namespace SO2RAccess
             UpdatePartyFormationSelector();
             UpdateAssistSettingSelector();
             UpdateTacticsSelector();
-            UpdateItemCreation();
-            UpdateSkillLearning();
+            ItemCreationMenu.UpdateItemCreation();
+            ItemCreationMenu.UpdateSkillLearning();
             UpdateQuestList();
             UpdateMissionList();
             UpdateTutorialSelector();
@@ -223,7 +223,7 @@ namespace SO2RAccess
                 if (item == null) return;
 
                 string name = item.menuItem.ToString();
-                _lastRootMenuItemName = name;
+                LastRootMenuItemName = name;
                 bool available = item.canDecisioned;
 
                 // Speak the localized on-screen label; the enum identifier is the
@@ -236,7 +236,7 @@ namespace SO2RAccess
                     $"{name} spoken='{spokenName}' available={available} ({idx + 1}/{total})");
 
                 // The item creation shortcut opens past this menu: its row is not on screen.
-                if (_isFieldShortcutIC) return;
+                if (ItemCreationMenu.IsFieldShortcut) return;
 
                 if (available)
                     ScreenReader.Say(Loc.Get("camp_menu_item", spokenName, idx + 1, total));
@@ -264,13 +264,13 @@ namespace SO2RAccess
         private static void MarkCampClosed()
         {
             IsCampOpen = false;
-            _isFieldShortcutIC = false;
-            _campWindow = null;
+            ItemCreationMenu.IsFieldShortcut = false;
+            CampWindow = null;
             _menuSelector = null;
             _wasActive = false;
             _lastIndex = -1;
-            _lastRootMenuItemName = "";
-            _lastStackTopPointer = IntPtr.Zero;
+            LastRootMenuItemName = "";
+            LastStackTopPointer = IntPtr.Zero;
             _partyPickerOpen = false;
             _formationScreenInFront = false;
             ResetStatusScreen();

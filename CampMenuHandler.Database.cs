@@ -60,7 +60,7 @@ namespace SO2RAccess
         /// </summary>
         private void UpdateTutorialSelector()
         {
-            if (_lastRootMenuItemName != "Tutorial") return;
+            if (LastRootMenuItemName != "Tutorial") return;
             if (_tutorialSelector == null) return;
 
             try
@@ -188,7 +188,7 @@ namespace SO2RAccess
         /// </summary>
         private void UpdateEnemyPictureBook()
         {
-            if (_lastRootMenuItemName != "EnemyList") return;
+            if (LastRootMenuItemName != "EnemyList") return;
             if (_enemyPBSelector == null) return;
 
             try
@@ -309,7 +309,7 @@ namespace SO2RAccess
         /// </summary>
         private void UpdateItemPictureBook()
         {
-            if (_lastRootMenuItemName != "ItemPictureBook") return;
+            if (LastRootMenuItemName != "ItemPictureBook") return;
             if (_itemPBSelector == null) return;
 
             try
@@ -407,7 +407,7 @@ namespace SO2RAccess
         /// </summary>
         private void UpdateFishPictureBook()
         {
-            if (_lastRootMenuItemName != "FishPictureBook") return;
+            if (LastRootMenuItemName != "FishPictureBook") return;
             if (_fishPBSelector == null) return;
 
             try
@@ -520,7 +520,7 @@ namespace SO2RAccess
         /// </summary>
         private void UpdateLocationPictureBook()
         {
-            if (_lastRootMenuItemName != "Location") return;
+            if (LastRootMenuItemName != "Location") return;
             if (_locationPBSelector == null) return;
 
             try
@@ -626,12 +626,12 @@ namespace SO2RAccess
         /// </summary>
         private void UpdatePlayerData()
         {
-            if (_lastRootMenuItemName != "PlayerData") return;
+            if (LastRootMenuItemName != "PlayerData") return;
             if (_playerDataSelector == null || _playerDataPresenter == null) return;
 
             // The selector is active while its menu row is only highlighted; without this
             // the virtual cursor moves, and reads empty stats, from the menu.
-            if (!IsSelector(_playerDataSelector, _lastStackTopPointer)) return;
+            if (!IsSelector(_playerDataSelector, LastStackTopPointer)) return;
 
             try
             {

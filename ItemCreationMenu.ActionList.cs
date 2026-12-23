@@ -6,12 +6,12 @@ using System.Text;
 
 namespace SO2RAccess
 {
-    // Partial class fragment of CampMenuHandler (Item Creation): action-list polling, focus resolution, character tab, Train/Scout pollers, create-mode.
-    public partial class CampMenuHandler
+    // Action-list polling, focus resolution, character tab, Train/Scout pollers, create-mode.
+    internal static partial class ItemCreationMenu
     {
         #region Screen 2: Action List
 
-        private void UpdateICActionList()
+        private static void UpdateICActionList()
         {
             // Train and Scout have dedicated selectors with their own detection.
             // Gate on _icActiveSkillId (set by the creation hook) and handle
@@ -40,7 +40,7 @@ namespace SO2RAccess
                 reason = "list";
             }
 
-            if (focused >= 0 && focused != _icFocusedIdx)
+            if (focused >= 0 && focused != FocusedIdx)
                 SwitchActionFocus(focused, reason);
 
             // Back from a result or a dialog to a list only this poll reads: the cursor
@@ -50,9 +50,9 @@ namespace SO2RAccess
                 _icActionState.LastIndex = -1;
             _icListWasOnTop = onTop;
 
-            if (_icFocusedIdx < 0 || _icActionListBase == null) return;
+            if (FocusedIdx < 0 || _icActionListBase == null) return;
 
-            _icActiveSelector = _icAllSelectors[_icFocusedIdx];
+            _icActiveSelector = _icAllSelectors[FocusedIdx];
 
             // Track character tab changes.
             TrackCharacterTab();
@@ -66,7 +66,7 @@ namespace SO2RAccess
             {
                 _icCreationHookFired = false;
                 // A switch the hook could not see yet: name the character after the row.
-                ScreenReader.SayQueued(_icCharTab.Take());
+                ScreenReader.SayQueued(CampMenuHandler.ItemCreationCharTab.Take());
                 try { _icActionState.LastIndex = _icActionListBase.currentIndex; }
                 catch { /* ignore */ }
                 return;
@@ -94,7 +94,7 @@ namespace SO2RAccess
         {
             try
             {
-                var stack = _campWindow?.selectorStack;
+                var stack = CampMenuHandler.CampWindow?.selectorStack;
                 if (stack == null || stack.Count == 0) return -1;
 
                 var top = stack.Peek();
@@ -121,7 +121,7 @@ namespace SO2RAccess
         /// </summary>
         private static void SwitchActionFocus(int focused, string reason)
         {
-            _icFocusedIdx = focused;
+            FocusedIdx = focused;
             _icActiveSelector = _icAllSelectors[focused];
             try { _icActionListBase = _icActiveSelector.actionSelector?.TryCast<UIListSelectorBase>(); }
             catch { _icActionListBase = null; }
@@ -131,7 +131,7 @@ namespace SO2RAccess
             // TrackCharacterTab then only speaks on a real L/R tab change.
             try { _icLastCharTab = _icActiveSelector.currentTabIndex; }
             catch { _icLastCharTab = -1; }
-            _icCharTab.Reset();
+            CampMenuHandler.ItemCreationCharTab.Reset();
             ResetCreateModeState();
             _icActionPresenter = null;
             DebugLogger.LogState($"CampIC_Action: focus -> #{focused} ({reason}).");
@@ -218,7 +218,7 @@ namespace SO2RAccess
                 }
                 if (!string.IsNullOrEmpty(charName))
                 {
-                    _icCharTab.Park(charName);
+                    CampMenuHandler.ItemCreationCharTab.Park(charName);
                     _icActionState.LastIndex = -1;
                     DebugLogger.LogState($"CampIC: character tab changed to {tabIdx} ({charName})");
                 }
@@ -235,7 +235,7 @@ namespace SO2RAccess
         /// because the stale-active selector may not be the Training one.
         /// Returns true if Train is active and handled, false otherwise.
         /// </summary>
-        private bool PollTrainSwitchSelector()
+        private static bool PollTrainSwitchSelector()
         {
             // Try to detect the Training selector by scanning all selectors.
             if (_icTrainSwitchSelector == null)
@@ -249,7 +249,7 @@ namespace SO2RAccess
                         if (trainingSel?.switchSelector != null)
                         {
                             _icTrainSwitchSelector = trainingSel.switchSelector;
-                            _icTrainSwitchLastIndex = -1;
+                            TrainSwitchLastIndex = -1;
                             DebugLogger.LogState("CampIC: Train switch selector found.");
                             break;
                         }
@@ -266,14 +266,14 @@ namespace SO2RAccess
                 if (_icTrainSwitchSelector.gameObject?.activeInHierarchy != true)
                 {
                     _icTrainSwitchSelector = null;
-                    _icTrainSwitchLastIndex = -1;
+                    TrainSwitchLastIndex = -1;
                     return false;
                 }
             }
             catch
             {
                 _icTrainSwitchSelector = null;
-                _icTrainSwitchLastIndex = -1;
+                TrainSwitchLastIndex = -1;
                 return false;
             }
 
@@ -285,8 +285,8 @@ namespace SO2RAccess
 
                 // Confirm flips a switch without moving the cursor.
                 string states = ReadTrainSwitchStates(charCount);
-                if (idx == _icTrainSwitchLastIndex && states == _icTrainSwitchStates) return true;
-                _icTrainSwitchLastIndex = idx;
+                if (idx == TrainSwitchLastIndex && states == _icTrainSwitchStates) return true;
+                TrainSwitchLastIndex = idx;
                 _icTrainSwitchStates = states;
 
                 // Total items = characters + "All On" + "All Off".
@@ -359,7 +359,7 @@ namespace SO2RAccess
         /// Uses the cached _icScoutSelector from camp open.
         /// Returns true if Scout is active and handled, false otherwise.
         /// </summary>
-        private bool PollScoutActionSelector()
+        private static bool PollScoutActionSelector()
         {
             if (_icScoutSelector == null) return false;
 
@@ -373,7 +373,7 @@ namespace SO2RAccess
                     if (listBase != null)
                     {
                         _icScoutActionListBase = listBase;
-                        _icScoutLastIndex = -1;
+                        ScoutLastIndex = -1;
                     }
                 }
                 catch { /* skip */ }
@@ -389,8 +389,8 @@ namespace SO2RAccess
                 if (count <= 0) return false;
 
                 int idx = _icScoutActionListBase.currentIndex;
-                if (idx == _icScoutLastIndex) return true;
-                _icScoutLastIndex = idx;
+                if (idx == ScoutLastIndex) return true;
+                ScoutLastIndex = idx;
 
                 if (idx < 0 || idx >= count) return true;
 
@@ -431,7 +431,7 @@ namespace SO2RAccess
         /// when none is on screen (skill selection or the count stage), letting the generic
         /// action poller take over.
         /// </summary>
-        private bool PollItemListSkills()
+        private static bool PollItemListSkills()
         {
             // The count adjuster overlays on top of the still-populated item list, so check
             // it FIRST — otherwise a picker's "no move" path would swallow the frame and
@@ -467,7 +467,7 @@ namespace SO2RAccess
         /// list (last index -1) means the user just entered it. Returns true when this
         /// picker is active and handled; false when its list is empty (off screen).
         /// </summary>
-        private bool PollItemPicker(UIListSelectorBase itemList, ref int lastIndex, string headingKey, string logTag)
+        private static bool PollItemPicker(UIListSelectorBase itemList, ref int lastIndex, string headingKey, string logTag)
         {
             if (itemList == null) { lastIndex = -1; return false; }
 
@@ -569,7 +569,7 @@ namespace SO2RAccess
         /// only while the adjuster is on screen and currentCreateCount is positive then.
         /// Returns true when the adjuster is active (handled), false otherwise.
         /// </summary>
-        private bool TryPollItemSkillCreateMode(UICampSpecialSkillActionSelectorBase actionBase)
+        private static bool TryPollItemSkillCreateMode(UICampSpecialSkillActionSelectorBase actionBase)
         {
             if (actionBase == null) return false;
 
@@ -624,7 +624,7 @@ namespace SO2RAccess
         /// the "Implement IC?" dialog.
         /// Announces: entry with count + success rate, count changes, exit.
         /// </summary>
-        private void PollCreateMode()
+        private static void PollCreateMode()
         {
             // Cache action selector base.
             if (_icActionSelectorBase == null && _icActiveSelector != null)
@@ -739,7 +739,7 @@ namespace SO2RAccess
         /// Reads the row under the cursor of the current skill's action list when the
         /// creation hook has not done so.
         /// </summary>
-        private void PollActionListFallback()
+        private static void PollActionListFallback()
         {
             if (_icActionListBase == null) return;
 
@@ -785,7 +785,7 @@ namespace SO2RAccess
                             sb.Append(". ").Append(owned);
 
                         TextUtil.AppendPosition(sb, idx, count);
-                        ScreenReader.Say(_icCharTab.Decorate(sb.ToString()));
+                        ScreenReader.Say(CampMenuHandler.ItemCreationCharTab.Decorate(sb.ToString()));
                         DebugLogger.LogState($"CampIC: action fallback [{idx}] {name}");
                         return;
                     }

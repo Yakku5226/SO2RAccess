@@ -5,28 +5,26 @@ using System.Text;
 
 namespace SO2RAccess
 {
-    /// <summary>
-    /// Super Specialty sub-screen accessibility.
-    ///
-    /// Super Specialty skills (Master Chef, Orchestra, Bunny Call, etc.) appear in
-    /// two different menu systems:
-    ///
-    ///   Context A — Tab 2 of the IC skill selection list (UICampSelectSpecialSkillSelector).
-    ///     Accessed via: Camp → ItemCreation → R1/R1 to "Super Special Skills" tab,
-    ///     or Field D-pad Down → IC shortcut → R1/R1.
-    ///     Navigation is list-based (UIListSelectorBase). Info panel text is read
-    ///     from the existing UISpecialSkillInformationPresenter's GameText fields.
-    ///     Handled by TryPollSuperSpecialtyTab() called from UpdateICSkillSelection.
-    ///
-    ///   Context B — Skill Learning selector (UICampSkillLearningSelector).
-    ///     Accessed via: Camp → Enhance → Skill → R2.
-    ///     Completely separate menu system for improving/learning skills.
-    ///     List-based (UIListSelectorBase), accessed via _skillSelector.learningSelector.
-    ///     Has its own UISkillLearningInformationPresenter with skillName, skillDescription,
-    ///     and superSpecialSkillLearningPresenter for conditions.
-    ///     Data items: UISkillLearningListItemData (skillName, level).
-    /// </summary>
-    public partial class CampMenuHandler
+    // Super Specialty sub-screen accessibility.
+    //
+    // Super Specialty skills (Master Chef, Orchestra, Bunny Call, etc.) appear in
+    // two different menu systems:
+    //
+    //   Context A — Tab 2 of the IC skill selection list (UICampSelectSpecialSkillSelector).
+    //     Accessed via: Camp → ItemCreation → R1/R1 to "Super Special Skills" tab,
+    //     or Field D-pad Down → IC shortcut → R1/R1.
+    //     Navigation is list-based (UIListSelectorBase). Info panel text is read
+    //     from the existing UISpecialSkillInformationPresenter's GameText fields.
+    //     Handled by TryPollSuperSpecialtyTab() called from UpdateICSkillSelection.
+    //
+    //   Context B — Skill Learning selector (UICampSkillLearningSelector).
+    //     Accessed via: Camp → Enhance → Skill → R2.
+    //     Completely separate menu system for improving/learning skills.
+    //     List-based (UIListSelectorBase), accessed via CampMenuHandler.SkillSelector.learningSelector.
+    //     Has its own UISkillLearningInformationPresenter with skillName, skillDescription,
+    //     and superSpecialSkillLearningPresenter for conditions.
+    //     Data items: UISkillLearningListItemData (skillName, level).
+    internal static partial class ItemCreationMenu
     {
         #region Skill Learning Fields (Context B)
 
@@ -49,9 +47,9 @@ namespace SO2RAccess
 
             try
             {
-                if (_skillSelector != null)
+                if (CampMenuHandler.SkillSelector != null)
                 {
-                    _slSelector = _skillSelector.learningSelector;
+                    _slSelector = CampMenuHandler.SkillSelector.learningSelector;
                     if (_slSelector != null)
                     {
                         DebugLogger.LogState("CampSL: learning selector cached.");
@@ -87,7 +85,7 @@ namespace SO2RAccess
         /// a second Set overload to update the SAME info presenter for super specialties.
         /// We read skillName.text, skillDescription.text, and the
         /// superSpecialSkillLearningPresenter's condition GameText fields.
-        /// Called from UpdateICSkillSelection when _icLastTab == 2.
+        /// Called from UpdateICSkillSelection when LastTab == 2.
         /// </summary>
         /// <summary>Skill name and level from the last two-condition Set call (tab 2 rows).</summary>
         private static string _ssTab2HookName;
@@ -99,28 +97,28 @@ namespace SO2RAccess
         /// the level (above 0 = learned) for <see cref="TryPollSuperSpecialtyTab"/>.
         /// Harmony calls this by name — must match nameof() in ApplyPatches.
         /// </summary>
-        private static void SkillInfoPresenter_SetTwoConditions_Postfix(string skillName, int level)
+        internal static void SkillInfoPresenter_SetTwoConditions_Postfix(string skillName, int level)
         {
             _ssTab2HookName = skillName;
             _ssTab2HookLevel = level;
         }
 
-        private void TryPollSuperSpecialtyTab()
+        private static void TryPollSuperSpecialtyTab()
         {
             try
             {
-                var listBase = _icSkillSelector?.TryCast<UIListSelectorBase>();
+                var listBase = SkillSelector?.TryCast<UIListSelectorBase>();
                 if (listBase == null) return;
 
                 int idx = listBase.currentIndex;
-                if (idx == _icSkillState.LastIndex) return;
-                _icSkillState.LastIndex = idx;
+                if (idx == SkillState.LastIndex) return;
+                SkillState.LastIndex = idx;
 
                 int count = listBase.currentDataList?.Count ?? 0;
                 if (count <= 0) return;
 
                 // Read from the SAME informationPresenter that tabs 0/1 use.
-                var infoPresenter = _icSkillSelector.informationPresenter;
+                var infoPresenter = SkillSelector.informationPresenter;
                 if (infoPresenter == null)
                 {
                     ScreenReader.Say(Loc.Get("ss_position", idx + 1, count));
@@ -194,10 +192,10 @@ namespace SO2RAccess
         /// Polls the skill learning selector for navigation changes.
         /// Called from Update() unconditionally (Enhance path, not IC).
         /// </summary>
-        private void UpdateSkillLearning()
+        internal static void UpdateSkillLearning()
         {
             // Reached from the camp menu only; opening the camp resets this state.
-            if (!IsCampOpen || _slSelector == null) return;
+            if (!CampMenuHandler.IsCampOpen || _slSelector == null) return;
 
             bool isActive;
             try { isActive = _slSelector.gameObject.activeInHierarchy; }

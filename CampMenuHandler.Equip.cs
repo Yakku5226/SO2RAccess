@@ -72,7 +72,7 @@ namespace SO2RAccess
             if (_equipSelector == null) return;
 
             // Only poll when the root menu highlights "Equip".
-            if (_lastRootMenuItemName != "Equip") return;
+            if (LastRootMenuItemName != "Equip") return;
 
             try
             {
@@ -287,8 +287,8 @@ namespace SO2RAccess
         private static void ElementalGroupPresenter_Set_Postfix(
             Il2CppSystem.Collections.Generic.List<UIElementalData> dataList)
         {
-            bool isEquip = _lastRootMenuItemName == "Equip" && _equipSelector != null;
-            bool isStatus = _lastRootMenuItemName == "Status";
+            bool isEquip = LastRootMenuItemName == "Equip" && _equipSelector != null;
+            bool isStatus = LastRootMenuItemName == "Status";
             if (!isEquip && !isStatus) return;
 
             try
@@ -345,7 +345,7 @@ namespace SO2RAccess
         {
             // Cache effect/factor info for the item sub-screen whenever
             // the info panel updates — used by UpdateItemSelector polling.
-            if (_lastRootMenuItemName == "Item" && data != null)
+            if (LastRootMenuItemName == "Item" && data != null)
             {
                 _itemCachedEffect = data.itemEffectInformation ?? "";
                 _itemCachedFactorName = data.itemFactorName ?? "";
@@ -362,7 +362,7 @@ namespace SO2RAccess
 
             // Gate: only process equip announcements when the equip screen is open.
             if (_equipSelector == null) return;
-            if (_lastRootMenuItemName != "Equip") return;
+            if (LastRootMenuItemName != "Equip") return;
 
             try
             {

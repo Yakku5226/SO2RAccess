@@ -44,11 +44,11 @@ namespace SO2RAccess
 
         /// <summary>
         /// Polls the quest list selector and announces entries.
-        /// Gated on _lastRootMenuItemName == "QuestList" (camp sub-menu).
+        /// Gated on LastRootMenuItemName == "QuestList" (camp sub-menu).
         /// </summary>
         private void UpdateQuestList()
         {
-            if (_lastRootMenuItemName != "QuestList") return;
+            if (LastRootMenuItemName != "QuestList") return;
             if (_questSelector == null)
             {
                 var window = UiFinder.FindGameWindow<UIQuestWindow>(

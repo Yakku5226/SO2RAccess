@@ -46,11 +46,11 @@ namespace SO2RAccess
 
         /// <summary>
         /// Polls the mission list selector and announces entries.
-        /// Gated on _lastRootMenuItemName == "MissionList" (camp sub-menu).
+        /// Gated on LastRootMenuItemName == "MissionList" (camp sub-menu).
         /// </summary>
         private void UpdateMissionList()
         {
-            if (_lastRootMenuItemName != "MissionList") return;
+            if (LastRootMenuItemName != "MissionList") return;
             if (_missionSelector == null)
             {
                 var window = UiFinder.FindGameWindow<UIMissionWindow>(

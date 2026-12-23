@@ -32,3 +32,6 @@ Start: all tours (label start) match the baseline, except one enemy line in batt
 - Step 6c, `WorldmapWalker`: only moves. Tour worldmap: same. Bunny, fishing stands and resume after a battle are on the test list.
 - Step 7, `FieldWalker`: moves, plus one method per group of resets. Tour town same; dungeon and flower: a pickup with a full bag ("Rose Hip", "Daze Bomb"), gone in the next run with the same walker.
 - Step 8, names and `InjectedInput`. All 11 tours: same, except battle at an unsteady step ("Opera, Possessed.", a status effect by chance). All text strings and numbers in the code compared with the state before Block 3: only one log line changed its class name.
+
+## Block 4
+- `ItemCreationMenu`: only moves and names. All five camp tours: same. Results of a creation and skill learning are on the test list.
