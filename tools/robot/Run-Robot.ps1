@@ -83,7 +83,8 @@ try {
     }
     # Without these the game quits and lets Steam start it again as another process.
     $env:SteamAppId = '2238900'; $env:SteamGameId = '2238900'
-    $process = Start-Process -FilePath (Join-Path $game 'SO2R.exe') -WorkingDirectory $game -PassThru
+    # Offline: MelonLoader's question to its web server at every start sometimes never returns (froze 2 of 33 runs).
+    $process = Start-Process -FilePath (Join-Path $game 'SO2R.exe') -ArgumentList '--melonloader.agfoffline' -WorkingDirectory $game -PassThru
     $size = 0; $grew = Get-Date
     while (((Get-Date) - $started).TotalSeconds -lt $TimeoutSec) {
         Start-Sleep -Milliseconds 500

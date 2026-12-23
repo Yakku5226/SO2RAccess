@@ -4,6 +4,7 @@
   python tools/robot/compare_runs.py --noise              list what the baseline runs disagree about
 
 What is compared: every spoken line in order, attached hooks, warnings and errors, audit results.
+Left out: MelonLoader's own network messages, and items picked up by chance while walking.
 A step whose baseline runs are all alike must be exactly alike. In the other steps (walking people,
 distances) numbers are ignored, and a line counts as a difference when no baseline run ever had it,
 or when every baseline run had it and it is gone. Exit code 0 = no difference, 1 = differences,
@@ -19,6 +20,10 @@ PREFIX = "[SO2RAccess] "
 HOOK = re.compile(r"hook attached|patch(es)? applied|hook applied|initialized\.$", re.I)
 PROBLEM = re.compile(r"\b(error|warning|exception|failed)\b", re.I)
 AUDIT = re.compile(r"audit", re.I)
+# MelonLoader's own web request at the start, not the mod; the runner now switches it off.
+LOADER_NETWORK = re.compile(r"^\[Il2CppAssemblyGenerator\]|^--->? .*(HttpRequestException|inner exception)|melonloader\.com|^---> System\.|^at System\.Net\.")
+# Walking picks up random items ("Ruby x1"); which ones is luck.
+PICKUP = re.compile(r"^[^.:,]+ x\d+$")
 # Times and frame dependent values inside otherwise fixed lines.
 MILLISECONDS = re.compile(r"\b\d+([.,]\d+)? ?ms\b")
 NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
@@ -38,8 +43,11 @@ def read(path):
             elif text.startswith("blocked ") and "for this run" not in text:
                 steps[-1][2].append(text)
             continue
+        if LOADER_NETWORK.search(line):
+            continue
         if line.startswith("[SR] "):
-            steps[-1][1].append(line[5:])
+            if not (steps[-1][0].split(": ")[-1].startswith("wait-") and PICKUP.match(line[5:])):
+                steps[-1][1].append(line[5:])
         elif HOOK.search(line) or PROBLEM.search(line) or AUDIT.search(line):
             steps[-1][2].append(MILLISECONDS.sub("# ms", line))
     return steps, result
