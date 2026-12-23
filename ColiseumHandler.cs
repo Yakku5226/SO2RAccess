@@ -33,7 +33,7 @@ namespace SO2RAccess
         #region Fields
 
         private static UIColiseumWindow _window;
-        private static int _findCooldown;
+        private static float _nextFindTime;
         private static UIDefine.ColiseumState _state = UIDefine.ColiseumState.None;
 
         /// <summary>Opening announcement pending until the screen's data is populated.</summary>
@@ -57,7 +57,7 @@ namespace SO2RAccess
         public void OnSceneChanged()
         {
             _window = null;
-            _findCooldown = 0;
+            _nextFindTime = 0f;
             ResetScreenState(UIDefine.ColiseumState.None);
         }
 
@@ -105,19 +105,7 @@ namespace SO2RAccess
         {
             if (_window == null)
             {
-                if (_findCooldown > 0) { _findCooldown--; return; }
-                _findCooldown = 60;
-
-                try
-                {
-                    var found = UnityEngine.Object.FindObjectsOfType<UIColiseumWindow>(true);
-                    if (found != null && found.Length > 0) _window = found[0];
-                    if (_window != null) DebugLogger.LogState("Coliseum: cached UIColiseumWindow reference.");
-                }
-                catch (Exception ex)
-                {
-                    DebugLogger.LogState($"Coliseum: detection error: {ex.Message}");
-                }
+                UiFinder.TryFindWindow(ref _window, ref _nextFindTime, "Coliseum");
                 return;
             }
 
@@ -143,7 +131,7 @@ namespace SO2RAccess
             {
                 DebugLogger.LogState($"Coliseum: detection error: {ex.Message}");
                 _window = null;
-                _findCooldown = 0;
+                _nextFindTime = 0f;
                 ResetScreenState(UIDefine.ColiseumState.None);
             }
         }

@@ -32,7 +32,7 @@ namespace SO2RAccess
         // References (lazy-found, reset on scene change)
         private UIBattleWindow _battleWindow;
         private UIBattlePauseSelector _pauseSelector;
-        private int _findCooldown;
+        private float _nextFindTime;
 
         // Pause state
         private bool _isPauseOpen;
@@ -275,7 +275,7 @@ namespace SO2RAccess
             _pauseSelector = null;
             _isPauseOpen = false;
             _lastCharIndex = -1;
-            _findCooldown = 0;
+            _nextFindTime = 0f;
             _tiers = null;
             _iconCategoryMap = null;
             _characterChangePending = false;
@@ -308,22 +308,8 @@ namespace SO2RAccess
             // Step 1: Find battle window (throttled)
             if (_battleWindow == null)
             {
-                if (_findCooldown > 0) { _findCooldown--; return; }
-                _findCooldown = 60;
-
-                try
-                {
-                    _battleWindow = UnityEngine.Object.FindObjectOfType<UIBattleWindow>();
-                    if (_battleWindow != null)
-                    {
-                        _pauseSelector = _battleWindow.pauseSelector;
-                        DebugLogger.LogState("BattlePause: cached UIBattleWindow reference.");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    DebugLogger.LogState($"BattlePause: find error: {ex.Message}");
-                }
+                if (UiFinder.TryFindWindow(ref _battleWindow, ref _nextFindTime, "BattlePause"))
+                    _pauseSelector = _battleWindow.pauseSelector;
                 return;
             }
 
@@ -341,6 +327,9 @@ namespace SO2RAccess
                     _isPauseOpen = true;
                     _currentTier = 0;
                     _tiers = null;
+
+                    // The window may have been cached while closed: read its selector now.
+                    _pauseSelector = _battleWindow.pauseSelector;
 
                     // Seed character index to current
                     if (_pauseSelector != null)
@@ -375,7 +364,7 @@ namespace SO2RAccess
                 _battleWindow = null;
                 _pauseSelector = null;
                 _isPauseOpen = false;
-                _findCooldown = 0;
+                _nextFindTime = 0f;
                 return;
             }
 

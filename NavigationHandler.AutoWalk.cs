@@ -228,7 +228,7 @@ namespace SO2RAccess
             // Arm NPC-aware carving: carvers are placed on the first field-update frame
             // (UpdateFieldCarvers), then the path is recomputed once they've cut the mesh
             // (the path above was computed on the un-carved mesh). World map excluded.
-            _carveRefreshTimer  = 0f;
+            _carveRefreshTimer  = CarverRefreshInterval; // first placement at once
             _carvePeriodicTimer = 0f;
             _carveWedgeRecalcs  = 0;
             _carveForceRecalcAt = (!_isWorldmap && ModSettings.NpcAwarePathfindingEnabled)
@@ -477,6 +477,7 @@ namespace SO2RAccess
             _isAvoidingObstacle         = false;
             _avoidanceAttempt           = 0;
             ResetLivelockState();
+            _carveRefreshTimer          = CarverRefreshInterval; // first placement at once
 
             try { _autoWalkSpeed = player.GetMoveSpeed(true); }
             catch { _autoWalkSpeed = 10.0f; }
@@ -736,18 +737,9 @@ namespace SO2RAccess
 
             for (int i = 0; i < _completePathProbes.Length; i++)
             {
-                Vector3 probe = playerPos + _completePathProbes[i];
-                if (!NavMesh.SamplePosition(probe, out NavMeshHit pHit,
-                    1.5f, NavMesh.AllAreas))
-                    continue;
-                // Keep the snap on the player's own level.
-                if (Mathf.Abs(pHit.position.y - playerPos.y) > FloorChangeThreshold)
-                    continue;
-                // Locked-door maps: never start on the far side of a wall.
-                if (HasColourDoors && WallBetween(playerPos, pHit.position))
-                    continue;
+                if (!TryGetProbeStart(playerPos, i, out Vector3 start)) continue;
 
-                NavMesh.CalculatePath(pHit.position, targetHit.position,
+                NavMesh.CalculatePath(start, targetHit.position,
                     NavMesh.AllAreas, result);
                 if (result.status == NavMeshPathStatus.PathComplete)
                 {
@@ -760,6 +752,47 @@ namespace SO2RAccess
                 }
             }
             return false;
+        }
+
+        private enum ProbeStart : byte { Unknown, Usable, Rejected }
+
+        private readonly ProbeStart[] _probeStartStates = new ProbeStart[_completePathProbes.Length];
+        private readonly Vector3[] _probeStarts = new Vector3[_completePathProbes.Length];
+        private Vector3 _probeStartsFrom;
+        private int  _probeStartsFrame = -1;
+        private bool _probeStartsWallChecked;
+
+        /// <summary>
+        /// The route start for one of the <see cref="_completePathProbes"/>, false when
+        /// it is off the NavMesh, on another level or behind a wall. Remembered for the
+        /// same position within one frame: a list refresh asks for every target it
+        /// cannot reach, and on Phynal 6F (about 24 enemies behind locked doors) the
+        /// repeated wall probes were a large part of a 160 ms refresh.
+        /// </summary>
+        private bool TryGetProbeStart(Vector3 playerPos, int index, out Vector3 start)
+        {
+            if (_probeStartsFrame != Time.frameCount || _probeStartsFrom != playerPos
+                || _probeStartsWallChecked != HasColourDoors)
+            {
+                _probeStartsFrame       = Time.frameCount;
+                _probeStartsFrom        = playerPos;
+                _probeStartsWallChecked = HasColourDoors;
+                Array.Clear(_probeStartStates, 0, _probeStartStates.Length);
+            }
+
+            if (_probeStartStates[index] == ProbeStart.Unknown)
+            {
+                bool usable = NavMesh.SamplePosition(playerPos + _completePathProbes[index],
+                        out NavMeshHit hit, 1.5f, NavMesh.AllAreas)
+                    // Keep the snap on the player's own level.
+                    && Mathf.Abs(hit.position.y - playerPos.y) <= FloorChangeThreshold
+                    // Locked-door maps: never start on the far side of a wall.
+                    && !(HasColourDoors && WallBetween(playerPos, hit.position));
+                _probeStarts[index]      = hit.position;
+                _probeStartStates[index] = usable ? ProbeStart.Usable : ProbeStart.Rejected;
+            }
+            start = _probeStarts[index];
+            return _probeStartStates[index] == ProbeStart.Usable;
         }
 
         /// <summary>
@@ -1406,6 +1439,7 @@ namespace SO2RAccess
         /// <summary>Logs the accepted path details.</summary>
         private static void LogPath(Vector3[] corners)
         {
+            if (!DebugLogger.Enabled) return;
             var sb = new System.Text.StringBuilder();
             sb.Append($"NAV path: {corners.Length} waypoints");
             for (int i = 0; i < corners.Length; i++)
@@ -1430,10 +1464,13 @@ namespace SO2RAccess
                 return;
             }
 
-            // Place immediately on first use (ActiveCount==0); then throttle.
+            if (_carverPool.Suppressed) return; // positions would be ignored
+
+            // Always throttled, also while no NPC is near: the scan covers the
+            // whole scene. A walk starts with the timer full, so the first
+            // placement is immediate.
             _carveRefreshTimer += Time.deltaTime;
-            if (_carverPool.ActiveCount > 0 && _carveRefreshTimer < CarverRefreshInterval)
-                return;
+            if (_carveRefreshTimer < CarverRefreshInterval) return;
             _carveRefreshTimer = 0f;
 
             GatherCarveTargets(playerPos, _carveScratch);

@@ -92,7 +92,8 @@ namespace SO2RAccess
                         listable = ApplyPuzzleState(puzzles, kind, gimmick,
                             out identity, out noteKey, out group, out puzzleNote);
 
-                    DebugLogger.LogGameValue("NAV:GIMMICK",
+                    if (DebugLogger.Enabled)
+                        DebugLogger.LogGameValue("NAV:GIMMICK",
                         $"[{i}] {typeName} kind={kind} startup={InteractableRegistry.StartupText(gimmick)} " +
                         $"listed={listable} pos=({pos.x:F1},{pos.y:F1},{pos.z:F1}){DescribeGimmick(kind, gimmick)}{puzzleNote}");
 

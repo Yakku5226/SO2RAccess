@@ -211,8 +211,9 @@ namespace SO2RAccess
                     // The trail link carries a real direction of travel
                     // (_lastNode -> current), which lets a steep edge be recognised
                     // as a climb when the player actually moved uphill.
-                    Connect(_lastNode, current, observedFrom: _lastNode);
-                    _dirty = true;
+                    // Only a new link needs saving: walking over known ground used
+                    // to rewrite the whole file every 10 s.
+                    if (Connect(_lastNode, current, observedFrom: _lastNode)) _dirty = true;
                 }
             }
             _lastNode = current;
@@ -318,34 +319,34 @@ namespace SO2RAccess
         /// OBSERVED to climb it — i.e. <paramref name="observedFrom"/> is the lower
         /// node — marking it a climb point (ladder). Pass observedFrom = -1 for
         /// links with no direction of travel (proximity merges, loaded edges).
+        /// Returns true when a link was added that did not exist before.
         /// </summary>
-        private void Connect(int a, int b, int observedFrom)
+        private bool Connect(int a, int b, int observedFrom)
         {
-            if (a == b) return;
+            if (a == b) return false;
 
             if (!IsSteepDrop(a, b))
-            {
-                AddDirected(a, b);
-                AddDirected(b, a);
-                return;
-            }
+                return AddDirected(a, b) | AddDirected(b, a); // both, no short circuit
 
             int hi = _nodes[a].y >= _nodes[b].y ? a : b;
             int lo = (hi == a) ? b : a;
-            AddDirected(hi, lo);                 // you can always fall down
+            bool added = AddDirected(hi, lo);    // you can always fall down
 
             // Uphill only if observed climbing, or already known to be a climb point.
             var pair = NormalizePair(lo, hi);
             if (observedFrom == lo || _climbEdges.Contains(pair))
             {
-                AddDirected(lo, hi);
+                added |= AddDirected(lo, hi);
                 if (_climbEdges.Add(pair)) _dirty = true;
             }
+            return added;
         }
 
-        private void AddDirected(int from, int to)
+        private bool AddDirected(int from, int to)
         {
-            if (!_adj[from].Contains(to)) _adj[from].Add(to);
+            if (_adj[from].Contains(to)) return false;
+            _adj[from].Add(to);
+            return true;
         }
 
         /// <summary>True when the edge is a near-vertical drop the player can fall
@@ -563,8 +564,12 @@ namespace SO2RAccess
                 foreach (var (lo, hi) in _climbEdges) data.ClimbEdges.Add(new[] { lo, hi });
                 foreach (var (a, b) in _bridges) data.Bridges.Add(new[] { a, b });
 
-                File.WriteAllText(Path.Combine(Dir, _mapId + ".json"),
-                    JsonSerializer.Serialize(data));
+                // Written beside the old file, then swapped in: a crash while writing
+                // must not cost the player the recording of this map.
+                string path = Path.Combine(Dir, _mapId + ".json");
+                string temp = path + ".tmp";
+                File.WriteAllText(temp, JsonSerializer.Serialize(data));
+                File.Move(temp, path, overwrite: true);
                 _dirty = false;
                 MelonLoader.MelonLogger.Msg(
                     $"[SO2RAccess] TRAVERSAL: saved {_nodes.Count} breadcrumbs, " +

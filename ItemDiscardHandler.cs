@@ -18,7 +18,7 @@ namespace SO2RAccess
     /// UISystemWindow (state SystemState.ItemDiscard, selector UIItemDiscardSelector),
     /// not on the camp window, so the camp handlers never see it (log 2026-09-26 09:19).
     ///
-    /// Detection: UISystemWindow found via FindObjectOfType (lazy, throttled) and
+    /// Detection: UISystemWindow found via UiFinder (lazy, throttled) and
     /// polled for IsOpened + current state == ItemDiscard, the same pattern as
     /// <see cref="EquipWizardHandler"/>. Cursor movement is native and fires no hooks,
     /// so currentIndex is polled each frame; marking a row does fire
@@ -32,7 +32,7 @@ namespace SO2RAccess
         private bool _patchesApplied;
 
         private static UISystemWindow _window;
-        private static int _findCooldown;
+        private static float _nextFindTime;
 
         private static bool _isOpen;
         private static UIItemDiscardSelector _selector;
@@ -101,7 +101,7 @@ namespace SO2RAccess
         public void OnSceneChanged()
         {
             _window = null;
-            _findCooldown = 0;
+            _nextFindTime = 0f;
             ResetScreenState();
         }
 
@@ -155,19 +155,7 @@ namespace SO2RAccess
         {
             if (_window == null)
             {
-                if (_findCooldown > 0) { _findCooldown--; return; }
-                _findCooldown = 60;
-
-                try
-                {
-                    _window = UnityEngine.Object.FindObjectOfType<UISystemWindow>();
-                    if (_window != null)
-                        DebugLogger.LogState("ItemDiscard: cached UISystemWindow reference.");
-                }
-                catch (Exception ex)
-                {
-                    DebugLogger.LogState($"ItemDiscard: detection error: {ex.Message}");
-                }
+                UiFinder.TryFindWindow(ref _window, ref _nextFindTime, "ItemDiscard");
                 return;
             }
 
@@ -200,7 +188,7 @@ namespace SO2RAccess
             {
                 DebugLogger.LogState($"ItemDiscard: detection error: {ex.Message}");
                 _window = null;
-                _findCooldown = 0;
+                _nextFindTime = 0f;
                 ResetScreenState();
             }
         }

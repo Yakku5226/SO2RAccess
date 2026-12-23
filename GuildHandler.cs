@@ -34,8 +34,7 @@ namespace SO2RAccess
         // Mission window — detected only to announce "Guild." for flows that open it.
         private static UIMissionWindow _missionWindow = null;
         private static bool _guildOpen = false;
-        private static int _findCooldown = 0;
-        private static bool _missionNotRegisteredLogged;
+        private static float _nextFindTime;
 
         // Guild quest list — the actual readable accept-missions menu.
         private static UIQuestSelector _questSelector = null;
@@ -91,7 +90,7 @@ namespace SO2RAccess
         public void OnSceneChanged()
         {
             _guildOpen = false;
-            _findCooldown = 0;
+            _nextFindTime = 0f;
             _questSelector = null;
             _questListBase = null;
             _questFind = 0f;
@@ -124,53 +123,7 @@ namespace SO2RAccess
         {
             if (_missionWindow == null)
             {
-                if (_findCooldown > 0) { _findCooldown--; return; }
-                _findCooldown = 60;
-
-                try
-                {
-                    var guiMgr = GameUIManager.Instance;
-                    if (guiMgr != null)
-                    {
-                        // GetWindow THROWS (KeyNotFoundException) while the window is not
-                        // registered yet — every scene load before a save is loaded. That
-                        // is an expected "not yet", so it is logged once, without the
-                        // IL2CPP stack trace, and the search falls through.
-                        WindowComponent wc = null;
-                        try
-                        {
-                            wc = guiMgr.GetWindow(UIDefine.WindowType.Mission);
-                        }
-                        catch (Exception)
-                        {
-                            if (!_missionNotRegisteredLogged)
-                            {
-                                _missionNotRegisteredLogged = true;
-                                DebugLogger.LogState("Guild: mission window not registered yet — will retry.");
-                            }
-                        }
-                        if (wc != null)
-                        {
-                            _missionWindow = wc.TryCast<UIMissionWindow>();
-                            if (_missionWindow != null)
-                            {
-                                DebugLogger.LogState("Guild: got window via GetWindow.");
-                                return;
-                            }
-                        }
-                    }
-
-                    var found = UnityEngine.Object.FindObjectOfType<UIMissionWindow>();
-                    if (found != null)
-                    {
-                        _missionWindow = found;
-                        DebugLogger.LogState("Guild: got window via FindObjectOfType.");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    DebugLogger.LogState($"Guild find error: {ex.Message}");
-                }
+                UiFinder.TryFindWindow(ref _missionWindow, ref _nextFindTime, "Guild");
                 return;
             }
 
@@ -197,7 +150,7 @@ namespace SO2RAccess
             {
                 _missionWindow = null;
                 _guildOpen = false;
-                _findCooldown = 0;
+                _nextFindTime = 0f;
             }
         }
 

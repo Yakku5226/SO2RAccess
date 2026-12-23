@@ -38,7 +38,7 @@ namespace SO2RAccess
         private UIBattleSelectCharacterSelector _targetSelector;
         private UIBattleTacticsSelector _tacticsSelector;
         private UIBattleOperationSelector _operationSelector;
-        private int _findCooldown;
+        private float _nextFindTime;
 
         // Phase detection via GetPeekSelector() — identifies active sub-screen
         private const int PHASE_NONE = 0;
@@ -285,7 +285,7 @@ namespace SO2RAccess
             _targetSelector = null;
             _tacticsSelector = null;
             _operationSelector = null;
-            _findCooldown = 0;
+            _nextFindTime = 0f;
             ResetAllState();
         }
 
@@ -295,26 +295,8 @@ namespace SO2RAccess
             // Lazy-find UIBattleWindow
             if (_battleWindow == null)
             {
-                if (_findCooldown > 0) { _findCooldown--; return; }
-                _findCooldown = 60;
-
-                try
-                {
-                    _battleWindow = UnityEngine.Object.FindObjectOfType<UIBattleWindow>();
-                    if (_battleWindow == null) return;
-
-                    _menuSelector = _battleWindow.menuSelector;
-                    _itemSelector = _battleWindow.itemSelector;
-                    _spellSelector = _battleWindow.spellSelector;
-                    _targetSelector = _battleWindow.selectCharacterSelector;
-                    _tacticsSelector = _battleWindow.tacticsSelector;
-                    _operationSelector = _battleWindow.operationSelector;
-                }
-                catch (Exception ex)
-                {
-                    DebugLogger.LogState($"BattleMenuHandler find error: {ex.Message}");
-                    return;
-                }
+                if (!UiFinder.TryFindWindow(ref _battleWindow, ref _nextFindTime, "BattleMenu")) return;
+                CacheSelectors();
             }
 
             try
@@ -348,6 +330,8 @@ namespace SO2RAccess
                     }
                     return;
                 }
+                // The window may have been cached while closed: read its selectors now.
+                if (!_wasWindowOpen) CacheSelectors();
                 _wasWindowOpen = true;
                 _loggedOperationSelectorWhileClosed = false;
 
@@ -377,6 +361,17 @@ namespace SO2RAccess
             {
                 DebugLogger.LogState($"BattleMenuHandler.Update error: {ex.Message}");
             }
+        }
+
+        /// <summary>Reads the sub-screen selectors from the cached battle window.</summary>
+        private void CacheSelectors()
+        {
+            _menuSelector = _battleWindow.menuSelector;
+            _itemSelector = _battleWindow.itemSelector;
+            _spellSelector = _battleWindow.spellSelector;
+            _targetSelector = _battleWindow.selectCharacterSelector;
+            _tacticsSelector = _battleWindow.tacticsSelector;
+            _operationSelector = _battleWindow.operationSelector;
         }
 
         private void ResetAllState()

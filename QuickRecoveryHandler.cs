@@ -368,15 +368,8 @@ namespace SO2RAccess
             // if EventManager reports free. Check the conversation window directly.
             try
             {
-                if (_conversationWindow == null
-                    && UnityEngine.Time.time >= _nextConversationFindTime)
-                {
-                    _nextConversationFindTime = UnityEngine.Time.time + 1f;
-                    _conversationWindow =
-                        UnityEngine.Object.FindObjectOfType<UIConversationWindow>();
-                }
-
-                if (_conversationWindow != null && _conversationWindow.IsShowingConversation)
+                if (UiFinder.TryFindWindow(ref _conversationWindow, ref _nextConversationFindTime,
+                        "QuickRecovery") && _conversationWindow.IsShowingConversation)
                     return true;
             }
             catch (Exception ex)

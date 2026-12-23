@@ -194,7 +194,8 @@ namespace SO2RAccess
                 built = BuildList();
             if (routine)
                 DebugLogger.LogState(
-                    $"NAV routine refresh: {buildTimer.ElapsedMilliseconds} ms, item log muted.");
+                    $"NAV routine refresh: {buildTimer.ElapsedMilliseconds} ms, item log muted " +
+                    $"({string.Join(", ", _buildPhases)}).");
             if (!built)
             {
                 _isOpen = false;
@@ -594,6 +595,10 @@ namespace SO2RAccess
                 // Closed flower-puzzle barriers likewise (FlowerPuzzle.cs).
                 RefreshFlowerPuzzle(fm, announce: false);
 
+                _buildPhases.Clear();
+                _buildPhaseEnd = 0;
+                MarkBuildPhase(sw, "wall state");
+
                 // Forget the stable numbers when entering a new map — numbers
                 // restart from 1 in distance order there. A battle keeps the
                 // map ID, so numbers survive fights.
@@ -633,17 +638,24 @@ namespace SO2RAccess
                 {
                     // Field map: full scan as before.
                     BuildNpcs(playerPos, mapID);
+                    MarkBuildPhase(sw, "npcs");
                     BuildChests(playerPos);
+                    MarkBuildPhase(sw, "chests");
                     BuildExits(playerPos);
                     BuildCrossings(mapID, playerPos); // NavigationHandler.Crossings.cs
+                    MarkBuildPhase(sw, "exits");
                     BuildMarkers(fm.FieldLocationPointList, playerPos);
                     BuildEvents(playerPos);
+                    MarkBuildPhase(sw, "markers+events");
                     LogSubEventTable(mapID); // debug-only: all stages + unlock conditions
                     BuildSavePoints(fm.FieldSavePointList, playerPos);
                     BuildFishingSpots(playerPos);
+                    MarkBuildPhase(sw, "saves+fishing");
                     BuildEnemies(playerPos);
+                    MarkBuildPhase(sw, "enemies");
                     BuildStairs(fm.FieldStairsList, playerPos);
                     BuildDoors(fm.FieldDoorList, playerPos);
+                    MarkBuildPhase(sw, "stairs+doors");
                     // One scan of the game's gimmick list feeds the climb points
                     // and every other interactable kind (Interactables, Stairs,
                     // Warp Points, Doors) — after the builders that clear those
@@ -651,8 +663,10 @@ namespace SO2RAccess
                     var gimmickHits = CollectGimmickHits(fm);
                     BuildClimbPoints(gimmickHits, mapID, playerPos);
                     BuildGimmicks(gimmickHits, playerPos);
+                    MarkBuildPhase(sw, "gimmicks");
                     BuildFlowerPuzzle(playerPos);
                     BuildColourDoors(playerPos);
+                    MarkBuildPhase(sw, "puzzle doors");
                 }
 
                 int totalItems = 0;
@@ -689,6 +703,19 @@ namespace SO2RAccess
                 MelonLogger.Error($"NavigationHandler.BuildList: {ex.Message}");
                 return false;
             }
+        }
+
+        /// <summary>Milliseconds per part of the last list build, for the debug log.</summary>
+        private readonly List<string> _buildPhases = new List<string>();
+        private long _buildPhaseEnd;
+
+        /// <summary>Notes how long the part of the list build that just ended took.</summary>
+        private void MarkBuildPhase(System.Diagnostics.Stopwatch timer, string name)
+        {
+            if (!Main.DebugMode) return;
+            long now = timer.ElapsedMilliseconds;
+            _buildPhases.Add($"{name} {now - _buildPhaseEnd}");
+            _buildPhaseEnd = now;
         }
 
         private bool IsFieldFree() => FieldState.IsFieldFree();

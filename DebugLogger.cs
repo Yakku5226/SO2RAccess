@@ -25,6 +25,12 @@ namespace SO2RAccess
         public static bool Muted { get; private set; }
 
         /// <summary>
+        /// True when a message would really be written. Check it before collecting
+        /// log-only data: the arguments of a log call are evaluated either way.
+        /// </summary>
+        public static bool Enabled => Main.DebugMode && !Muted;
+
+        /// <summary>
         /// Mutes the log until the returned scope is disposed:
         /// <c>using (DebugLogger.Mute(condition)) { ... }</c>. Nested scopes restore
         /// the previous state.

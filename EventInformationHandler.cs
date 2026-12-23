@@ -28,9 +28,8 @@ namespace SO2RAccess
         /// <summary>Text spoken for the panel currently shown, to speak page changes once.</summary>
         private string _lastSpoken;
 
-        /// <summary>Throttle for FindObjectOfType while no window is cached.</summary>
-        private float _findWindowTimer;
-        private const float FindWindowInterval = 2f;
+        /// <summary>Earliest time of the next window search (see UiFinder).</summary>
+        private float _nextFindTime;
 
         #endregion
 
@@ -92,13 +91,7 @@ namespace SO2RAccess
         /// <summary>Finds the conversation window, throttled to avoid per-frame scene scans.</summary>
         private void TryCacheWindow()
         {
-            _findWindowTimer += Time.deltaTime;
-            if (_findWindowTimer < FindWindowInterval) return;
-            _findWindowTimer = 0f;
-
-            _window = UnityEngine.Object.FindObjectOfType<UIConversationWindow>();
-            if (_window != null)
-                DebugLogger.LogState("EventInformationHandler: found UIConversationWindow.");
+            UiFinder.TryFindWindow(ref _window, ref _nextFindTime, "EventInformation");
         }
 
         /// <summary>Title and description of the panel as one spoken text, tags stripped.</summary>

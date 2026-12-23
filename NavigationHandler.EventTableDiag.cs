@@ -21,7 +21,7 @@ namespace SO2RAccess
         /// </summary>
         private static void LogSubEventTable(FieldmapID mapID)
         {
-            if (!Main.DebugMode) return;
+            if (!DebugLogger.Enabled) return;
 
             try
             {

@@ -31,7 +31,7 @@ namespace SO2RAccess
         #region Fields
 
         private static UIFieldWindow _window;
-        private static int _findCooldown;
+        private static float _nextFindTime;
 
         private static bool _isOpen;
         private static UIFieldFishingBaitSelector _selector;
@@ -147,7 +147,7 @@ namespace SO2RAccess
         public void OnSceneChanged()
         {
             _window = null;
-            _findCooldown = 0;
+            _nextFindTime = 0f;
             _decisionTime = -1f;
             ResetScreenState();
         }
@@ -200,19 +200,7 @@ namespace SO2RAccess
         {
             if (_window == null)
             {
-                if (_findCooldown > 0) { _findCooldown--; return; }
-                _findCooldown = 60;
-
-                try
-                {
-                    _window = UnityEngine.Object.FindObjectOfType<UIFieldWindow>();
-                    if (_window != null)
-                        DebugLogger.LogState("FishingBait: cached UIFieldWindow reference.");
-                }
-                catch (Exception ex)
-                {
-                    DebugLogger.LogState($"FishingBait: detection error: {ex.Message}");
-                }
+                UiFinder.TryFindWindow(ref _window, ref _nextFindTime, "FishingBait");
                 return;
             }
 
@@ -243,7 +231,7 @@ namespace SO2RAccess
             {
                 DebugLogger.LogState($"FishingBait: detection error: {ex.Message}");
                 _window = null;
-                _findCooldown = 0;
+                _nextFindTime = 0f;
                 ResetScreenState();
             }
         }

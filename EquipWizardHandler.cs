@@ -14,7 +14,7 @@ namespace SO2RAccess
     /// hosted on UISystemWindow (not UICampWindow) and presents a Yes/No/Reject All
     /// menu for each character with suggested equipment changes.
     ///
-    /// Detection: UISystemWindow found via FindObjectOfType (lazy init with throttle),
+    /// Detection: UISystemWindow found via UiFinder (lazy, throttled),
     /// IsShowingEquipWizard polled each frame to detect open/close transitions.
     ///
     /// All navigation in this menu is native C++ — no Harmony hooks fire for
@@ -27,7 +27,7 @@ namespace SO2RAccess
         private bool _patchesApplied;
 
         private static UISystemWindow _window;
-        private static int _findCooldown;
+        private static float _nextFindTime;
 
         private static bool _isShowing;
         private static UIEquipWizardSelector _selector;
@@ -74,7 +74,7 @@ namespace SO2RAccess
         public void OnSceneChanged()
         {
             _window = null;
-            _findCooldown = 0;
+            _nextFindTime = 0f;
             _isShowing = false;
             _selector = null;
             _selectorBase = null;
@@ -106,19 +106,7 @@ namespace SO2RAccess
         {
             if (_window == null)
             {
-                if (_findCooldown > 0) { _findCooldown--; return; }
-                _findCooldown = 60;
-
-                try
-                {
-                    _window = UnityEngine.Object.FindObjectOfType<UISystemWindow>();
-                    if (_window != null)
-                        DebugLogger.LogState("EquipWizard: cached UISystemWindow reference.");
-                }
-                catch (Exception ex)
-                {
-                    DebugLogger.LogState($"EquipWizard detection error: {ex.Message}");
-                }
+                UiFinder.TryFindWindow(ref _window, ref _nextFindTime, "EquipWizard");
                 return;
             }
 
@@ -152,7 +140,7 @@ namespace SO2RAccess
                 DebugLogger.LogState($"EquipWizard: detection error: {ex.Message}");
                 _window = null;
                 _isShowing = false;
-                _findCooldown = 0;
+                _nextFindTime = 0f;
             }
         }
 

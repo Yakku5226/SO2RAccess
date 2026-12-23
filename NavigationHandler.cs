@@ -1360,6 +1360,8 @@ namespace SO2RAccess
         /// </summary>
         private void LogNpcArrivalDiagnostics(FieldPlayer player, Vector3 playerPos, float targetDist)
         {
+            if (!DebugLogger.Enabled) return; // three scene scans, only for the log
+
             try
             {
                 DebugLogger.LogState(

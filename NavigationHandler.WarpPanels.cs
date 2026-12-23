@@ -167,6 +167,7 @@ namespace SO2RAccess
         /// </summary>
         private static string DescribeWarpPanel(FieldGimmickBase gimmick)
         {
+            if (!DebugLogger.Enabled) return "";
             var panel = gimmick.TryCast<FieldGimmick09>();
             if (panel == null) return "";
             Vector3 pos = panel.transform.position;
@@ -229,6 +230,8 @@ namespace SO2RAccess
         /// </summary>
         private static void LogWarpPuzzleState()
         {
+            if (!DebugLogger.Enabled) return;
+
             try
             {
                 var user = ParameterManager.Instance?.UserParameter;

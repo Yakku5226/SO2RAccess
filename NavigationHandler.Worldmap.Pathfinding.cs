@@ -385,6 +385,9 @@ namespace SO2RAccess
                     _wmBlockedPositions.Count > 0 ? _wmBlockedPositions : null,
                     skipComfortTier: skipComfortTier);
                 bool pathFloorTier = WorldmapPathfinder.LastPathUsedFloorTier;
+                // Marking obstacles only removes cells, so a comfort search that
+                // failed once fails in every later round (about 1.4 s each on Expel).
+                if (pathFloorTier) skipComfortTier = true;
 
                 if (path == null || path.Length == 0)
                 {

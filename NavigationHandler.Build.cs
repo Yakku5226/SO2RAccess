@@ -494,6 +494,8 @@ namespace SO2RAccess
         /// </summary>
         private void LogLocationPointDiagnostics(Vector3 playerPos)
         {
+            if (!DebugLogger.Enabled) return;
+
             try
             {
                 var fm = FieldManager.Instance;

@@ -57,9 +57,8 @@ namespace SO2RAccess
         /// <summary>Title captured at the moment activation was deferred.</summary>
         private string _deferredTitle;
 
-        /// <summary>Throttle FindObjectOfType calls.</summary>
-        private float _findWindowTimer = 0f;
-        private const float FindWindowInterval = 2f;
+        /// <summary>Earliest time of the next window search (see UiFinder).</summary>
+        private float _nextFindTime;
 
         #endregion
 
@@ -261,22 +260,13 @@ namespace SO2RAccess
 
         /// <summary>
         /// Tries to find and cache the UISelectChoiceSelector from the conversation window.
-        /// Throttled to avoid expensive FindObjectOfType calls every frame.
+        /// The window search is throttled by <see cref="UiFinder"/>.
         /// </summary>
         private void TryCacheSelector()
         {
-            _findWindowTimer += Time.deltaTime;
-            if (_findWindowTimer < FindWindowInterval) return;
-            _findWindowTimer = 0f;
-
             try
             {
-                if (_window == null)
-                {
-                    _window = UnityEngine.Object.FindObjectOfType<UIConversationWindow>();
-                    if (_window == null) return;
-                    DebugLogger.LogState("DialogueChoiceHandler: found UIConversationWindow.");
-                }
+                if (!UiFinder.TryFindWindow(ref _window, ref _nextFindTime, "DialogueChoice")) return;
 
                 _selector = _window.selectChoiceSelector;
                 if (_selector != null)

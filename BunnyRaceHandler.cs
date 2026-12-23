@@ -35,7 +35,7 @@ namespace SO2RAccess
         #region Fields
 
         private static UIBunnyRaceWindow _window;
-        private static int _findCooldown;
+        private static float _nextFindTime;
         private static UIDefine.BunnyRaceState _state = UIDefine.BunnyRaceState.None;
         private bool _patchesApplied;
 
@@ -171,7 +171,7 @@ namespace SO2RAccess
         public void OnSceneChanged()
         {
             _window = null;
-            _findCooldown = 0;
+            _nextFindTime = 0f;
             ResetScreenState(UIDefine.BunnyRaceState.None);
         }
 
@@ -209,19 +209,7 @@ namespace SO2RAccess
         {
             if (_window == null)
             {
-                if (_findCooldown > 0) { _findCooldown--; return; }
-                _findCooldown = 60;
-
-                try
-                {
-                    var found = UnityEngine.Object.FindObjectsOfType<UIBunnyRaceWindow>(true);
-                    if (found != null && found.Length > 0) _window = found[0];
-                    if (_window != null) DebugLogger.LogState("BunnyRace: cached UIBunnyRaceWindow reference.");
-                }
-                catch (Exception ex)
-                {
-                    DebugLogger.LogState($"BunnyRace: detection error: {ex.Message}");
-                }
+                UiFinder.TryFindWindow(ref _window, ref _nextFindTime, "BunnyRace");
                 return;
             }
 
@@ -254,7 +242,7 @@ namespace SO2RAccess
             {
                 DebugLogger.LogState($"BunnyRace: detection error: {ex.Message}");
                 _window = null;
-                _findCooldown = 0;
+                _nextFindTime = 0f;
                 ResetScreenState(UIDefine.BunnyRaceState.None);
             }
         }

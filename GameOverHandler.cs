@@ -12,7 +12,7 @@ namespace SO2RAccess
     ///   - "Game over." heading when the screen appears.
     ///   - "Retry, 1 of 2." / "Title, 2 of 2." as the player navigates.
     ///
-    /// Detection: UIGameOverWindow found via FindObjectOfType (lazy init with throttle),
+    /// Detection: UIGameOverWindow found via UiFinder (lazy, throttled),
     /// IsOpened polled each frame to detect open/close transitions.
     ///
     /// All navigation in this menu is native C++ — no Harmony hooks fire for
@@ -26,7 +26,7 @@ namespace SO2RAccess
 
         private static UIGameOverWindow _window;
         private static bool _isOpen;
-        private static int _findCooldown;
+        private static float _nextFindTime;
 
         private static UIListSelectorBase _selectorBase;
         private static int _lastIndex = -1;
@@ -69,7 +69,7 @@ namespace SO2RAccess
         {
             _window = null;
             _isOpen = false;
-            _findCooldown = 0;
+            _nextFindTime = 0f;
             _selectorBase = null;
             _lastIndex = -1;
         }
@@ -98,21 +98,7 @@ namespace SO2RAccess
         {
             if (_window == null)
             {
-                if (_findCooldown > 0) { _findCooldown--; return; }
-                _findCooldown = 60;
-
-                try
-                {
-                    _window = UnityEngine.Object.FindObjectOfType<UIGameOverWindow>();
-                    if (_window != null)
-                    {
-                        DebugLogger.LogState("GameOver: cached UIGameOverWindow reference.");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    DebugLogger.LogState($"GameOver detection error: {ex.Message}");
-                }
+                UiFinder.TryFindWindow(ref _window, ref _nextFindTime, "GameOver");
                 return;
             }
 
@@ -141,7 +127,7 @@ namespace SO2RAccess
                 DebugLogger.LogState($"GameOver: detection error: {ex.Message}");
                 _window = null;
                 _isOpen = false;
-                _findCooldown = 0;
+                _nextFindTime = 0f;
             }
         }
 

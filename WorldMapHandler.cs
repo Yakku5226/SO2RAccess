@@ -13,7 +13,7 @@ namespace SO2RAccess
     ///     UIWorldMapPointSelector.currentIndex. Announces point name and availability.
     ///   - Heading announced on open ("Fast travel.") and on Location↔Point transitions.
     ///
-    /// Detection: UIWorldMapWindow found via FindObjectOfType (lazy init with throttle),
+    /// Detection: UIWorldMapWindow found via UiFinder (lazy, throttled),
     /// IsOpened polled each frame to detect open/close transitions.
     ///
     /// All navigation in this menu is native C++ — no Harmony hooks fire for cursor
@@ -23,10 +23,10 @@ namespace SO2RAccess
     {
         #region Fields
 
-        // Window — found via FindObjectOfType, cached permanently per scene.
+        // Window — found via UiFinder, cached permanently per scene.
         private UIWorldMapWindow _window = null;
         private bool _isOpen = false;
-        private int _findCooldown = 0;
+        private float _nextFindTime;
 
         // Selectors cached from window on open.
         private UIWorldMapFastTravelSelector _fastTravelSelector = null;
@@ -58,7 +58,7 @@ namespace SO2RAccess
         {
             _window = null;
             _isOpen = false;
-            _findCooldown = 0;
+            _nextFindTime = 0f;
             ClearSelectors();
         }
 
@@ -117,19 +117,7 @@ namespace SO2RAccess
         {
             if (_window == null)
             {
-                if (_findCooldown > 0) { _findCooldown--; return; }
-                _findCooldown = 60;
-
-                try
-                {
-                    _window = UnityEngine.Object.FindObjectOfType<UIWorldMapWindow>();
-                    if (_window != null)
-                        DebugLogger.LogState("WorldMap: cached UIWorldMapWindow reference.");
-                }
-                catch (Exception ex)
-                {
-                    DebugLogger.LogState($"WorldMap: detection error: {ex.Message}");
-                }
+                UiFinder.TryFindWindow(ref _window, ref _nextFindTime, "WorldMap");
                 return;
             }
 

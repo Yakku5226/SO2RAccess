@@ -24,7 +24,7 @@ namespace SO2RAccess
     /// shop list data objects. CacheItemInfo() receives description/effect text
     /// from the hook each time the info panel updates.
     ///
-    /// Detection: UIShopWindow found via FindObjectOfType (lazy init with throttle),
+    /// Detection: UIShopWindow found via UiFinder (lazy, throttled),
     /// IsOpened polled each frame to detect open/close transitions.
     ///
     /// All navigation in this menu is native C++ — no Harmony hooks fire for
@@ -36,10 +36,10 @@ namespace SO2RAccess
 
         private bool _patchesApplied = false;
 
-        // Shop window — found via FindObjectOfType, cached permanently per scene.
+        // Shop window — found via UiFinder, cached permanently per scene.
         private static UIShopWindow _shopWindow = null;
         private static bool _shopOpen = false;
-        private static int _findCooldown = 0;
+        private static float _nextFindTime;
 
         // Root menu (Buy/Sell/Cancel/SuperAppraisal/OpenStore)
         private static UIShopMenuSelector _menuSelector = null;
@@ -129,7 +129,7 @@ namespace SO2RAccess
         {
             _shopWindow = null;
             _shopOpen = false;
-            _findCooldown = 0;
+            _nextFindTime = 0f;
             _menuSelector = null;
             _menuLastIndex = -1;
             _menuWasActive = false;
@@ -170,21 +170,7 @@ namespace SO2RAccess
             // Try to find UIShopWindow if we don't have a reference.
             if (_shopWindow == null)
             {
-                if (_findCooldown > 0) { _findCooldown--; return; }
-                _findCooldown = 60;
-
-                try
-                {
-                    _shopWindow = UnityEngine.Object.FindObjectOfType<UIShopWindow>();
-                    if (_shopWindow != null)
-                    {
-                        DebugLogger.LogState("Shop: cached UIShopWindow reference.");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    DebugLogger.LogState($"Shop detection error: {ex.Message}");
-                }
+                UiFinder.TryFindWindow(ref _shopWindow, ref _nextFindTime, "Shop");
                 return;
             }
 
@@ -251,7 +237,7 @@ namespace SO2RAccess
                 // Window reference broke — reset and re-find.
                 _shopWindow = null;
                 _shopOpen = false;
-                _findCooldown = 0;
+                _nextFindTime = 0f;
             }
         }
 

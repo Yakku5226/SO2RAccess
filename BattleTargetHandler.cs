@@ -42,6 +42,7 @@ namespace SO2RAccess
 
         // Tracks whether we were in control player change mode last frame.
         private bool _wasInControlPlayerChangeMode;
+        private bool _loggedController; // debug: controller source logged for this battle
 
         /// <summary>
         /// Applies Harmony postfix on SetControlPlayerTarget for target change detection.
@@ -121,9 +122,13 @@ namespace SO2RAccess
         {
             try
             {
+                // BattleManager.Instance also exists outside battle (see BonusGaugeHandler),
+                // so a battle is recognised by its player list.
                 var bm = BattleManager.Instance;
-                if (bm == null)
+                var battlers = bm?.battlePlayerList;
+                if (battlers == null || battlers.Count == 0)
                 {
+                    _loggedController = false;
                     if (_lastTargetPtr != IntPtr.Zero || _controlPlayerSeeded)
                     {
                         _lastTargetPtr = IntPtr.Zero;
@@ -142,8 +147,18 @@ namespace SO2RAccess
                 if (stateMachine != null)
                     inTargetChangeMode = stateMachine.currentState == BATTLE_STATE_TARGET_CHANGE;
 
-                var uiCtrl = UnityEngine.Object.FindObjectOfType<UIBattleController>();
-                if (uiCtrl == null) return;
+                // The game's own reference; searching the scene for it cost one search
+                // per frame. Inactive counts as absent, as it did for the search.
+                var uiCtrl = GameUIManager.Instance?.UIBattleController;
+                bool usable = uiCtrl != null && uiCtrl.gameObject.activeInHierarchy;
+                if (Main.DebugMode && usable && !_loggedController)
+                {
+                    _loggedController = true;
+                    var searched = UnityEngine.Object.FindObjectOfType<UIBattleController>();
+                    DebugLogger.LogState("BattleTarget: controller from GameUIManager, same as the scene search = "
+                        + (searched != null && searched.Pointer == uiCtrl.Pointer));
+                }
+                if (!usable) return;
 
                 var currentTarget = uiCtrl.currentTargetEnemy;
                 IntPtr currentPtr = currentTarget != null ? currentTarget.Pointer : IntPtr.Zero;
