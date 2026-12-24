@@ -37,6 +37,19 @@ namespace SO2RAccess
         ///   expect "TEXT"           the last step must have spoken TEXT
         ///   wait-text "TEXT" SECONDS
         ///   audit field|worldmap
+        ///   goto MAP X Y Z          changes to another map (nothing of it can be saved)
+        ///   place X Y Z             puts the player on another spot of this map
+        ///   doors                   logs every automatic door of the map
+        ///   missing-ground STEP     compares the recorded world map grid with the game's ground
+        ///   route X Y Z             logs the NavMesh way from the player to a point
+        ///   flood RADIUS STEP MOST CLIMB  logs how far a body of that radius gets on foot from here
+        ///   pieces REACH            logs the streamed map pieces around the player
+        ///   bake-column X Z         what the grid bake sees at one point of the world map
+        ///   piece-layers            collider layers of the streamed pieces, game against prefab
+        ///   bake-missing            records ground the world map grid lacks to a temp file
+        ///   touching X Z RADIUS     what a standing body at a point touches, per layer
+        ///   entrances               is any world map entrance wrongly called closed in
+        ///   ground REACH STEP       logs what lies under the area around the player
         ///   sleep SECONDS
         ///   selftest freeze|crash   proves that the runner script notices both
         /// </summary>
@@ -70,6 +83,21 @@ namespace SO2RAccess
                     break;
                 case "wait-text": yield return WaitUntil(() => Spoken(Word(1)), Number(2, 10f), $"'{Word(1)}' was not spoken"); break;
                 case "audit": yield return Audit(Word(1)); break;
+                case "goto": yield return GoTo(Word(1), new Vector3(Number(2, 0f), Number(3, 0f), Number(4, 0f))); break;
+                case "place": yield return Place(new Vector3(Number(1, 0f), Number(2, 0f), Number(3, 0f))); break;
+                case "doors": LogDoors(); break;
+                case "hide": HideObject(Word(1)); break;
+                case "floor-map": LogFloorMap(new Vector3(Number(1, 0f), Number(2, 0f), Number(3, 0f)), Number(4, 12f), Number(5, 0.5f)); break;
+                case "entrances": yield return CheckEntrances(_navigation); break;
+                case "missing-ground": yield return FindMissingGround(Number(1, 4f)); break;
+                case "route": LogRoute(new Vector3(Number(1, 0f), Number(2, 0f), Number(3, 0f))); break;
+                case "flood": yield return Flood(Number(1, 0.5f), Number(2, 0.25f), (int)Number(3, 60000f), Number(4, 1f)); break;
+                case "pieces": LogPieces(Number(1, 60f)); break;
+                case "bake-column": LogBakeColumn(Number(1, 0f), Number(2, 0f)); break;
+                case "piece-layers": LogPieceLayers(); break;
+                case "bake-missing": yield return BakeMissingGround(); break;
+                case "touching": LogTouching(Number(1, 0f), Number(2, 0f), Number(3, 0.5f)); break;
+                case "ground": LogGround(Number(1, 40f), Number(2, 5f)); break;
                 case "sleep": yield return new WaitForSecondsRealtime(Number(1, 1f)); break;
                 case "selftest":
                     if (Word(1) == "freeze") System.Threading.Thread.Sleep(System.Threading.Timeout.Infinite);

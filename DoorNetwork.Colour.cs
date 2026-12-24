@@ -19,7 +19,8 @@ namespace SO2RAccess
         //   - a locked door that really blocks is carved and tested like a
         //     flower-bridge barrier (UpdatePuzzleCarvers, PathCrossesClosedBarrier),
         //   - shortcut doors (scene objects "ev_shortcutdoor_NN", no gimmick) are
-        //     treated the same; DoorNetwork.Shortcut.cs finds them.
+        //     treated the same; DoorNetwork.Shortcut.cs finds them,
+        //   - automatic doors that open from one side only: DoorNetwork.OneWay.cs.
         // Do NOT test routes for walls in general here: the automatic doors
         // (FieldDoor) are solid until the player walks up to them, so such a test
         // marked nearly everything "no path" (log 2026-12-22 13:07).
@@ -76,6 +77,8 @@ namespace SO2RAccess
             public bool    Shortcut;
             /// <summary>A shortcut door opened by a lever, spoken as "Lever door".</summary>
             public bool    Lever;
+            /// <summary>An automatic door that opens from one side only; its row comes from the list of automatic doors.</summary>
+            public bool    OneWay;
             /// <summary>Loc keys of every colour it asks for; empty when unknown.</summary>
             public List<string> ColourKeys = new List<string>();
             /// <summary>The same colours as one bit per slot, for the route search.</summary>
@@ -107,6 +110,9 @@ namespace SO2RAccess
         /// <summary>True on a map with colour-locked doors.</summary>
         internal bool HasColourDoors => ColourDoors.Count > 0;
 
+        /// <summary>True when a door here can be locked. A one-way door only stands in the way from one side.</summary>
+        internal bool HasLockableDoors => ColourDoors.Exists(d => !d.OneWay);
+
         /// <summary>True while at least one of them is locked.</summary>
         internal bool AnyColourDoorLocked => ColourDoors.Exists(d => d.Locked);
 
@@ -129,6 +135,8 @@ namespace SO2RAccess
                 _shortcutCentres.Clear();
                 _shortcutDoorways.Clear();
                 _shortcutClosed.Clear();
+                _oneWaySizes.Clear();
+                _oneWayBlocked.Clear();
                 ColourDoors.Clear();
             }
 
@@ -140,6 +148,7 @@ namespace SO2RAccess
                 {
                     ReadColourDoors(fm, map);
                     ReadShortcutDoors(map, search: !announce);
+                    ReadOneWayDoors(fm);
                 }
             }
             catch (Exception ex)
@@ -337,6 +346,8 @@ namespace SO2RAccess
             var names = ColourDoorNames();
             foreach (var door in ColourDoors)
             {
+                // Whether a one-way door is a wall depends on where the player is: nothing happened to it.
+                if (door.OneWay) continue;
                 var before = old.Find(d => d.Key == door.Key);
                 if (before == null || before.Locked == door.Locked) continue;
                 DebugLogger.LogState($"NAV:DOOR11 locked {before.Locked} -> {door.Locked}: {door.Detail}");
@@ -354,7 +365,7 @@ namespace SO2RAccess
         /// </summary>
         private Dictionary<string, string> ColourDoorNames()
         {
-            var items = ColourDoors.ConvertAll(door => new NavItem
+            var items = ColourDoors.FindAll(door => !door.OneWay).ConvertAll(door => new NavItem
             {
                 Identity = door.Key,
                 Position = door.Position,
@@ -433,7 +444,7 @@ namespace SO2RAccess
         {
             if (!HasColourDoors) return;
             var items = new List<NavItem>();
-            var ordered = new List<ColourDoor>(ColourDoors);
+            var ordered = ColourDoors.FindAll(door => !door.OneWay);
             ordered.Sort((a, b) => HorizontalDistance(playerPos, a.Position).CompareTo(HorizontalDistance(playerPos, b.Position)));
             var names = ColourDoorNames();
             foreach (var door in ordered)

@@ -151,7 +151,7 @@ namespace SO2RAccess
         }
 
         /// <summary>Decodes a byte back to a clearance offset in meters.</summary>
-        private static float DecodeClearanceOffset(byte encoded)
+        internal static float DecodeClearanceOffset(byte encoded)
         {
             return (encoded / 125f - 1.0f) * 0.25f;
         }
@@ -340,6 +340,7 @@ namespace SO2RAccess
                     ClearanceOffsets = offsets,
                     ClearanceValues = clrValues
                 };
+                WorldmapGridGround.AddTo(grid, mapName);
                 grid.BuildClearanceLane();
                 return grid;
             }

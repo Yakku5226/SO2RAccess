@@ -1825,7 +1825,8 @@ A postfix on `UITitleMenuSelector.OnInput` also fired while the camp enemy list 
 - Phynal's ordinary doors are `FieldDoor` objects (`ma_2451_601a`) that are solid until the player comes near: a wall probe along a route reports them as walls.
 - MF_0048_18A (Phynal 8F) also has an `ev_shortcutdoor_01`; the middle of all its wall boxes is (0,0,30), which is NOT a doorway. Judge each box by itself (`DoorNetwork.Shortcut.cs`). Its switch (code name `shortcut_switch`, event `OpenShortcut`) is at (5.1,30).
 - MF_0051_01A (Maze of Tribulations B1): `ev_leverdoor_01` (scene path Map/BG/Gimmick, leaves `LeftDoor`/`RightDoor`, wall boxes on layer 22) at about (0,52.5); the NavMesh ignores it. Opened by the CHECK object with code name `lever` (event `CheckLever`) at (2.9,53.2), which disappears after use. `NPC_0051_01a_STONEBOARD_01` at (-5.7,-29.7) is another CHECK object, by its name a tablet.
-- Mod: `DoorNetwork.Colour.cs`, `DoorNetwork.Shortcut.cs`.
+- One-way doors (measured with the test robot 2026-12-24): a `FieldDoor` with `isOneWay` opens only for a player on the side its `transform.forward` points to and stays solid from behind; the NavMesh ignores it. MF_0051_05A (Maze B5): `onewaydoor` at (-104,0,-8), forward (0,-1), leaves x -106.3..-101.7, `openDistance` 5, `seType` StoneDoor. While open its colliders are disabled.
+- Mod: `DoorNetwork.Colour.cs`, `DoorNetwork.Shortcut.cs`, `DoorNetwork.OneWay.cs`.
 
 ## 30. "Every Room Once" Puzzle: FieldGimmick13 (2026-12-23, Maze of Tribulations B3, MF_0051_03A)
 

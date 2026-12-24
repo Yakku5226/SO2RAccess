@@ -234,7 +234,8 @@ namespace SO2RAccess
                     continue;
                 }
 
-                if (!_ctx.Planner.IsReachable(playerPos, items[i].Position))
+                if (!_ctx.Planner.IsReachable(playerPos, items[i].Position)
+                    && !(items[i].ScanForWay && _ctx.Planner.HasScannedWay(playerPos, items[i].Position)))
                     unreachableIndices.Add(i);
             }
 

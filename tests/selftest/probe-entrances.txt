@@ -1,0 +1,8 @@
+# No entrance of either world may count as closed in without a reason.
+load 6
+goto EXPEL -110 3 -400
+sleep 3
+entrances
+goto NEDE 0 5 0
+sleep 3
+entrances

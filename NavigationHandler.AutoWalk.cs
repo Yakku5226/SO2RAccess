@@ -105,7 +105,7 @@ namespace SO2RAccess
 
             if (!pathFound)
             {
-                ScreenReader.Say(Loc.Get(_ctx.Planner.PathFailKey(_ctx.IsWorldmap), item.Label));
+                ScreenReader.Say(Loc.Get(_ctx.Planner.PathFailKey(_ctx.IsWorldmap), item.ArrivalLabel ?? item.Label));
                 return;
             }
 

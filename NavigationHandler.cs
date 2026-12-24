@@ -144,6 +144,9 @@ namespace SO2RAccess
         /// <summary>F7 on the world map: plans every route and checks it against the live collision.</summary>
         public void RunWorldmapRouteAudit() => _ctx.Audits.RunWorldmapRouteAudit();
 
+        /// <summary>Debug: does the walk's check call this place on the world map closed in for a player on foot?</summary>
+        internal bool IsEnclosedOnFoot(Vector3 at) => _ctx.Worldmap.IsEnclosedOnFoot(at, Array.Empty<Vector3>());
+
         /// <summary>Starts spoken directions to the selected item (nav menu, gamepad).</summary>
         public void GuideTo() => _ctx.Guide.GuideTo();
 

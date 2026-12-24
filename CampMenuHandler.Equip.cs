@@ -328,6 +328,10 @@ namespace SO2RAccess
             }
         }
 
+        /// <summary>The item text spoken last in the equipment list, and the frame it was spoken in.</summary>
+        private static string _equipItemSpoken;
+        private static int _equipItemSpokenFrame;
+
         /// <summary>
         /// Postfix for UIItemInformationPresenter.Set(UIItemInformationData, ...).
         /// Fires whenever the item information panel is updated — which happens each time
@@ -413,7 +417,11 @@ namespace SO2RAccess
                 }
 
                 string result = sb.ToString().Trim();
-                if (!string.IsNullOrEmpty(result))
+                // The game fills the panel twice for one cursor move, both times in the same frame.
+                bool repeated = result == _equipItemSpoken && UnityEngine.Time.frameCount == _equipItemSpokenFrame;
+                _equipItemSpoken = result;
+                _equipItemSpokenFrame = UnityEngine.Time.frameCount;
+                if (!string.IsNullOrEmpty(result) && !repeated)
                     ScreenReader.Say(result);
             }
             catch (Exception ex)

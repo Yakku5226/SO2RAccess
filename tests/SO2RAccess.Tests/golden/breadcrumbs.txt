@@ -178,8 +178,9 @@ MF_0048_19A nodes=262 edges=568 drops=0 routes=12 33d7a4116a0a2912
 MF_0048_20A nodes=57 edges=110 drops=0 routes=11 696466131faa730b
 MF_0049_01A nodes=1 edges=0 drops=0 routes=12 26e30f30e789f491
 MF_0050_01A nodes=1 edges=0 drops=0 routes=12 dc87495060e0f609
-MF_0051_01A nodes=1157 edges=3130 drops=0 routes=12 c6e03b9df502a89e
+MF_0051_01A nodes=1158 edges=3132 drops=0 routes=12 c6e03b9df502a89e
 MF_0051_02A nodes=838 edges=2376 drops=0 routes=12 045079b56c2ca4a1
 MF_0051_03A nodes=936 edges=2140 drops=0 routes=12 dd2e1ff5154bd89f
-MF_0051_04A nodes=757 edges=1938 drops=0 routes=12 02e682d7b0ae9e90
+MF_0051_04A nodes=789 edges=2006 drops=0 routes=12 577440bbfa64e353
+MF_0051_05A nodes=1116 edges=2936 drops=0 routes=12 35b7db034180ea57
 MF_0052_01A nodes=18 edges=34 drops=0 routes=12 ce8030b6248c4b81

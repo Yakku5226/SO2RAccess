@@ -42,6 +42,9 @@ namespace SO2RAccess
         /// says things that are no longer true on arrival; null = the label.
         /// </summary>
         public string    ArrivalLabel;
+
+        /// <summary>A way auto-walk would follow by floor scan counts as reachable (<see cref="FieldRoutePlanner.HasScannedWay"/>).</summary>
+        public bool      ScanForWay;
         /// <summary>True for fishing spots on any map.</summary>
         public bool      IsFishing => Kind == InteractableKind.Fishing;
         /// <summary>True for world map dungeon symbols; cities are the other Location kind.</summary>

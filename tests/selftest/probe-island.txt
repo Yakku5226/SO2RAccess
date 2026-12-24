@@ -1,0 +1,7 @@
+# The island south-west of Arlia had no ground in the shipped grid (2026-12-24).
+load 6
+goto EXPEL -228.7 1.5 -538.7
+sleep 4
+find CategoryNext "Chests" 12
+nav Walk
+wait-walk 40

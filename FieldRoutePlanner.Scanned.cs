@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
@@ -63,6 +64,7 @@ namespace SO2RAccess
         {
             _scannedStretch = null;
             _scannedAt = float.NegativeInfinity;
+            _listStretches.Clear();
         }
 
         /// <summary>
@@ -128,17 +130,27 @@ namespace SO2RAccess
             _scannedTarget = target;
             _scannedAt = Time.unscaledTime;
             _scannedStretch = null;
-            var grid = GetFloorGrid(playerPos);
-            if (grid == null) return false;
+            var stretch = SearchStretch(playerPos, target);
+            if (stretch == null || !TryJoinStretch(playerPos, stretch, out corners, out unverifiedFrom)
+                || !ScannedRouteAllowed(corners, target))
+                return false;
+            _scannedStretch = stretch;
+            return true;
+        }
 
-            string why = null;
+        /// <summary>The unproven stretch from the nearest place a proven way reaches to the target; null when none.</summary>
+        private Vector3[] SearchStretch(Vector3 playerPos, Vector3 target)
+        {
+            var grid = GetFloorGrid(playerPos);
+            if (grid == null) return null;
+
             foreach (float room in new[] { ScannedSideRoom, 0f })
             {
                 int tests = 0;
                 if (!grid.TryStretchTo(target, ScannedMaxLength, ScannedBudgetMs,
                         (a, b) => IsLineWalkable(a, b, room),
                         node => tests++ < ScannedMaxJoinTests && TryProvenWayTo(playerPos, node, out _),
-                        out var stretch, out float length, out why))
+                        out var stretch, out float length, out string why))
                 {
                     DebugLogger.LogState($"NAV scanned route: none with {room:F2} m side room: {why}.");
                     continue;
@@ -146,12 +158,41 @@ namespace SO2RAccess
                 DebugLogger.LogState(
                     $"NAV scanned route: {length:F0} m unproven, side room {room:F2} m, {tests} place(s) tested, " +
                     string.Join(" ", Array.ConvertAll(stretch, p => $"({p.x:F1},{p.y:F1},{p.z:F1})")));
-                if (!TryJoinStretch(playerPos, stretch, out corners, out unverifiedFrom)
-                    || !ScannedRouteAllowed(corners, target))
-                    return false;
-                _scannedStretch = stretch;
-                return true;
+                return stretch;
             }
+            return null;
+        }
+
+        /// <summary>A failed search for the list is repeated after this long (s): a door may have opened.</summary>
+        private const float ListScanRetryDelay = 8f;
+
+        /// <summary>Exit position → the stretch found for the list (null = none) and when.</summary>
+        private readonly Dictionary<Vector3, (Vector3[] Stretch, float At)> _listStretches =
+            new Dictionary<Vector3, (Vector3[] Stretch, float At)>();
+
+        /// <summary>
+        /// True when auto-walk could follow the floor scan to an exit no proven way reaches. Without this the
+        /// list hid the stairs from Maze of Tribulations B5 to B6 (2026-12-24): they have no NavMesh and nobody
+        /// had walked them. The way to the stairs must not run through a wall: the NavMesh does not know the
+        /// sealed door before them, and behind it the exit stays unlisted.
+        /// </summary>
+        internal bool HasScannedWay(Vector3 playerPos, Vector3 target)
+        {
+            if (_ctx.IsWorldmap || _ctx.Warps.WarpTwoColour || _ctx.Flowers.HasFlowerPuzzle) return false;
+            bool known = _listStretches.TryGetValue(target, out var found);
+            if (!known || (found.Stretch == null && Time.unscaledTime - found.At > ListScanRetryDelay))
+            {
+                // The search takes a few hundred milliseconds: never during a walk.
+                if (_ctx.IsAutoWalking || _ctx.Guide.GuideActive) return false;
+                found = (SearchStretch(playerPos, target), Time.unscaledTime);
+                _listStretches[target] = found;
+            }
+            if (found.Stretch == null || !TryJoinStretch(playerPos, found.Stretch, out var corners, out int from)) return false;
+
+            var proven = new Vector3[from];
+            Array.Copy(corners, proven, from);
+            if (!NavMeshPaths.NavMeshPathCrossesWall(proven, out string blocker)) return true;
+            DebugLogger.LogState($"NAV scanned route: the way to its start is closed by {blocker}.");
             return false;
         }
 

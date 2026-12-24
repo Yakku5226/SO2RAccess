@@ -333,7 +333,6 @@ namespace SO2RAccess
                     prefab, u.position, u.rotation, _stagingRoot.transform);
                 var go = inst.gameObject;
                 inst.localScale = u.scale;
-                go.layer = u.layer; // mimic the culler; children keep prefab layers
 
                 // Strip game scripts BEFORE activation — they never wake up.
                 var scripts = inst.GetComponentsInChildren<MonoBehaviour>(true);
@@ -360,6 +359,11 @@ namespace SO2RAccess
                     }
                 }
 
+                // The culler hands a recorded layer that differs from the prefab's to the
+                // whole piece. Ground of an island south-west of Arlia sits on layer 0 in
+                // its prefab and on the ground layer in the game (2026-12-24).
+                if (u.layer != prefab.gameObject.layer) SetLayerOfAll(inst, u.layer);
+
                 inst.SetParent(_liveRoot.transform, true);
                 go.SetActive(true);
                 InstantiationsTotal++;
@@ -373,6 +377,13 @@ namespace SO2RAccess
                     $"{ex.Message}");
                 return null;
             }
+        }
+
+        /// <summary>Puts a piece and everything inside it on one layer.</summary>
+        private static void SetLayerOfAll(Transform root, int layer)
+        {
+            var parts = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < parts.Length; i++) parts[i].gameObject.layer = layer;
         }
 
         /// <summary>Sets every GameObject in the hierarchy active; returns

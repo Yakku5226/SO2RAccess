@@ -38,6 +38,7 @@ namespace SO2RAccess.Tests
             Run("language files", LanguageFiles);
             Run("chest detours", ChestDetours);
             Run("breadcrumbs", () => Golden("breadcrumbs", Breadcrumbs()));
+            Run("additional ground", AdditionalGround);
             Run("routes expel", () => Golden("routes-expel", Routes(WorldmapID.EXPEL)));
             Run("routes nede", () => Golden("routes-nede", Routes(WorldmapID.NEDE)));
             Console.WriteLine(_failures == 0 ? $"PASSED: {_checks} checks" : $"FAILED: {_failures} of {_checks} checks");
@@ -213,6 +214,29 @@ namespace SO2RAccess.Tests
                     $"floorTier={WorldmapPathfinder.LastPathUsedFloorTier} apart={WorldmapPathfinder.LastNoPathWasDisconnected} {hash}");
             }
             return lines;
+        }
+
+        /// <summary>The shipped additional ground fills empty cells only, and the island south-west of Arlia is there.</summary>
+        private static void AdditionalGround()
+        {
+            const int width = 7581, depth = 4941; // the Expel grid
+            var grid = new WorldmapGridFormat.CachedGrid
+            {
+                IsV2 = true, GridW = width, GridH = depth, CellSize = 0.5f, WorldMinX = -1920f, WorldMinZ = -1600f,
+                Height = new ushort[width, depth], Flags = new byte[(long)width * depth],
+            };
+            grid.WorldToGrid(-228.7f, -538.7f, out int landingX, out int landingZ);
+            grid.WorldToGrid(-215f, -538f, out int knownX, out int knownZ);
+            grid.Height[knownX, knownZ] = 12345;
+            string file = Path.Combine(_repo, "grids", "worldmap_expel.ground.gz");
+            using (var stream = File.OpenRead(file)) WorldmapGridGround.Fill(stream, grid, "expel");
+            Check(grid.IsPassable(landingX, landingZ, WorldmapGridFormat.CachedGrid.FlagFootBlocked), "no ground where the psynard lands on the island");
+            Check(grid.Height[knownX, knownZ] == 12345, "a cell the grid already had was changed");
+
+            grid.Height = new ushort[10, 10];
+            grid.GridW = grid.GridH = 10;
+            using (var stream = File.OpenRead(file)) WorldmapGridGround.Fill(stream, grid, "expel");
+            Check(grid.Height.Cast<ushort>().All(h => h == 0), "ground of another grid size was used");
         }
 
         // ── Golden files ────────────────────────────────────────────────────

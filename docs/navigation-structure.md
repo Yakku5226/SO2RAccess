@@ -17,11 +17,12 @@
 - `Warps`, `WarpMaze`: warp panels and lettered islands (Field of Wisdom).
 - `Rooms`, `RoomPuzzle`: the red rooms in the Maze of Tribulations.
 - `Walls`, `PuzzleWalls`: walls a puzzle can open, carved into the NavMesh.
-- `Doors`, `DoorNetwork`: colour, switch, lever and shortcut doors (Phynal), and routes over them.
+- `Doors`, `DoorNetwork`: colour, switch, lever, shortcut and one-way doors (Phynal, Maze of Tribulations), and routes over them.
 - `Flowers`, `FlowerPuzzle`: the bridges in the Field of Love.
 - `Planner`, `FieldRoutePlanner`: finds the way on field maps: NavMesh, breadcrumbs, scanned floor, exits, chests.
 - `Walker`, `FieldWalker`: walks the player on field maps each frame, crowds, resume after a battle.
-- `Worldmap`, `WorldmapWalker`: the same for the world map, with fishing stands.
+- `Worldmap`, `WorldmapWalker`: the same for the world map, with fishing stands. `WorldmapWalker.Pocket.cs` proves that a
+  spot closed in by rocks cannot be left on foot. `WorldmapGridGround` adds ground the shipped grids lack.
 - `Flight`, `PsynardFlight`: flying to a target on the Psynard.
 - `Guide`, `SpokenGuidance`: spoken directions, on field maps and the world map.
 - Camp menu: `CampMenuHandler` for the menu itself, `ItemCreationMenu` for item creation, super specialties and skill learning.

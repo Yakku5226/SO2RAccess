@@ -387,6 +387,14 @@ namespace SO2RAccess
                         Vector3 recalcGoal =
                             _ctx.AutoWalkCategoryIndex == CAT_LOCATION
                                 ? WmPathGoal : _ctx.AutoWalkTarget;
+                        if (_wmRecalcCount >= PocketStuckProof && WorldmapTravel.CurrentMode() == WorldmapTravelMode.Foot
+                            && IsEnclosedOnFoot(playerPos, WmRouteGoals(recalcGoal), alreadyStuck: true))
+                        {
+                            WorldmapPathfinder.LastNoPathWasDisconnected = true;
+                            ScreenReader.Say(Loc.Get(_ctx.Planner.PathFailKey(true), _ctx.AutoWalkLabel));
+                            _ctx.Nav.CancelAutoWalk();
+                            return;
+                        }
                         var newPath = WorldmapPathfinder.FindPath(
                             playerPos, WmRouteGoals(recalcGoal),
                             WorldmapTravel.CurrentMode(),

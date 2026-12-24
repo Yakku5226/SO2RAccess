@@ -238,7 +238,7 @@ namespace SO2RAccess
                     item.IsCounterNpc, out unverified);
             if (!routed)
             {
-                ScreenReader.Say(Loc.Get(_ctx.Planner.PathFailKey(onWorldmap), item.Label));
+                ScreenReader.Say(Loc.Get(_ctx.Planner.PathFailKey(onWorldmap), item.ArrivalLabel ?? item.Label));
                 return;
             }
 

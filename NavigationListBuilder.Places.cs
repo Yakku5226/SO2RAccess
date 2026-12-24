@@ -121,7 +121,7 @@ namespace SO2RAccess
                         : Loc.Get("nav_exit_door");
                     string     label    = Loc.Get("nav_exit_with_dest", typeLabel, destName);
 
-                    items.Add(new NavItem { Label = label, Distance = dist, Position = pos });
+                    items.Add(new NavItem { Label = label, Distance = dist, Position = pos, ScanForWay = true });
 
                     // DIAGNOSTIC (debug-only): log BOTH icon fields raw. The red "!"
                     // story marker is MapIconType.SCENARIO_EVENT and may ride on the
@@ -151,7 +151,7 @@ namespace SO2RAccess
 
             // In a warp maze the exits are landmarks: listed with their island.
             // Behind a locked colour door likewise: listed, marked "no path".
-            SortAndFilterUnreachable(items, playerPos, keepUnreachable: _ctx.Warps.WarpIslands != null || _ctx.Doors.HasColourDoors);
+            SortAndFilterUnreachable(items, playerPos, keepUnreachable: _ctx.Warps.WarpIslands != null || _ctx.Doors.HasLockableDoors);
 
             _ctx.Categories[CAT_EXIT].AddRange(items);
         }
@@ -384,7 +384,7 @@ namespace SO2RAccess
                     continue;
                 }
 
-                Vector3 pos  = door.transform.position;
+                Vector3 pos  = _ctx.Doors.AutomaticDoorTarget(door, playerPos);
                 float   dist = Vector3.Distance(playerPos, pos);
 
                 bool isOpen = false;

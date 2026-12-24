@@ -34,6 +34,9 @@ namespace SO2RAccess
         /// </summary>
         public const float StandBodyRadius = 0.5f;
 
+        /// <summary>Layer of the ground and of the rocks that are part of it.</summary>
+        public const int GroundLayer = 24;
+
         /// <summary>The 8 compass directions the clearance casts along.</summary>
         private static readonly Vector3[] BodyClearanceDirections =
         {
@@ -89,6 +92,35 @@ namespace SO2RAccess
             }
             blocker = col;
             return true;
+        }
+
+        /// <summary>
+        /// True when a body of this radius standing at <paramref name="from"/> can be moved flat to
+        /// <paramref name="to"/> and fits there. Both on the height of <paramref name="from"/>.
+        /// </summary>
+        public static bool CanStep(Vector3 from, Vector3 to, float radius, int walls)
+        {
+            Vector3 low = Vector3.up * (StepAllowance + radius), high = Vector3.up * (BodyHeight - radius), way = to - from;
+            if (UnityEngine.Physics.CheckCapsule(to + low, to + high, radius, walls, QueryTriggerInteraction.Ignore)) return false;
+            // The cast answers true on empty layers too (IL2CPP); only a hit with a collider is one.
+            return !UnityEngine.Physics.CapsuleCast(from + low, from + high, radius, way.normalized, out RaycastHit hit,
+                       way.magnitude, walls, QueryTriggerInteraction.Ignore)
+                || hit.collider == null;
+        }
+
+        /// <summary>What stops the step of <see cref="CanStep"/>.</summary>
+        public static System.Collections.Generic.List<Collider> StepBlockers(Vector3 from, Vector3 to, float radius, int walls)
+        {
+            Vector3 low = Vector3.up * (StepAllowance + radius), high = Vector3.up * (BodyHeight - radius), way = to - from;
+            var found = new System.Collections.Generic.List<Collider>();
+            var standing = UnityEngine.Physics.OverlapCapsule(to + low, to + high, radius, walls, QueryTriggerInteraction.Ignore);
+            for (int i = 0; standing != null && i < standing.Length; i++)
+                if (standing[i] != null) found.Add(standing[i]);
+            // Only the first one on the way: the game's build does not contain CapsuleCastAll.
+            if (UnityEngine.Physics.CapsuleCast(from + low, from + high, radius, way.normalized, out RaycastHit hit,
+                    way.magnitude, walls, QueryTriggerInteraction.Ignore) && hit.collider != null)
+                found.Add(hit.collider);
+            return found;
         }
 
         /// <summary>
@@ -157,7 +189,7 @@ namespace SO2RAccess
                 note = $"live wall mask unreadable ({ex.Message}) — " +
                     "using L22|L23 + L24.";
             }
-            return mask | (1 << 24);
+            return mask | (1 << GroundLayer);
         }
 
         /// <summary>Joins up to 6 ancestor names of a collider, nearest parent first (log evidence).</summary>

@@ -493,6 +493,13 @@ namespace SO2RAccess
             // refuse routes they physically just walked, proven at Marze).
             if (bestPath != null) targetPos = bestPath[bestPath.Length - 1];
             bool sweepRefused = false;
+            if (bestPath != null && mode == WorldmapTravelMode.Foot && IsEnclosedOnFoot(playerPos, WmRouteGoals(nominalTarget)))
+            {
+                // The grid knows a way, the rocks around the player do not let it happen.
+                WorldmapPathfinder.LastNoPathWasDisconnected = true;
+                bestPath = null;
+                sweepRefused = true;
+            }
             if (bestPath != null && mode == WorldmapTravelMode.Foot)
             {
                 // Strict mode (unproven fishing stand with a proven fallback): sweep
