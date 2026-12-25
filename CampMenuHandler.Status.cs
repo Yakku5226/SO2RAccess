@@ -131,7 +131,7 @@ namespace SO2RAccess
 
                 // Back on the root menu the status data stays until the root cursor moves,
                 // but Up/Down then belong to the root menu: only the front screen reads keys.
-                if (_statusSelector.Pointer != _lastStackTopPointer) return;
+                if (_statusSelector.Pointer != LastStackTopPointer) return;
 
                 // Virtual cursor: Up/Down navigates status lines on page 0.
                 if (pageIdx == 0 && _statusVirtualLines.Count > 0)
@@ -538,7 +538,7 @@ namespace SO2RAccess
         private static void StatusPresenter_SetEmotion_Postfix(
             Il2CppSystem.Collections.Generic.List<UICampStatusFavorabilityRatingItemListData> dataList)
         {
-            if (_lastRootMenuItemName != "Status") return;
+            if (LastRootMenuItemName != "Status") return;
 
             try
             {

@@ -1,0 +1,17 @@
+# The way from Maze B5 to B6 (MF_0051_05A): a sealed door that an orb opens, then stairs without NavMesh.
+# Sealed: B6 must not be listed. Opened: listed, and the walk goes down the stairs into B6.
+load 6
+goto MF_0051_05A -152 0.1 18.8
+sleep 3
+find CategoryNext "Exits" 12
+nav ItemNext
+sleep 1
+nav ItemNext
+sleep 1
+hide ev_sub_305500_0c
+sleep 9
+find CategoryNext "Exits" 12
+find ItemNext "B6" 5
+nav Walk
+wait-walk 40
+sleep 4

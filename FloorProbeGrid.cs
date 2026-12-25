@@ -457,7 +457,7 @@ namespace SO2RAccess
             if (start < 0 || goal < 0) return false;
             if (_comp[start] != _comp[goal]) return false;
 
-            var path = AStar(start, goal, out length);
+            var path = GraphSearch.ShortestPath(_pos, _adj, start, goal, out length);
             if (path == null) return false;
 
             var simple = SimplifyRoute(path);
@@ -465,46 +465,6 @@ namespace SO2RAccess
             for (int i = 0; i < simple.Count; i++) corners[i] = _pos[simple[i]];
             corners[simple.Count] = to;
             return true;
-        }
-
-        /// <summary>A* over grid nodes (binary heap, Euclidean heuristic). Null when unreachable.</summary>
-        private List<int> AStar(int start, int goal, out float length)
-        {
-            length = 0f;
-            int n = _pos.Count;
-            var g = new float[n];
-            var came = new int[n];
-            var closed = new bool[n];
-            for (int i = 0; i < n; i++) { g[i] = float.MaxValue; came[i] = -1; }
-
-            var heap = new TraversalGraph.MinHeap(256);
-            g[start] = 0f;
-            heap.Push(start, Vector3.Distance(_pos[start], _pos[goal]));
-            bool found = false;
-            while (heap.Count > 0)
-            {
-                int cur = heap.Pop();
-                if (cur == goal) { found = true; break; }
-                if (closed[cur]) continue;
-                closed[cur] = true;
-                foreach (int nb in _adj[cur])
-                {
-                    if (closed[nb]) continue;
-                    float t = g[cur] + Vector3.Distance(_pos[cur], _pos[nb]);
-                    if (t < g[nb])
-                    {
-                        g[nb] = t; came[nb] = cur;
-                        heap.Push(nb, t + Vector3.Distance(_pos[nb], _pos[goal]));
-                    }
-                }
-            }
-            if (!found) return null;
-
-            length = g[goal];
-            var path = new List<int>(64);
-            for (int node = goal; node != -1; node = came[node]) path.Add(node);
-            path.Reverse();
-            return path;
         }
 
         /// <summary>
@@ -572,7 +532,7 @@ namespace SO2RAccess
             var dist = new Dictionary<int, float> { [goal] = 0f };
             var next = new Dictionary<int, int>();
             var closed = new HashSet<int>();
-            var heap = new TraversalGraph.MinHeap(256);
+            var heap = new GraphSearch.MinHeap(256);
             heap.Push(goal, 0f);
             while (heap.Count > 0)
             {
@@ -636,7 +596,7 @@ namespace SO2RAccess
             if (_comp[from] != _comp[to]) return false;
 
             var dist = new Dictionary<int, float> { [from] = 0f };
-            var heap = new TraversalGraph.MinHeap(64);
+            var heap = new GraphSearch.MinHeap(64);
             heap.Push(from, 0f);
             while (heap.Count > 0)
             {

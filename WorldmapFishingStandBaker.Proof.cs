@@ -2,6 +2,7 @@ using Il2CppGame;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -105,7 +106,7 @@ namespace SO2RAccess
 
             Log($"Phase 5: {anchors.Count} exit anchors; sweep {maskNote}; " +
                 (ProofStartExemption
-                    ? $"start exemption {NavigationHandler.WmSweepEndpointExemptDist:F0} m (start-side wedges hidden, then the enclosure test: " +
+                    ? $"start exemption {WorldmapWalker.WmSweepEndpointExemptDist:F0} m (start-side wedges hidden, then the enclosure test: " +
                       $"body flood must reach {EnclosureEscapeMeters:F0} m within {EnclosureSearchMeters:F0} m)"
                     : "NO start exemption (start-side wedges refuse the route; gate pinches stay forgiven)") +
                 $"; goal exemption {ProofGoalExemptMeters:F0} m.");
@@ -237,7 +238,7 @@ namespace SO2RAccess
             var candidates = anchors.FindAll(a =>
                 a.Region == 0 || standRegion == 0 || a.Region == standRegion);
             candidates.Sort((a, b) =>
-                FlatDistanceSq(a.Position, standPos).CompareTo(FlatDistanceSq(b.Position, standPos)));
+                HorizontalDistanceSq(a.Position, standPos).CompareTo(HorizontalDistanceSq(b.Position, standPos)));
             if (candidates.Count > MaxAnchorsPerStand)
                 candidates.RemoveRange(MaxAnchorsPerStand, candidates.Count - MaxAnchorsPerStand);
             if (candidates.Count == 0)
@@ -251,7 +252,7 @@ namespace SO2RAccess
                 Index = standIndex,
                 Stand = stand,
                 Anchors = candidates,
-                NearestAnchorMeters = Mathf.Sqrt(FlatDistanceSq(candidates[0].Position, standPos)),
+                NearestAnchorMeters = Mathf.Sqrt(HorizontalDistanceSq(candidates[0].Position, standPos)),
             };
         }
 
@@ -344,7 +345,7 @@ namespace SO2RAccess
             // Evidence for the start exemption hypothesis: a route the old rule
             // would have waved through to the enclosure test.
             string lenientNote = !ProofStartExemption && startSide == wedges
-                ? $" (all {startSide} within {NavigationHandler.WmSweepEndpointExemptDist:F0} m of the start — the old start exemption would have hidden them)"
+                ? $" (all {startSide} within {WorldmapWalker.WmSweepEndpointExemptDist:F0} m of the start — the old start exemption would have hidden them)"
                 : "";
             Log($"Phase 5: {where} from {from} round {round}: refused — {wedges} wedges on the " +
                 (floor ? "floor" : "comfort") + $"-tier route{lenientNote}{gateNote}, first {firstWedge}; " +
@@ -376,14 +377,9 @@ namespace SO2RAccess
         {
             float total = 0f;
             for (int i = 1; i < path.Length; i++)
-                total += Mathf.Sqrt(FlatDistanceSq(path[i - 1], path[i]));
+                total += Mathf.Sqrt(HorizontalDistanceSq(path[i - 1], path[i]));
             return total;
         }
 
-        private static float FlatDistanceSq(Vector3 a, Vector3 b)
-        {
-            float dx = a.x - b.x, dz = a.z - b.z;
-            return dx * dx + dz * dz;
-        }
     }
 }

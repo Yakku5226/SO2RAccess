@@ -1,0 +1,12 @@
+load 4
+camp "IC/Specialty"
+list Down 12
+press Decision
+list Down 5
+press Cancel
+press PageRight
+list Down 5
+camp "Tactics"
+list Down 8
+press Decision
+list Down 6

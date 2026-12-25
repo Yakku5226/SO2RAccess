@@ -1,0 +1,31 @@
+load 4
+camp "Database"
+until Down "Item Encyclopedia" 8
+press Decision
+list Down 5
+press PageRight 2
+press Cancel
+until Down "Enemy Encyclopedia" 8
+press Decision
+list Down 5
+press PageRight
+press Cancel
+until Down "Unique Spots" 8
+press Decision
+list Down 5
+press Cancel
+until Down "Fish Encyclopedia" 8
+press Decision
+list Down 5
+press Cancel
+until Down "Player Info" 8
+press Decision
+list Down 5
+press Cancel
+until Down "Tutorial" 8
+press Decision
+list Down 5
+press Cancel
+until Down "Ending Collection" 8
+press Decision
+list Down 4

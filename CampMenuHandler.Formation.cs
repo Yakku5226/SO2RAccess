@@ -19,7 +19,7 @@ namespace SO2RAccess
         //   → UIListSelectorBase. Has states: Skill, SpecialSkill, Learning.
         // Info: UISkillInformationPresenter.Set hook fires on every skill navigation.
         // Announces skill name, description, level, and position.
-        private static UICampSkillSelector _skillSelector = null;
+        internal static UICampSkillSelector SkillSelector = null;
         private static readonly SubScreenState _skillState = new SubScreenState();
 
         // Deferred-flush state for skill announcements. The skill-info presenter fires
@@ -46,7 +46,7 @@ namespace SO2RAccess
         {
             if (_formationSelector == null) return;
 
-            if (_lastRootMenuItemName != "Formation") return;
+            if (LastRootMenuItemName != "Formation") return;
 
             try
             {
@@ -73,13 +73,13 @@ namespace SO2RAccess
         /// </summary>
         private void UpdateSkillSelector()
         {
-            if (_skillSelector == null) return;
+            if (SkillSelector == null) return;
 
-            if (_lastRootMenuItemName != "Skill") return;
+            if (LastRootMenuItemName != "Skill") return;
 
             try
             {
-                bool isActive = _skillSelector.gameObject.activeInHierarchy;
+                bool isActive = SkillSelector.gameObject.activeInHierarchy;
 
                 _skillState.CheckEntry(
                     isActive,
@@ -103,7 +103,7 @@ namespace SO2RAccess
             catch (Exception ex)
             {
                 MelonLogger.Warning($"CampMenuHandler.UpdateSkillSelector: {ex.Message}");
-                _skillSelector = null;
+                SkillSelector = null;
                 _skillState.Reset();
                 _skillPendingText = null;
             }
@@ -120,7 +120,7 @@ namespace SO2RAccess
             int enableCount, Il2CppSystem.Collections.Generic.List<UIBonusBuffDescriptionData> bonusDescriptionList)
         {
             if (_formationSelector == null) return;
-            if (_lastRootMenuItemName != "Formation") return;
+            if (LastRootMenuItemName != "Formation") return;
 
             try
             {
@@ -183,8 +183,8 @@ namespace SO2RAccess
         /// </summary>
         private static void SkillInfoPresenter_Set_Postfix(UISkillInformationData data)
         {
-            if (_skillSelector == null) return;
-            if (_lastRootMenuItemName != "Skill") return;
+            if (SkillSelector == null) return;
+            if (LastRootMenuItemName != "Skill") return;
             if (data == null) return;
 
             try
@@ -193,13 +193,13 @@ namespace SO2RAccess
                 string description = data.skillDescription ?? "";
                 int level = data.skillLevel;
 
-                var tabBase = _skillSelector.TryCast<UICharacterTabListSelectorBase>();
+                var tabBase = SkillSelector.TryCast<UICharacterTabListSelectorBase>();
 
                 // Look up list item data for SP cost, max level, and current balance.
                 int spCost = 0;
                 bool isMax = false;
                 string balance = "";
-                var baseSel = _skillSelector.TryCast<UIListSelectorBase>();
+                var baseSel = SkillSelector.TryCast<UIListSelectorBase>();
                 int idx = baseSel?.currentIndex ?? -1;
                 int total = 0;
 
@@ -272,7 +272,7 @@ namespace SO2RAccess
                 }
 
                 // ReadSkillPointBalance is defined in BattleSkill partial class.
-                balance = ReadSkillPointBalance(_skillSelector);
+                balance = ReadSkillPointBalance(SkillSelector);
 
                 DebugLogger.LogGameValue("CampSkill.info",
                     $"name='{name}' lv={level} spCost={spCost} isMax={isMax} balance='{balance}' desc='{description}'");
@@ -326,12 +326,12 @@ namespace SO2RAccess
         {
             if (string.IsNullOrEmpty(screenName) || idx < 0) return null;
 
-            bool narrowed = _skillSelector.narrowDownSpecialSkillID != SpecialSkillID.INVALID;
+            bool narrowed = SkillSelector.narrowDownSpecialSkillID != SpecialSkillID.INVALID;
             var candidates = new (string Label, Il2CppSystem.Collections.Generic.List<UICampSkillListItemData> List)[]
             {
-                ("narrowDown", narrowed ? _skillSelector.narrowDownItemDataList : null),
-                ("specialSkill", _skillSelector.specialSkillItemDataList),
-                ("skill", _skillSelector.itemDataList),
+                ("narrowDown", narrowed ? SkillSelector.narrowDownItemDataList : null),
+                ("specialSkill", SkillSelector.specialSkillItemDataList),
+                ("skill", SkillSelector.itemDataList),
             };
 
             string target = screenName.Trim();

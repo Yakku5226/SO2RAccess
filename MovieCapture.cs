@@ -43,18 +43,12 @@ namespace SO2RAccess
         private static bool _requestChecked = false;
         private static bool _started = false;
 
-        /// <summary>
-        /// True from the first frame of an armed run until the game closes. Player input
-        /// and speech are off then, so the PC can be used for other things meanwhile.
-        /// </summary>
-        public static bool IsUnattended { get; private set; }
-
         private static string DataFolder =>
             Path.Combine(MelonEnvironment.UserDataDirectory, "SO2RAccess");
 
         /// <summary>
         /// Runs from the very first frame, before any game class may be touched: reads the
-        /// request file once, then keeps input and focus away from the game while armed.
+        /// request file once.
         /// </summary>
         public static void EarlyUpdate()
         {
@@ -62,38 +56,16 @@ namespace SO2RAccess
             {
                 _requestChecked = true;
                 ReadRequests();
-                IsUnattended = _requests.Count > 0;
-                ScreenReader.Muted = IsUnattended;
+                if (_requests.Count > 0) UnattendedMode.Begin();
             }
-            if (!IsUnattended) return;
-
-            Application.runInBackground = true;
-            DisableInputDevices();
-            GiveFocusBack();
         }
 
-        /// <summary>Starts the armed run once the game is up, and keeps its sound off.</summary>
+        /// <summary>Starts the armed run once the game is up.</summary>
         public static void Update()
         {
-            if (!IsUnattended) return;
-            if (!_started)
-            {
-                _started = true;
-                MelonCoroutines.Start(RunAll());
-            }
-            // Re-applied every frame: the game sets its volume again while loading.
-            Mute();
-            HoldTitleIdleTimer();
-        }
-
-        /// <summary>
-        /// After about four minutes without input the title screen plays the opening again,
-        /// which stops a running movie and jams the player (seen 2026-12-17).
-        /// </summary>
-        private static void HoldTitleIdleTimer()
-        {
-            var title = GameSceneManager.Instance?.CurrentScene?.TryCast<TitleScene>();
-            if (title != null) title.noOperationTimer = 0f;
+            if (_started || _requests.Count == 0) return;
+            _started = true;
+            MelonCoroutines.Start(RunAll());
         }
 
         private static void ReadRequests()
@@ -108,12 +80,6 @@ namespace SO2RAccess
             }
             File.Delete(path);
             Log($"armed for {_requests.Count} movie(s): {string.Join(", ", _requests)}");
-        }
-
-        private static void Mute()
-        {
-            var sound = SoundManager.Instance;
-            if (sound != null && sound.MasterVolume > 0f) sound.MasterVolume = 0f;
         }
 
         private static IEnumerator RunAll()
@@ -131,7 +97,7 @@ namespace SO2RAccess
                     else yield return SkipPlaying();
                     titleSince = -1f;
                 }
-                if (!IsTitleUp()) titleSince = -1f;
+                if (!UnattendedMode.IsTitleUp()) titleSince = -1f;
                 else if (titleSince < 0f) titleSince = Time.unscaledTime;
                 yield return null;
             }
@@ -171,12 +137,6 @@ namespace SO2RAccess
             float deadline = Time.unscaledTime + StartTimeoutSeconds;
             while (IsPlaying() && Time.unscaledTime < deadline) yield return null;
             Log(IsPlaying() ? "could not skip it" : "skipped, it was not requested");
-        }
-
-        private static bool IsTitleUp()
-        {
-            return UnityEngine.Object.FindObjectOfType<UITitlePressAnyButtonSelector>() != null
-                || UnityEngine.Object.FindObjectOfType<UITitleMenuSelector>() != null;
         }
 
         private static bool IsPlaying() => MovieStarter.IsPlaying();

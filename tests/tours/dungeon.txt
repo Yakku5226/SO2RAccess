@@ -1,0 +1,25 @@
+load 7
+sleep 1
+nav CategoryNext
+nav CategoryNext
+nav CategoryNext
+nav CategoryNext
+nav CategoryNext
+nav CategoryNext
+find CategoryNext "Exits" 12
+nav ItemNext
+nav ItemNext
+nav ItemNext
+nav Guide
+sleep 2
+nav Guide
+audit field
+find CategoryNext "Exits" 12
+find ItemNext "4F - B" 5
+nav Walk
+wait-walk 60
+sleep 3
+wait-field 30
+nav CategoryNext
+nav CategoryNext
+nav CategoryNext

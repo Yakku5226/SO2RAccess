@@ -178,6 +178,9 @@ namespace SO2RAccess
             if (string.IsNullOrEmpty(text)) return;
 
             DebugLogger.LogScreenReader(text);
+#if DEBUG
+            TestRobot.NoteSpoken(text);
+#endif
 
             // The row that follows a heading must not cut it off. Unscaled time, because
             // the battle menus stop the game clock.

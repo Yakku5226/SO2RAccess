@@ -1,0 +1,9 @@
+# Rocks east of Arlia (64 x 42 m) where the psynard landed on 2026-12-24. The chest south of them cannot
+# be reached on foot. An entrance of Arlia touches the area, so the walk is tried and must end after
+# getting stuck twice (22 seconds and five times before).
+load 6
+goto EXPEL 4 10 -398
+sleep 4
+find CategoryNext "Chests" 12
+nav Walk
+wait-walk 45

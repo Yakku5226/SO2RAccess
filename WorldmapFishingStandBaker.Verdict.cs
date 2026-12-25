@@ -1,6 +1,7 @@
 using Il2CppGame;
 using System.Collections.Generic;
 using UnityEngine;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -70,7 +71,7 @@ namespace SO2RAccess
                     var place = WorldmapFishingStands.TryGetPlace(file, placeId);
                     var pos = new Vector3(x, 0f, z);
                     var stand = place?.Stands.Find(s =>
-                        FlatDistanceSq(s.Position, pos) <= KnownBadStandMeters * KnownBadStandMeters);
+                        HorizontalDistanceSq(s.Position, pos) <= KnownBadStandMeters * KnownBadStandMeters);
                     bool ok = stand == null || !stand.Proven;
                     if (!ok) failed++;
                     Log($"Verdict: known-bad stand ({x:F1},{z:F1}) place {placeId} ({why}): " +
@@ -110,7 +111,7 @@ namespace SO2RAccess
         private static float NearestStandMeters(List<FishingStandEntry> stands, Vector3 pos)
         {
             float best = float.MaxValue;
-            foreach (var s in stands) best = Mathf.Min(best, FlatDistanceSq(s.Position, pos));
+            foreach (var s in stands) best = Mathf.Min(best, HorizontalDistanceSq(s.Position, pos));
             return Mathf.Sqrt(best);
         }
     }

@@ -28,6 +28,7 @@
     <Compile Remove="reference-mods\**" />
     <Compile Remove="templates\**" />
     <Compile Remove="tools\**" />
+    <Compile Remove="tests\**" />
   </ItemGroup>
 
   <!-- Pre-recorded traversal maps (breadcrumbs), compiled into the DLL for
@@ -73,6 +74,8 @@
        in UserData is never overwritten by the embedded copy. -->
   <ItemGroup>
     <EmbeddedResource Include="grids\*.grid.gz" />
+    <!-- Ground the grids lack, added in memory (WorldmapGridGround.cs). -->
+    <EmbeddedResource Include="grids\*.ground.gz" />
   </ItemGroup>
 
   <!-- Audio cues (gzip-compressed), compiled into the DLL so the mod installs as a

@@ -40,7 +40,7 @@ namespace SO2RAccess
         /// deliberate — the hook merges the label into the row it is about to speak,
         /// and the poll is the safety net for when the hook does not fire.
         /// </summary>
-        private sealed class TabSwitchAnnouncer
+        internal sealed class TabSwitchAnnouncer
         {
             /// <summary>
             /// How long a parked label waits for a row announcement to claim it before
@@ -171,7 +171,7 @@ namespace SO2RAccess
         private static readonly TabSwitchAnnouncer _battleSkillSettingCharTab =
             new TabSwitchAnnouncer("CampBattleSkillSetting", "camp_character_prefix");
 
-        private static readonly TabSwitchAnnouncer _icCharTab =
+        internal static readonly TabSwitchAnnouncer ItemCreationCharTab =
             new TabSwitchAnnouncer("CampIC", "camp_character_prefix");
 
         // Item category tabs (L1/R1) on the Items screen.
@@ -188,7 +188,7 @@ namespace SO2RAccess
             _battleSkillCharTab.FlushIfStale();
             _battleSkillSettingCharTab.FlushIfStale();
             _itemCategoryTab.FlushIfStale();
-            _icCharTab.FlushIfStale();
+            ItemCreationCharTab.FlushIfStale();
         }
 
         /// <summary>

@@ -1,10 +1,8 @@
-using HarmonyLib;
 using Il2CppGame;
-using MelonLoader;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.AI;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -17,28 +15,12 @@ namespace SO2RAccess
     {
         #region Navigation List UI
 
-        /// <summary>Map the background list was built for (staleness check).</summary>
-        private FieldmapID _listBuiltMapID = FieldmapID.INVALID;
-
-        /// <summary>Time.time when the background list was last built.</summary>
-        private float _listBuiltTime;
-
-        /// <summary>
-        /// Set when the list is known to be out of date on the same map (the
-        /// player was teleported by a warp panel): the next EnsureListReady
-        /// rebuilds at once, fully logged.
-        /// </summary>
-        private bool _listForceRebuild;
-
         /// <summary>
         /// Makes the next list read rebuild (beacon tick or the user's key), as
         /// if the list had aged out. Use when the game changed under the list
         /// without a map change.
         /// </summary>
-        private void MarkListStale() => _listBuiltTime = float.NegativeInfinity;
-
-        /// <summary>World map travel mode the list was built in (reuse is refused after a mount change).</summary>
-        private WorldmapTravelMode _listBuiltTravelMode = WorldmapTravelMode.Foot;
+        private void MarkListStale() => _ctx.ListBuiltTime = float.NegativeInfinity;
 
         /// <summary>
         /// Age at which a category-cycle key rebuilds the background list.
@@ -95,19 +77,19 @@ namespace SO2RAccess
         /// </summary>
         public bool ModelessAutoWalkToggle()
         {
-            if (_guideActive && !_isAutoWalking)
+            if (_ctx.Guide.GuideActive && !_ctx.IsAutoWalking)
             {
-                CancelGuidanceSpoken();
+                _ctx.Guide.CancelGuidanceSpoken();
                 return true;
             }
-            if (_flyActive)
+            if (_ctx.Flight.FlyActive)
             {
-                CancelAutoFlySpoken();
+                _ctx.Flight.CancelAutoFlySpoken();
                 return true;
             }
-            if (_isAutoWalking)
+            if (_ctx.IsAutoWalking)
             {
-                string label = _autoWalkLabel;
+                string label = _ctx.AutoWalkLabel;
                 CancelAutoWalk();
                 ScreenReader.Say(Loc.Get("nav_autowalk_cancelled", label));
                 return true;
@@ -119,7 +101,7 @@ namespace SO2RAccess
 
         /// <summary>
         /// Keyboard twin of the gamepad "L2 + left stick down" gesture: spoken
-        /// directions to the selected item. Same rules as <see cref="GuideTo"/>:
+        /// directions to the selected item. Same rules as <see cref="SpokenGuidance.GuideTo"/>:
         /// a second press on the same item stops, a press on another item
         /// switches. Returns false (key passes through to the game) when the
         /// field is not free.
@@ -127,7 +109,7 @@ namespace SO2RAccess
         public bool ModelessGuideToggle()
         {
             if (!EnsureListReady(allowRefresh: false)) return false;
-            GuideTo();
+            _ctx.Guide.GuideTo();
             return true;
         }
 
@@ -166,42 +148,42 @@ namespace SO2RAccess
             // force an immediate full rebuild, two 200 ms stalls within half a
             // second in the 2026-09-06 Krosse log). The user's keys keep the
             // old rule — a closed list rebuilds so its cursor starts fresh.
-            float age = Time.time - _listBuiltTime;
-            bool stale = currentMap != _listBuiltMapID
+            float age = Time.time - _ctx.ListBuiltTime;
+            bool stale = currentMap != _ctx.ListBuiltMapID
                 || !AnyCategoryPopulated()
-                || _listForceRebuild
+                || _ctx.ListForceRebuild
                 || (fromUser
-                    ? (!_isOpen || (allowRefresh && age > ListRefreshSeconds))
+                    ? (!_ctx.IsListOpen || (allowRefresh && age > ListRefreshSeconds))
                     : age > ListRefreshSeconds);
             if (!stale) return true;
 
             DebugLogger.LogState(
-                $"NAV modeless rebuild: open={_isOpen} builtMap={_listBuiltMapID} " +
-                $"currentMap={currentMap} age={Time.time - _listBuiltTime:F1}s");
+                $"NAV modeless rebuild: open={_ctx.IsListOpen} builtMap={_ctx.ListBuiltMapID} " +
+                $"currentMap={currentMap} age={Time.time - _ctx.ListBuiltTime:F1}s");
 
             // A routine age refresh on the same map is not logged item by item:
             // the full dump is ~300 lines on a big dungeon floor, and writing it
             // stalled the game 0.6 s every 10 s. First builds, map changes, the
             // user's own opening of a closed list and forced rebuilds (after a
             // warp) still log everything.
-            bool routine = currentMap == _listBuiltMapID && AnyCategoryPopulated()
-                && !_listForceRebuild && !(fromUser && !_isOpen);
-            _listForceRebuild = false;
-            bool hadSelection = TryGetSelection(out NavItem selected) && currentMap == _listBuiltMapID;
+            bool routine = currentMap == _ctx.ListBuiltMapID && AnyCategoryPopulated()
+                && !_ctx.ListForceRebuild && !(fromUser && !_ctx.IsListOpen);
+            _ctx.ListForceRebuild = false;
+            bool hadSelection = TryGetSelection(out NavItem selected) && currentMap == _ctx.ListBuiltMapID;
             var buildTimer = System.Diagnostics.Stopwatch.StartNew();
             bool built;
             using (DebugLogger.Mute(routine))
-                built = BuildList();
+                built = _ctx.Builder.BuildList();
             if (routine)
                 DebugLogger.LogState(
                     $"NAV routine refresh: {buildTimer.ElapsedMilliseconds} ms, item log muted " +
-                    $"({string.Join(", ", _buildPhases)}).");
+                    $"({string.Join(", ", _ctx.Builder.BuildPhases)}).");
             if (!built)
             {
-                _isOpen = false;
+                _ctx.IsListOpen = false;
                 return false;
             }
-            _isOpen = true;
+            _ctx.IsListOpen = true;
 
             RestoreSelection(hadSelection, selected);
             return true;
@@ -220,9 +202,9 @@ namespace SO2RAccess
         /// <summary>The item under the cursor, open list or not. False when there is none.</summary>
         private bool TryGetSelection(out NavItem item)
         {
-            var cat = _categories[_currentCategoryIndex];
-            bool any = _currentItemIndex >= 0 && _currentItemIndex < cat.Count;
-            item = any ? cat[_currentItemIndex] : default;
+            var cat = _ctx.Categories[_ctx.CategoryIndex];
+            bool any = _ctx.ItemIndex >= 0 && _ctx.ItemIndex < cat.Count;
+            item = any ? cat[_ctx.ItemIndex] : default;
             return any;
         }
 
@@ -233,16 +215,16 @@ namespace SO2RAccess
         /// </summary>
         private void RestoreSelection(bool hadSelection, NavItem selected)
         {
-            int found = hadSelection ? FindSameItem(_categories[_currentCategoryIndex], selected) : -1;
+            int found = hadSelection ? FindSameItem(_ctx.Categories[_ctx.CategoryIndex], selected) : -1;
             if (found >= 0)
             {
-                _currentItemIndex = found;
+                _ctx.ItemIndex = found;
                 return;
             }
 
-            if (_categories[_currentCategoryIndex].Count == 0)
-                _currentCategoryIndex = FirstNonEmptyCategoryFrom(0);
-            _currentItemIndex = 0;
+            if (_ctx.Categories[_ctx.CategoryIndex].Count == 0)
+                _ctx.CategoryIndex = FirstNonEmptyCategoryFrom(0);
+            _ctx.ItemIndex = 0;
             if (!hadSelection) return;
             _selectionLost = true;
             DebugLogger.LogState($"NAV selection: '{selected.Label}' is no longer listed — cursor reset.");
@@ -271,7 +253,7 @@ namespace SO2RAccess
                 if (rows[i].Label != wanted.Label) dist += SameItemMeters;
                 if (dist < best) { best = dist; index = i; }
             }
-            if (index >= 0 || wanted.LiveTransform is null || _currentCategoryIndex == CAT_ENEMY) return index;
+            if (index >= 0 || wanted.LiveTransform is null || _ctx.CategoryIndex == CAT_ENEMY) return index;
 
             var sameLabel = rows.FindAll(r => r.Label == wanted.Label);
             return sameLabel.Count == 1 ? rows.FindIndex(r => r.Label == wanted.Label) : -1;
@@ -281,14 +263,14 @@ namespace SO2RAccess
         /// Native object comparison: two fetches of one object can be two managed wrappers.
         /// Works for destroyed objects too, which Unity's own == would call null.
         /// </summary>
-        private static bool IsSameTransform(Transform a, Transform b) =>
+        internal static bool IsSameTransform(Transform a, Transform b) =>
             a is not null && b is not null && a.Pointer == b.Pointer;
 
         /// <summary>
         /// Reads the row under the cursor when it silently replaced the one the player
         /// had chosen. Returns true when it did, and the key press is then used up.
         /// </summary>
-        private bool AnnounceReplacedSelection()
+        internal bool AnnounceReplacedSelection()
         {
             if (!_selectionLost) return false;
             AnnounceCurrentItem();
@@ -302,34 +284,34 @@ namespace SO2RAccess
         /// </summary>
         public void InvalidateNavList()
         {
-            if (_gamepadNavActive) return;
-            _isOpen = false;
-            for (int i = 0; i < CAT_COUNT; i++) _categories[i].Clear();
+            if (GamepadNavActive) return;
+            _ctx.IsListOpen = false;
+            for (int i = 0; i < CAT_COUNT; i++) _ctx.Categories[i].Clear();
         }
 
         /// <summary>
         /// Opens the navigation list for gamepad use (L2 modifier pressed).
         /// Cancels auto-walk if active, checks field is free, scans, opens.
-        /// Sets <see cref="_gamepadNavActive"/> to enable input suppression.
+        /// Sets <see cref="GamepadNavActive"/> to enable input suppression.
         /// </summary>
         public void GamepadOpenNav()
         {
             DebugLogger.LogState("GamepadOpenNav called.");
 
-            if (_flyActive)
+            if (_ctx.Flight.FlyActive)
             {
                 // Same side effect as for a walk: say that the flight ended.
                 DebugLogger.LogState("GamepadOpenNav: cancelling auto-fly first.");
-                CancelAutoFlySpoken();
+                _ctx.Flight.CancelAutoFlySpoken();
             }
-            else if (_isAutoWalking)
+            else if (_ctx.IsAutoWalking)
             {
                 // Opening the menu cancels the walk as a SIDE EFFECT — say so,
                 // or the player believes the walk is still running (proven by
                 // the 2026-08-29 world-map fishing test: the walk was 23m from
                 // its goal when a menu open silently killed it).
                 DebugLogger.LogState("GamepadOpenNav: cancelling auto-walk first.");
-                string label = _autoWalkLabel;
+                string label = _ctx.AutoWalkLabel;
                 CancelAutoWalk();
                 ScreenReader.Say(Loc.Get("nav_autowalk_cancelled", label));
             }
@@ -343,12 +325,12 @@ namespace SO2RAccess
             DebugLogger.LogState("GamepadOpenNav: IsFieldFree=true, scanning...");
             ScanAndOpenList();
 
-            if (_isOpen)
+            if (_ctx.IsListOpen)
             {
                 // Refresh which game actions the held modifier (L2) must block —
                 // the player can rebind pad buttons in the game config.
                 RebuildModifierSuppressSet();
-                _gamepadNavActive = true;
+                GamepadNavActive = true;
                 DebugLogger.LogState("GamepadOpenNav: list opened, _gamepadNavActive=true.");
             }
             else
@@ -364,39 +346,39 @@ namespace SO2RAccess
         /// </summary>
         public void GamepadCloseNav()
         {
-            DebugLogger.LogState($"GamepadCloseNav called. _isOpen={_isOpen} _gamepadNavActive={_gamepadNavActive}");
-            _gamepadNavActive = false;
+            DebugLogger.LogState($"GamepadCloseNav called. _isOpen={_ctx.IsListOpen} _gamepadNavActive={GamepadNavActive}");
+            GamepadNavActive = false;
 
             // The items are deliberately KEPT: every user path rebuilds on the
             // next open anyway (GamepadOpenNav scans, the modeless keys treat a
             // closed list as stale), while the beacons keep reading the closed
             // list instead of forcing a full rebuild the moment L2 is released
             // (a 370 ms stutter on the world map, log 2026-09-06).
-            _isOpen = false;
+            _ctx.IsListOpen = false;
             // No announcement — user knows they released the modifier.
         }
 
         /// <summary>Moves to the next item in the current category. Wraps around.</summary>
         public void NavDown()
         {
-            if (!_isOpen) return;
+            if (!_ctx.IsListOpen) return;
             _lastNavKeyTime = Time.time;
             if (AnnounceReplacedSelection()) return;
-            var cat = _categories[_currentCategoryIndex];
+            var cat = _ctx.Categories[_ctx.CategoryIndex];
             if (cat.Count == 0) return;
-            _currentItemIndex = (_currentItemIndex + 1) % cat.Count;
+            _ctx.ItemIndex = (_ctx.ItemIndex + 1) % cat.Count;
             AnnounceCurrentItem();
         }
 
         /// <summary>Moves to the previous item in the current category. Wraps around.</summary>
         public void NavUp()
         {
-            if (!_isOpen) return;
+            if (!_ctx.IsListOpen) return;
             _lastNavKeyTime = Time.time;
             if (AnnounceReplacedSelection()) return;
-            var cat = _categories[_currentCategoryIndex];
+            var cat = _ctx.Categories[_ctx.CategoryIndex];
             if (cat.Count == 0) return;
-            _currentItemIndex = (_currentItemIndex - 1 + cat.Count) % cat.Count;
+            _ctx.ItemIndex = (_ctx.ItemIndex - 1 + cat.Count) % cat.Count;
             AnnounceCurrentItem();
         }
 
@@ -407,13 +389,13 @@ namespace SO2RAccess
         /// </summary>
         public void NavCategoryNext()
         {
-            if (!_isOpen) return;
+            if (!_ctx.IsListOpen) return;
             _lastNavKeyTime = Time.time;
-            int next = FirstNonEmptyCategoryFrom(_currentCategoryIndex + 1);
-            if (next != _currentCategoryIndex)
+            int next = FirstNonEmptyCategoryFrom(_ctx.CategoryIndex + 1);
+            if (next != _ctx.CategoryIndex)
             {
-                _currentCategoryIndex = next;
-                _currentItemIndex     = 0;
+                _ctx.CategoryIndex = next;
+                _ctx.ItemIndex     = 0;
             }
             AnnounceCategory();
         }
@@ -421,13 +403,13 @@ namespace SO2RAccess
         /// <summary>Moves to the previous non-empty category and announces it.</summary>
         public void NavCategoryPrev()
         {
-            if (!_isOpen) return;
+            if (!_ctx.IsListOpen) return;
             _lastNavKeyTime = Time.time;
-            int prev = LastNonEmptyCategoryBefore(_currentCategoryIndex);
-            if (prev != _currentCategoryIndex)
+            int prev = LastNonEmptyCategoryBefore(_ctx.CategoryIndex);
+            if (prev != _ctx.CategoryIndex)
             {
-                _currentCategoryIndex = prev;
-                _currentItemIndex     = 0;
+                _ctx.CategoryIndex = prev;
+                _ctx.ItemIndex     = 0;
             }
             AnnounceCategory();
         }
@@ -436,10 +418,10 @@ namespace SO2RAccess
         private void AnnounceCurrentItem()
         {
             _selectionLost = false;
-            var cat = _categories[_currentCategoryIndex];
-            if (cat.Count == 0 || _currentItemIndex >= cat.Count) return;
-            var item = cat[_currentItemIndex];
-            ScreenReader.Say(ItemLine("nav_item", null, item));
+            var cat = _ctx.Categories[_ctx.CategoryIndex];
+            if (cat.Count == 0 || _ctx.ItemIndex >= cat.Count) return;
+            var item = cat[_ctx.ItemIndex];
+            ScreenReader.Say(_ctx.Warps.ItemLine("nav_item", null, item));
         }
 
         /// <summary>
@@ -449,15 +431,15 @@ namespace SO2RAccess
         private void AnnounceCategory()
         {
             _selectionLost = false;
-            var    cat     = _categories[_currentCategoryIndex];
+            var    cat     = _ctx.Categories[_ctx.CategoryIndex];
             string catName = CurrentCategoryName;
             if (cat.Count == 0)
             {
                 ScreenReader.Say(Loc.Get("nav_category_empty", catName));
                 return;
             }
-            var item = cat[_currentItemIndex];
-            ScreenReader.Say(ItemLine("nav_category", catName, item));
+            var item = cat[_ctx.ItemIndex];
+            ScreenReader.Say(_ctx.Warps.ItemLine("nav_category", catName, item));
         }
 
         /// <summary>
@@ -465,7 +447,7 @@ namespace SO2RAccess
         /// The background list can be minutes old, so the distance captured at
         /// build time misleads; falls back to it when live data is unavailable.
         /// </summary>
-        private int LiveDistanceUnits(NavItem item)
+        internal int LiveDistanceUnits(NavItem item)
         {
             try
             {
@@ -491,23 +473,23 @@ namespace SO2RAccess
         /// </summary>
         private void ScanAndOpenList()
         {
-            if (!TryReuseWorldmapList() && !BuildList()) return;
+            if (!TryReuseWorldmapList() && !_ctx.Builder.BuildList()) return;
 
-            _isOpen = true;
-            _currentCategoryIndex = FirstNonEmptyCategoryFrom(0);
-            _currentItemIndex     = 0;
+            _ctx.IsListOpen = true;
+            _ctx.CategoryIndex = FirstNonEmptyCategoryFrom(0);
+            _ctx.ItemIndex     = 0;
             _selectionLost        = false;
             _lastNavKeyTime       = Time.time;
 
-            var firstItem = _categories[_currentCategoryIndex][0];
-            ScreenReader.Say(ItemLine("nav_open", OpeningLead(CurrentCategoryName), firstItem));
+            var firstItem = _ctx.Categories[_ctx.CategoryIndex][0];
+            ScreenReader.Say(_ctx.Warps.ItemLine("nav_open", _ctx.Warps.OpeningLead(CurrentCategoryName), firstItem));
         }
 
         /// <summary>True when any category holds an item (the list has been built for some map).</summary>
         private bool AnyCategoryPopulated()
         {
             for (int i = 0; i < CAT_COUNT; i++)
-                if (_categories[i].Count > 0) return true;
+                if (_ctx.Categories[i].Count > 0) return true;
             return false;
         }
 
@@ -532,24 +514,24 @@ namespace SO2RAccess
             {
                 var fm = FieldManager.Instance;
                 if (fm == null || !fm.IsWorldmap()) return false;
-                if (fm.currentFieldmapID != _listBuiltMapID) return false;
-                if (_categories[CAT_LOCATION].Count == 0) return false;
-                if (Time.time - _listBuiltTime > WorldmapListReuseSeconds) return false;
+                if (fm.currentFieldmapID != _ctx.ListBuiltMapID) return false;
+                if (_ctx.Categories[CAT_LOCATION].Count == 0) return false;
+                if (Time.time - _ctx.ListBuiltTime > WorldmapListReuseSeconds) return false;
                 // Mounting or dismounting changes the reachability annotations
                 // and the psynard row — a full rebuild, never the stale list
                 // ("Flying to X, unreachable on foot", 2026-09-27 15:11).
-                if (WorldmapTravel.CurrentMode() != _listBuiltTravelMode) return false;
+                if (WorldmapTravel.CurrentMode() != _ctx.ListBuiltTravelMode) return false;
 
                 if (!FieldState.TryGetControlPosition(out Vector3 playerPos)) return false;
 
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                _isWorldmap = true;
-                BuildChests(playerPos);
-                BuildEnemies(playerPos);
-                BuildMarkers(fm.FieldLocationPointList, playerPos);
+                _ctx.IsWorldmap = true;
+                _ctx.Builder.BuildChests(playerPos);
+                _ctx.Builder.BuildEnemies(playerPos);
+                _ctx.Builder.BuildMarkers(fm.FieldLocationPointList, playerPos);
                 DebugLogger.LogState(
-                    $"NAV list reused (world map, age {Time.time - _listBuiltTime:F0}s): chests={_categories[CAT_CHEST].Count} " +
-                    $"enemies={_categories[CAT_ENEMY].Count} markers={_categories[CAT_MARKER].Count} " +
+                    $"NAV list reused (world map, age {Time.time - _ctx.ListBuiltTime:F0}s): chests={_ctx.Categories[CAT_CHEST].Count} " +
+                    $"enemies={_ctx.Categories[CAT_ENEMY].Count} markers={_ctx.Categories[CAT_MARKER].Count} " +
                     $"rescanned in {sw.ElapsedMilliseconds} ms");
                 return true;
             }
@@ -560,174 +542,14 @@ namespace SO2RAccess
             }
         }
 
-        /// <summary>
-        /// Scans the field and populates the category lists. Speaks only on
-        /// failure ("not on a field" / "no items"); success is silent so both
-        /// the gamepad open and the modeless rebuild can choose their own
-        /// announcements. Records which map and when the list was built.
-        /// Returns true when at least one item was found.
-        /// </summary>
-        private bool BuildList()
-        {
-            try
-            {
-                var fm = FieldManager.Instance;
-                if (fm == null)
-                {
-                    ScreenReader.Say(Loc.Get("nav_not_in_field"));
-                    return false;
-                }
-
-                // The psynard counts: while flying there is no control player,
-                // the mount itself is where the party is.
-                if (!FieldState.TryGetControlPosition(out Vector3 playerPos))
-                {
-                    ScreenReader.Say(Loc.Get("nav_not_in_field"));
-                    return false;
-                }
-
-                FieldmapID mapID     = fm.currentFieldmapID;
-                _isWorldmap = fm.IsWorldmap();
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-
-                // Active warp panels are walls for every reachability test below.
-                RefreshWarpState(fm);
-                // Closed flower-puzzle barriers likewise (FlowerPuzzle.cs).
-                RefreshFlowerPuzzle(fm, announce: false);
-                RefreshRoomPuzzle(fm); // RoomPuzzle.cs
-
-                _buildPhases.Clear();
-                _buildPhaseEnd = 0;
-                MarkBuildPhase(sw, "wall state");
-
-                // Forget the stable numbers when entering a new map — numbers
-                // restart from 1 in distance order there. A battle keeps the
-                // map ID, so numbers survive fights.
-                if (_listBuiltMapID != mapID)
-                {
-                    _stableNumbers.Clear();
-                    DebugLogger.LogState($"NAV numbering: reset for new map {mapID}.");
-                }
-
-                // Start from nothing. The builders each clear their own category
-                // EXCEPT Interactables (fishing spots and interactable objects are
-                // appended by two builders); closing the list used to clear it
-                // for them, and once the list was kept across closes (2026-09-06)
-                // the interactables piled up on every rebuild — on fields too.
-                for (int i = 0; i < CAT_COUNT; i++) _categories[i].Clear();
-
-                DebugLogger.LogState(
-                    $"NAV scan start. map={mapID} worldmap={_isWorldmap} " +
-                    $"playerPos=({playerPos.x:F1},{playerPos.y:F1},{playerPos.z:F1})");
-
-                if (_isWorldmap)
-                {
-                    // World map: locations (from game data), fishing spots,
-                    // nearby chests/enemies, and the undiscovered landmarks the
-                    // game places there (six on Expel). Skip NPCs, exits, events,
-                    // save points, stairs, doors, warps — these are either
-                    // absent or redundant with Locations.
-                    BuildWorldmapLocations(playerPos, fm.WorldmapID);
-                    BuildChests(playerPos);
-                    BuildEnemies(playerPos);
-                    BuildMarkers(fm.FieldLocationPointList, playerPos);
-                    BuildFishingSpots(playerPos);
-                    BuildParkedPsynard(playerPos); // NavigationHandler.Psynard.cs
-                    LogWorldmapObjectSurvey(fm);
-                }
-                else
-                {
-                    // Field map: full scan as before.
-                    BuildNpcs(playerPos, mapID);
-                    MarkBuildPhase(sw, "npcs");
-                    BuildChests(playerPos);
-                    MarkBuildPhase(sw, "chests");
-                    BuildExits(playerPos);
-                    BuildCrossings(mapID, playerPos); // NavigationHandler.Crossings.cs
-                    MarkBuildPhase(sw, "exits");
-                    BuildMarkers(fm.FieldLocationPointList, playerPos);
-                    BuildEvents(playerPos);
-                    MarkBuildPhase(sw, "markers+events");
-                    LogSubEventTable(mapID); // debug-only: all stages + unlock conditions
-                    BuildSavePoints(fm.FieldSavePointList, playerPos);
-                    BuildFishingSpots(playerPos);
-                    MarkBuildPhase(sw, "saves+fishing");
-                    BuildEnemies(playerPos);
-                    MarkBuildPhase(sw, "enemies");
-                    BuildStairs(fm.FieldStairsList, playerPos);
-                    BuildDoors(fm.FieldDoorList, playerPos);
-                    MarkBuildPhase(sw, "stairs+doors");
-                    // One scan of the game's gimmick list feeds the climb points
-                    // and every other interactable kind (Interactables, Stairs,
-                    // Warp Points, Doors) — after the builders that clear those
-                    // categories.
-                    var gimmickHits = CollectGimmickHits(fm);
-                    BuildClimbPoints(gimmickHits, mapID, playerPos);
-                    BuildGimmicks(gimmickHits, playerPos);
-                    MarkBuildPhase(sw, "gimmicks");
-                    BuildFlowerPuzzle(playerPos);
-                    BuildColourDoors(playerPos);
-                    BuildPuzzleRooms(playerPos);
-                    MarkBuildPhase(sw, "puzzle doors");
-                }
-
-                int totalItems = 0;
-                for (int i = 0; i < CAT_COUNT; i++) totalItems += _categories[i].Count;
-
-                DebugLogger.LogState(
-                    $"NAV list built. npcs={_categories[CAT_NPC].Count} " +
-                    $"chests={_categories[CAT_CHEST].Count} " +
-                    $"exits={_categories[CAT_EXIT].Count} " +
-                    $"markers={_categories[CAT_MARKER].Count} " +
-                    $"events={_categories[CAT_EVENT].Count} " +
-                    $"saves={_categories[CAT_SAVE].Count} " +
-                    $"enemies={_categories[CAT_ENEMY].Count} " +
-                    $"stairs={_categories[CAT_STAIRS].Count} " +
-                    $"doors={_categories[CAT_DOOR].Count} " +
-                    $"warps={_categories[CAT_WARP].Count} " +
-                    $"interactables={_categories[CAT_INTERACTABLE].Count} " +
-                    $"locations={_categories[CAT_LOCATION].Count} " +
-                    $"in {sw.ElapsedMilliseconds} ms");
-
-                _listBuiltMapID = mapID;
-                _listBuiltTime  = Time.time;
-                _listBuiltTravelMode = _isWorldmap ? WorldmapTravel.CurrentMode() : WorldmapTravelMode.Foot;
-
-                if (totalItems == 0)
-                {
-                    ScreenReader.Say(Loc.Get("nav_no_items"));
-                    return false;
-                }
-                return true;
-            }
-            catch (Exception ex)
-            {
-                MelonLogger.Error($"NavigationHandler.BuildList: {ex.Message}");
-                return false;
-            }
-        }
-
-        /// <summary>Milliseconds per part of the last list build, for the debug log.</summary>
-        private readonly List<string> _buildPhases = new List<string>();
-        private long _buildPhaseEnd;
-
-        /// <summary>Notes how long the part of the list build that just ended took.</summary>
-        private void MarkBuildPhase(System.Diagnostics.Stopwatch timer, string name)
-        {
-            if (!Main.DebugMode) return;
-            long now = timer.ElapsedMilliseconds;
-            _buildPhases.Add($"{name} {now - _buildPhaseEnd}");
-            _buildPhaseEnd = now;
-        }
-
-        private bool IsFieldFree() => FieldState.IsFieldFree();
+        internal bool IsFieldFree() => FieldState.IsFieldFree();
 
         private int FirstNonEmptyCategoryFrom(int startIndex)
         {
             for (int i = 0; i < CAT_COUNT; i++)
             {
                 int idx = (startIndex + i) % CAT_COUNT;
-                if (_categories[idx].Count > 0) return idx;
+                if (_ctx.Categories[idx].Count > 0) return idx;
             }
             return startIndex % CAT_COUNT;
         }
@@ -737,7 +559,7 @@ namespace SO2RAccess
             for (int i = 1; i <= CAT_COUNT; i++)
             {
                 int idx = (startIndex - i + CAT_COUNT) % CAT_COUNT;
-                if (_categories[idx].Count > 0) return idx;
+                if (_ctx.Categories[idx].Count > 0) return idx;
             }
             return startIndex;
         }

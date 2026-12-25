@@ -1,0 +1,16 @@
+load 4
+camp "Special Arts/Spells"
+list Down 6
+press PageRight 2
+press Decision
+list Down 4
+press Cancel
+camp "Improve"
+list Down 5
+press Decision
+list Down 5
+press PageRight
+press Cancel
+press Down
+press Decision
+list Down 5

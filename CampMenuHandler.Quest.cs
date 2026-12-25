@@ -20,6 +20,7 @@ namespace SO2RAccess
         private static UIQuestSelector _questSelector;
         private static UIListSelectorBase _questListBase;
         private static readonly SubScreenState _questState = new SubScreenState();
+        private static float _questNextFindTime;
 
         #endregion
 
@@ -43,14 +44,16 @@ namespace SO2RAccess
 
         /// <summary>
         /// Polls the quest list selector and announces entries.
-        /// Gated on _lastRootMenuItemName == "QuestList" (camp sub-menu).
+        /// Gated on LastRootMenuItemName == "QuestList" (camp sub-menu).
         /// </summary>
         private void UpdateQuestList()
         {
-            if (_lastRootMenuItemName != "QuestList") return;
+            if (LastRootMenuItemName != "QuestList") return;
             if (_questSelector == null)
             {
-                TryFindQuestWindow();
+                var window = UiFinder.FindGameWindow<UIQuestWindow>(
+                    UIDefine.WindowType.Quest, ref _questNextFindTime, "Quest");
+                if (window != null) _questSelector = window.questSelector;
                 if (_questSelector == null) return;
             }
 
@@ -166,42 +169,6 @@ namespace SO2RAccess
             catch (Exception ex)
             {
                 DebugLogger.LogState($"CampQuest detail error: {ex.Message}");
-            }
-        }
-
-        /// <summary>
-        /// Fallback to find the quest window via GameUIManager or FindObjectOfType.
-        /// </summary>
-        private static void TryFindQuestWindow()
-        {
-            try
-            {
-                var guiMgr = GameUIManager.Instance;
-                if (guiMgr != null)
-                {
-                    var wc = guiMgr.GetWindow(UIDefine.WindowType.Quest);
-                    if (wc != null)
-                    {
-                        var window = wc.TryCast<UIQuestWindow>();
-                        if (window != null)
-                        {
-                            _questSelector = window.questSelector;
-                            DebugLogger.LogState("Quest: found window via GetWindow.");
-                            return;
-                        }
-                    }
-                }
-
-                var found = UnityEngine.Object.FindObjectOfType<UIQuestWindow>();
-                if (found != null)
-                {
-                    _questSelector = found.questSelector;
-                    DebugLogger.LogState("Quest: found window via FindObjectOfType.");
-                }
-            }
-            catch (Exception ex)
-            {
-                DebugLogger.LogState($"Quest find error: {ex.Message}");
             }
         }
 

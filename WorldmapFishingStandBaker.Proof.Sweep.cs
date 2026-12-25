@@ -2,6 +2,7 @@ using Il2CppGame;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -82,14 +83,14 @@ namespace SO2RAccess
 
         /// <summary>
         /// True when the walking body, stood at <paramref name="p"/>, overlaps a
-        /// wall-mask collider (<see cref="NavigationHandler.BodyWallClearance"/>
+        /// wall-mask collider (<see cref="BodySweep.BodyWallClearance"/>
         /// = 0). The sweep cannot see a wall its cast starts inside; this can.
         /// </summary>
         private static bool BodyOverlapsWall(Vector3 p, int mask, out Collider blocker)
         {
             try
             {
-                return NavigationHandler.BodyWallClearance(p, mask, out blocker) <= 0f && blocker != null;
+                return BodySweep.BodyWallClearance(p, mask, out blocker) <= 0f && blocker != null;
             }
             catch
             {
@@ -132,7 +133,7 @@ namespace SO2RAccess
             void Note(Collider c)
             {
                 if (c == null) return;
-                string k = $"'{c.name}' L{c.gameObject.layer} {NavigationHandler.ColliderChain(c)}";
+                string k = $"'{c.name}' L{c.gameObject.layer} {BodySweep.ColliderChain(c)}";
                 blockers.TryGetValue(k, out int n);
                 blockers[k] = n + 1;
             }
@@ -163,7 +164,7 @@ namespace SO2RAccess
                 cells++;
                 Vector3 a = grid.GridToWorld(ax, az);
                 a.y = grid.GetHeightM(ax, az);
-                float dSq = FlatDistanceSq(a, stand);
+                float dSq = HorizontalDistanceSq(a, stand);
                 if (dSq > farthest * farthest) farthest = Mathf.Sqrt(dSq);
                 if (dSq >= escapeSq) { walls = Summary(); return false; } // the body got out
                 for (int dx = -1; dx <= 1; dx++)
@@ -186,7 +187,7 @@ namespace SO2RAccess
                             // destination: a cast that starts inside a wall reads
                             // as passable, the overlap test does not.
                             blocked = false;
-                            if (NavigationHandler.SweepSegmentBlocked(a, b, mask, out Collider blocker, out _, out _)
+                            if (BodySweep.SweepSegmentBlocked(a, b, mask, out Collider blocker, out _, out _)
                                 && !WorldmapMapjumps.IsGatePinch(_proofMapjumps, a, blocker, out _))
                             { blocked = true; Note(blocker); }
                             else if (BodyOverlapsWall(b, mask, out Collider standing)
@@ -246,19 +247,19 @@ namespace SO2RAccess
             swept = 0;
             hiddenStart = 0;
             int wedges = 0;
-            float startExemptSq = NavigationHandler.WmSweepEndpointExemptDist * NavigationHandler.WmSweepEndpointExemptDist;
+            float startExemptSq = WorldmapWalker.WmSweepEndpointExemptDist * WorldmapWalker.WmSweepEndpointExemptDist;
             float goalExemptSq = ProofGoalExemptMeters * ProofGoalExemptMeters;
             for (int i = 0; i < path.Length - 1; i++)
             {
-                if (FlatDistanceSq(path[i], goal) <= goalExemptSq) continue;
-                bool startZone = FlatDistanceSq(path[i], path[0]) <= startExemptSq
-                    || FlatDistanceSq(path[i], anchorPos) <= startExemptSq;
+                if (HorizontalDistanceSq(path[i], goal) <= goalExemptSq) continue;
+                bool startZone = HorizontalDistanceSq(path[i], path[0]) <= startExemptSq
+                    || HorizontalDistanceSq(path[i], anchorPos) <= startExemptSq;
 
                 Collider blocker;
                 swept++;
                 try
                 {
-                    if (!NavigationHandler.SweepSegmentBlocked(path[i], path[i + 1], mask,
+                    if (!BodySweep.SweepSegmentBlocked(path[i], path[i + 1], mask,
                             out blocker, out _, out bool unresolved))
                     {
                         // A cast that STARTS inside a collider comes back unresolved
@@ -293,7 +294,7 @@ namespace SO2RAccess
                 if (firstWedge == null)
                 {
                     firstWedge = $"'{blocker.name}' L{blocker.gameObject.layer} at " +
-                        $"({path[i].x:F1},{path[i].z:F1}), {Mathf.Sqrt(FlatDistanceSq(path[i], goal)):F0} m from the stand, {why}";
+                        $"({path[i].x:F1},{path[i].z:F1}), {Mathf.Sqrt(HorizontalDistanceSq(path[i], goal)):F0} m from the stand, {why}";
                 }
             }
             return wedges;

@@ -1,0 +1,18 @@
+load 6
+sleep 1
+find CategoryNext "Exits" 12
+find ItemNext "Overworld" 20
+nav Walk
+wait-walk 60
+sleep 3
+wait-field 40
+sleep 1
+nav CategoryNext
+nav CategoryNext
+nav CategoryNext
+find CategoryNext "Locations" 12
+nav ItemNext
+nav ItemNext
+nav ItemNext
+audit worldmap
+sleep 2

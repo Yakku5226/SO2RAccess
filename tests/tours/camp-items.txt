@@ -1,0 +1,16 @@
+load 4
+# Item list with tabs, equipment, status pages with talents and appearance.
+camp "Items"
+list Down 6
+press PageRight 3
+press Cancel
+camp "Equipment"
+list Down 7
+press Decision
+list Down 4
+press Cancel
+press PageRight 2
+camp "Status"
+list Down 8
+press PageRight 3
+press Square

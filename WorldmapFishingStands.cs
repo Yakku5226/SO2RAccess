@@ -77,7 +77,7 @@ namespace SO2RAccess
         /// </summary>
         [JsonIgnore]
         public bool GridOnlyProof => Proven && ProofRouteMeters > 0f
-            && ProofRouteMeters <= NavigationHandler.WmSweepEndpointExemptDist;
+            && ProofRouteMeters <= WorldmapWalker.WmSweepEndpointExemptDist;
 
         /// <summary>Runtime convenience view of X/Y/Z. Not written to the file: a Vector3 self-references through <c>normalized</c> and cycles the JSON writer.</summary>
         [JsonIgnore]
@@ -299,27 +299,7 @@ namespace SO2RAccess
             file?.Places.Find(p => p.WaterPlaceId == waterPlaceId);
 
         /// <summary>Reads the stands file embedded in the mod DLL, or null.</summary>
-        private static string ReadEmbedded(WorldmapID wmID)
-        {
-            try
-            {
-                var asm = System.Reflection.Assembly.GetExecutingAssembly();
-                string suffix = $"stands.worldmap_{MapName(wmID)}.json";
-                foreach (var name in asm.GetManifestResourceNames())
-                {
-                    if (!name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) continue;
-                    using var s = asm.GetManifestResourceStream(name);
-                    if (s == null) return null;
-                    using var r = new StreamReader(s);
-                    return r.ReadToEnd();
-                }
-            }
-            catch (Exception ex)
-            {
-                MelonLoader.MelonLogger.Msg(
-                    $"[SO2RAccess] Fishing stands embedded read error: {ex.Message}");
-            }
-            return null;
-        }
+        private static string ReadEmbedded(WorldmapID wmID) =>
+            EmbeddedText.Read($"stands.worldmap_{MapName(wmID)}.json", "Fishing stands");
     }
 }

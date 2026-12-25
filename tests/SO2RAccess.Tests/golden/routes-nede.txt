@@ -1,0 +1,17 @@
+cells=10230017 footBlocked=408120
+0->1 region=1 points=1557 length=990.4 floorTier=False apart=False c63cb8185624d519
+1->2 region=1 points=303 length=204.3 floorTier=False apart=False e50df676cd452e5b
+2->3 region=1 points=2522 length=1556.0 floorTier=False apart=False 13c0e7ae65146443
+3->5 region=1 points=2385 length=1454.7 floorTier=False apart=False 1da4eedc9d9486f7
+4->5 region=61 points=0 length=0.0 floorTier=False apart=True cbf29ce484222325
+5->6 region=1 points=1158 length=695.8 floorTier=False apart=False 891a7e380c409a55
+6->7 region=1 points=4900 length=2901.2 floorTier=False apart=False 0be79c68b84fffab
+7->8 region=1 points=3449 length=1999.1 floorTier=False apart=False 5ef792713bc9041f
+8->10 region=1 points=746 length=431.7 floorTier=False apart=False 7923d616290d4b1d
+9->10 region=359 points=0 length=0.0 floorTier=False apart=True cbf29ce484222325
+10->11 region=1 points=1181 length=734.1 floorTier=False apart=False 80ddf7886ce62f01
+11->12 region=1 points=1288 length=784.9 floorTier=False apart=False de97e2adf2a0b105
+12->13 region=1 points=1607 length=1027.3 floorTier=False apart=False cfeec75f385061f3
+13->14 region=1 points=2424 length=1477.6 floorTier=False apart=False 91bef96e495a0b67
+14->15 region=1 points=386 length=242.9 floorTier=False apart=False 26f9c9f20570a76d
+15->0 region=1 points=892 length=602.7 floorTier=False apart=False 5df41978da5a3ff1

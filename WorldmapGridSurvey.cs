@@ -342,7 +342,7 @@ namespace SO2RAccess
                     var sym = symbols[i];
                     if (sym == null) continue;
                     var p = sym.position;
-                    string name = NavigationHandler.ResolveWorldmapSymbolName(pm, tm, sym, i);
+                    string name = NavigationListBuilder.ResolveWorldmapSymbolName(pm, tm, sym, i);
                     string icon = "?";
                     try { icon = sym.mapIconType.ToString(); } catch { }
                     bool inRect = r.HasRect && r.Rect.Contains(new Vector2(p.x, p.z));

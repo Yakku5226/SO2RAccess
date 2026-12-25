@@ -3,93 +3,14 @@ using Il2CppCommon;
 using Il2CppGame;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using System;
-using System.Runtime.InteropServices;
-using UnityEngine.InputSystem;
 
 namespace SO2RAccess
 {
     /// <summary>
-    /// The parts of the movie capture that let the PC be used during a run (no input, no
-    /// keyboard focus for the game), and the log of every movie's subtitle timetable.
+    /// The log of every movie's subtitle timetable.
     /// </summary>
     public static partial class MovieCapture
     {
-        [DllImport("user32.dll")]
-        private static extern IntPtr GetForegroundWindow();
-
-        [DllImport("user32.dll")]
-        private static extern bool SetForegroundWindow(IntPtr window);
-
-        [DllImport("user32.dll")]
-        private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr GetWindow(IntPtr window, uint command);
-
-        [DllImport("user32.dll")]
-        private static extern bool IsWindowVisible(IntPtr window);
-
-        [DllImport("user32.dll")]
-        private static extern int GetWindowTextLength(IntPtr window);
-
-        private const uint NextWindowBelow = 2; // GW_HWNDNEXT
-
-        private static IntPtr _userWindow = IntPtr.Zero;
-        private static int _focusReturns = 0;
-
-        /// <summary>
-        /// Switches off every input device inside this game only. Repeated each frame, so a
-        /// controller that is connected or wakes up later is switched off as well.
-        /// </summary>
-        private static void DisableInputDevices()
-        {
-            var devices = InputSystem.devices;
-            for (int i = 0; i < devices.Count; i++)
-            {
-                var device = devices[i];
-                if (device == null || !device.enabled) continue;
-                InputSystem.s_Manager.EnableOrDisableDevice(device, false, UnityEngine.InputSystem.InputManager.DeviceDisableScope.Everywhere);
-                Log($"input device off: {device.name}, enabled now: {device.enabled}");
-            }
-        }
-
-        /// <summary>
-        /// Remembers the window the user works in and returns the focus to it whenever the
-        /// game window gets it. Windows allows this because the game owns the focus then.
-        /// </summary>
-        private static void GiveFocusBack()
-        {
-            IntPtr front = GetForegroundWindow();
-            if (front == IntPtr.Zero) return;
-            if (!IsOwnWindow(front))
-            {
-                _userWindow = front;
-                return;
-            }
-
-            IntPtr target = _userWindow != IntPtr.Zero ? _userWindow : FindWindowBelow(front);
-            if (target == IntPtr.Zero) return;
-            bool done = SetForegroundWindow(target);
-            if (_focusReturns++ < 5) Log($"focus given back: {done}");
-        }
-
-        private static bool IsOwnWindow(IntPtr window)
-        {
-            GetWindowThreadProcessId(window, out uint processId);
-            return processId == (uint)Environment.ProcessId;
-        }
-
-        /// <summary>The next real window behind the game: the one used before the start.</summary>
-        private static IntPtr FindWindowBelow(IntPtr window)
-        {
-            while ((window = GetWindow(window, NextWindowBelow)) != IntPtr.Zero)
-            {
-                if (IsWindowVisible(window) && GetWindowTextLength(window) > 0 && !IsOwnWindow(window))
-                    return window;
-            }
-            return IntPtr.Zero;
-        }
-
         /// <summary>
         /// Logs which subtitle and voice clips each movie timeline holds, with their times,
         /// so descriptions can be fitted between the spoken lines.

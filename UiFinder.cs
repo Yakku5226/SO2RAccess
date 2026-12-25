@@ -1,3 +1,4 @@
+using Il2CppGame;
 using System;
 using UnityEngine;
 
@@ -18,6 +19,7 @@ namespace SO2RAccess
     internal static class UiFinder
     {
         private const float RetrySeconds = 1f;
+        private const float GameWindowRetrySeconds = 0.5f;
 
         private static int _lastSearchFrame = -1;
 
@@ -67,6 +69,40 @@ namespace SO2RAccess
             if (!TryFindWindow(ref cache, ref nextFindTime, "Overlay")) return false;
             try { return isActive(cache); }
             catch { cache = null; return false; }
+        }
+
+        /// <summary>
+        /// For a window whose open hook may have been missed: asks the game's UI manager,
+        /// then the scene. At most one try per half second, because the caller asks again
+        /// every frame while the cursor rests on the menu row. Null when not found.
+        /// </summary>
+        /// <param name="type">The game's name for the window.</param>
+        /// <param name="nextFindTime">The caller's throttle.</param>
+        /// <param name="owner">Name of the calling screen, for the debug log.</param>
+        public static T FindGameWindow<T>(UIDefine.WindowType type, ref float nextFindTime, string owner)
+            where T : Component
+        {
+            if (Time.unscaledTime < nextFindTime) return null;
+            nextFindTime = Time.unscaledTime + GameWindowRetrySeconds;
+            try
+            {
+                var guiMgr = GameUIManager.Instance;
+                var known = guiMgr != null ? guiMgr.GetWindow(type)?.TryCast<T>() : null;
+                if (known != null)
+                {
+                    DebugLogger.LogState($"{owner}: found window via GetWindow.");
+                    return known;
+                }
+
+                var found = UnityEngine.Object.FindObjectOfType<T>();
+                if (found != null) DebugLogger.LogState($"{owner}: found window via FindObjectOfType.");
+                return found;
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.LogState($"{owner} find error: {ex.Message}");
+                return null;
+            }
         }
 
         /// <summary>

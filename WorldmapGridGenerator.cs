@@ -483,9 +483,10 @@ namespace SO2RAccess
             }
             catch (Exception ex)
             {
+                // The caller aborts: a grid with open town interiors must not be saved.
                 MelonLoader.MelonLogger.Warning(
                     $"[GridGen] Flood fill ({modeName}) error: {ex.Message}");
-                return 0;
+                throw;
             }
         }
 
@@ -607,8 +608,10 @@ namespace SO2RAccess
             }
             catch (Exception ex)
             {
+                // The caller aborts: a grid with half of its entrances must not be saved.
                 MelonLoader.MelonLogger.Warning(
                     $"[GridGen] Entrance clearing error: {ex.Message}");
+                throw;
             }
             return cleared;
         }

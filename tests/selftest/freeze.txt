@@ -1,0 +1,2 @@
+# The runner must report code 3 and close the game.
+selftest freeze

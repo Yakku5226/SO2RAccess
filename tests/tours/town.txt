@@ -1,0 +1,24 @@
+load 4
+# Kurik: the whole navigation list, one walk, spoken directions, the field audits.
+sleep 1
+nav CategoryNext
+nav CategoryNext
+nav CategoryNext
+nav CategoryNext
+nav CategoryNext
+nav CategoryPrev
+find CategoryNext "Exits" 12
+nav ItemNext
+nav ItemNext
+nav ItemNext
+nav ItemNext
+nav ItemNext
+nav ItemNext
+nav ItemPrev
+nav Guide
+sleep 3
+nav Guide
+audit field
+find CategoryNext "Interactables" 12
+nav Walk
+wait-walk 90

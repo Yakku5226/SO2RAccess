@@ -373,8 +373,8 @@ namespace SO2RAccess
                             typeof(Il2CppSystem.Collections.Generic.List<UIConditionGroupData>),
                             typeof(string), typeof(bool), typeof(int)
                         }),
-                    postfix: new HarmonyMethod(typeof(CampMenuHandler),
-                        nameof(SkillInfoPresenter_Set_IC_Postfix))
+                    postfix: new HarmonyMethod(typeof(ItemCreationMenu),
+                        nameof(ItemCreationMenu.SkillInfoPresenter_Set_IC_Postfix))
                 );
 
                 // Second Set overload: super specialties on IC tab 2. Carries the
@@ -385,8 +385,8 @@ namespace SO2RAccess
                             typeof(string), typeof(string), typeof(string), typeof(string),
                             typeof(bool), typeof(bool), typeof(string), typeof(bool), typeof(int)
                         }),
-                    postfix: new HarmonyMethod(typeof(CampMenuHandler),
-                        nameof(SkillInfoPresenter_SetTwoConditions_Postfix))
+                    postfix: new HarmonyMethod(typeof(ItemCreationMenu),
+                        nameof(ItemCreationMenu.SkillInfoPresenter_SetTwoConditions_Postfix))
                 );
 
                 // UIItemCreationInformationPresenter.Set fires when the creation info
@@ -394,8 +394,8 @@ namespace SO2RAccess
                 harmony.Patch(
                     AccessTools.Method(typeof(UIItemCreationInformationPresenter), "Set",
                         new Type[] { typeof(UIItemCreationInformationData) }),
-                    postfix: new HarmonyMethod(typeof(CampMenuHandler),
-                        nameof(CreationInfoPresenter_Set_IC_Postfix))
+                    postfix: new HarmonyMethod(typeof(ItemCreationMenu),
+                        nameof(ItemCreationMenu.CreationInfoPresenter_Set_IC_Postfix))
                 );
 
                 // UICampSpecialSkillAddMaterialSelector.Set fires when the material
@@ -408,8 +408,8 @@ namespace SO2RAccess
                             typeof(UIDefine.CampState),
                             typeof(int)
                         }),
-                    postfix: new HarmonyMethod(typeof(CampMenuHandler),
-                        nameof(AddMaterialSelector_Set_IC_Postfix))
+                    postfix: new HarmonyMethod(typeof(ItemCreationMenu),
+                        nameof(ItemCreationMenu.AddMaterialSelector_Set_IC_Postfix))
                 );
 
                 _patchesApplied = true;

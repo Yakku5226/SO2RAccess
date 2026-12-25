@@ -339,6 +339,9 @@ namespace SO2RAccess
         /// </summary>
         public static void Save()
         {
+#if DEBUG
+            if (UnattendedMode.IsActive) return; // a test run never changes player data
+#endif
             if (string.IsNullOrEmpty(_settingsPath)) return;
 
             try

@@ -54,7 +54,7 @@ namespace SO2RAccess
 
         // Party Formation and Assault Formation are sibling screens: the game swaps
         // between them directly with R2 / L2 without returning to the root menu, so
-        // _lastRootMenuItemName (set only by root cursor moves) went stale and the
+        // LastRootMenuItemName (set only by root cursor moves) went stale and the
         // assault screen stayed silent (log 2026-09-06 11:07). Two detectors feed one
         // switch: the window's selector stack top, polled every frame like all native
         // camp navigation, and the two selectors' own Show() calls (Harmony postfix).
@@ -88,7 +88,7 @@ namespace SO2RAccess
             if (!IsCampOpen) return;
 
             SwitchFormationSibling(screen, source);
-            if (_lastRootMenuItemName != screen) return;
+            if (LastRootMenuItemName != screen) return;
 
             _formationScreenInFront = true;
             (screen == "PartyFormation" ? _selectCharState : _assistState).Reopen();
@@ -106,9 +106,9 @@ namespace SO2RAccess
             if (!IsCampOpen) return;
 
             string sibling = target == "AssistFormation" ? "PartyFormation" : "AssistFormation";
-            if (_lastRootMenuItemName != sibling) return;
+            if (LastRootMenuItemName != sibling) return;
 
-            _lastRootMenuItemName = target;
+            LastRootMenuItemName = target;
             _selectCharState.Reset();
             _assistState.Reset();
             _assistCharListBase = null;
@@ -130,7 +130,7 @@ namespace SO2RAccess
         {
             if (_selectCharSelector == null) return;
 
-            if (_lastRootMenuItemName != "PartyFormation" || !_formationScreenInFront) return;
+            if (LastRootMenuItemName != "PartyFormation" || !_formationScreenInFront) return;
 
             try
             {
@@ -301,7 +301,7 @@ namespace SO2RAccess
         {
             if (_assistSelector == null) return;
 
-            if (_lastRootMenuItemName != "AssistFormation" || !_formationScreenInFront) return;
+            if (LastRootMenuItemName != "AssistFormation" || !_formationScreenInFront) return;
 
             try
             {
@@ -509,7 +509,7 @@ namespace SO2RAccess
         {
             if (_operationSelector == null) return;
 
-            if (_lastRootMenuItemName != "Tactics") return;
+            if (LastRootMenuItemName != "Tactics") return;
 
             try
             {
@@ -619,7 +619,7 @@ namespace SO2RAccess
             Il2CppSystem.Collections.Generic.List<CampCharacterStatusParameterData> dataList)
         {
             if (dataList == null) return;
-            if (_lastRootMenuItemName != "PartyFormation") return;
+            if (LastRootMenuItemName != "PartyFormation") return;
 
             try
             {
@@ -643,7 +643,7 @@ namespace SO2RAccess
         private static void PartyMemberPresenter_SetData_Postfix(
             int index, UICampPartyMemberSelectItemData data)
         {
-            if (_lastRootMenuItemName != "PartyFormation") return;
+            if (LastRootMenuItemName != "PartyFormation") return;
             if (data == null) return;
 
             try
@@ -673,7 +673,7 @@ namespace SO2RAccess
             string name, string description, string prefabPath)
         {
             if (_operationSelector == null) return;
-            if (_lastRootMenuItemName != "Tactics") return;
+            if (LastRootMenuItemName != "Tactics") return;
 
             try
             {

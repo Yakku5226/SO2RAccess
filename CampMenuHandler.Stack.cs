@@ -13,7 +13,7 @@ namespace SO2RAccess
     public partial class CampMenuHandler
     {
         /// <summary>Pointer of the selector on top of the camp window's stack last frame.</summary>
-        private static IntPtr _lastStackTopPointer = IntPtr.Zero;
+        internal static IntPtr LastStackTopPointer = IntPtr.Zero;
 
         /// <summary>
         /// True while the root menu selector is picking party members. Party Formation is
@@ -28,23 +28,23 @@ namespace SO2RAccess
         /// </summary>
         private void PollSelectorStack()
         {
-            if (!IsCampOpen || _campWindow == null) return;
+            if (!IsCampOpen || CampWindow == null) return;
 
             try
             {
-                var stack = _campWindow.selectorStack;
+                var stack = CampWindow.selectorStack;
                 if (stack == null || stack.Count == 0)
                 {
-                    _lastStackTopPointer = IntPtr.Zero;
+                    LastStackTopPointer = IntPtr.Zero;
                     return;
                 }
 
                 var top = stack.Peek();
                 IntPtr pointer = top != null ? top.Pointer : IntPtr.Zero;
-                if (pointer != _lastStackTopPointer)
+                if (pointer != LastStackTopPointer)
                 {
-                    IntPtr previous = _lastStackTopPointer;
-                    _lastStackTopPointer = pointer;
+                    IntPtr previous = LastStackTopPointer;
+                    LastStackTopPointer = pointer;
                     DebugLogger.LogState($"CampMenu: selector stack top is now {(top != null ? top.GetIl2CppType().Name : "null")}.");
 
                     OnStackTopChanged(previous, pointer);
@@ -111,36 +111,36 @@ namespace SO2RAccess
                 _formationScreenInFront = false;
                 // The first change after opening is the menu itself, already announced.
                 if (previous == IntPtr.Zero) return;
-                _isFieldShortcutIC = false;
+                ItemCreationMenu.IsFieldShortcut = false;
                 _lastIndex = -1;
                 return;
             }
 
             // The same item created twice in a row changes nothing in the list, so the
             // screen coming to the front is what counts.
-            if (IsSelector(_icResultSelector, current))
+            if (IsSelector(ItemCreationMenu.ResultSelector, current))
             {
-                ScheduleResult("screen shown");
+                ItemCreationMenu.ScheduleResult("screen shown");
                 return;
             }
 
             // A specialty opened from the skill list: its first row is read even when the
             // cursor stands where it was left.
-            if (IsSelector(_icSkillSelector, previous))
+            if (IsSelector(ItemCreationMenu.SkillSelector, previous))
             {
-                _icTrainSwitchLastIndex = -1;
-                _icScoutLastIndex = -1;
+                ItemCreationMenu.TrainSwitchLastIndex = -1;
+                ItemCreationMenu.ScoutLastIndex = -1;
             }
 
-            if (IsSelector(_icSkillSelector, current))
+            if (IsSelector(ItemCreationMenu.SkillSelector, current))
             {
                 // No creation screen is in front any more. Forgetting the last one makes
                 // opening the same skill again read its first row.
-                _icFocusedIdx = -1;
+                ItemCreationMenu.FocusedIdx = -1;
                 // Back from a super specialty: that tab is polled by index, which has not
                 // changed. The other tabs are read by their hook.
-                if (_icLastTab == 2 && !IsSelector(_menuSelector, previous))
-                    _icSkillState.LastIndex = -1;
+                if (ItemCreationMenu.LastTab == 2 && !IsSelector(_menuSelector, previous))
+                    ItemCreationMenu.SkillState.LastIndex = -1;
                 return;
             }
 
@@ -174,7 +174,7 @@ namespace SO2RAccess
             return null;
         }
 
-        private static bool IsSelector(UISelectorBase selector, IntPtr pointer) =>
+        internal static bool IsSelector(UISelectorBase selector, IntPtr pointer) =>
             selector != null && pointer != IntPtr.Zero && selector.Pointer == pointer;
     }
 }

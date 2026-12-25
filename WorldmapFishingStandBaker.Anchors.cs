@@ -2,6 +2,7 @@ using Il2CppGame;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -83,7 +84,7 @@ namespace SO2RAccess
                 grid.WorldToGrid(pos.x, pos.z, out int ax, out int az);
                 float gameY = pos.y;
                 pos.y = grid.GetHeightM(ax, az);
-                if (anchors.Exists(a => FlatDistanceSq(a.Position, pos) <= AnchorMergeMeters * AnchorMergeMeters))
+                if (anchors.Exists(a => HorizontalDistanceSq(a.Position, pos) <= AnchorMergeMeters * AnchorMergeMeters))
                 {
                     merged++;
                     continue;
@@ -101,7 +102,7 @@ namespace SO2RAccess
                     $"{WorldmapMapjumps.DescribeNearestRing(_proofMapjumps, pos)}, " +
                     (grid.IsPassable(ax, az, WorldmapGridFormat.CachedGrid.FlagFootBlocked) ? "grid cell walkable" : "GRID CELL BLOCKED") +
                     (BodyOverlapsWall(pos, mask, out Collider wall)
-                        ? $", BODY OVERLAPS '{wall.name}' L{wall.gameObject.layer} ({NavigationHandler.ColliderChain(wall)})"
+                        ? $", BODY OVERLAPS '{wall.name}' L{wall.gameObject.layer} ({BodySweep.ColliderChain(wall)})"
                         : ", body clear of the scene colliders") + ".");
             }
             Log($"Anchors: {anchors.Count} exit anchors from {records} layout records " +
@@ -116,7 +117,7 @@ namespace SO2RAccess
             string label = null;
             foreach (var (fieldmapID, position, _) in _proofMapjumps)
             {
-                float d = FlatDistanceSq(position, pos);
+                float d = HorizontalDistanceSq(position, pos);
                 if (d >= best) continue;
                 best = d;
                 label = fieldmapID.ToString();
@@ -147,7 +148,7 @@ namespace SO2RAccess
                 float best = float.MaxValue;
                 foreach (var a in anchors)
                 {
-                    float d = FlatDistanceSq(a.Position, known);
+                    float d = HorizontalDistanceSq(a.Position, known);
                     if (d >= best) continue;
                     best = d;
                     nearest = a;

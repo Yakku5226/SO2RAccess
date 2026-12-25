@@ -2,6 +2,7 @@ using Il2CppGame;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static SO2RAccess.NavCategory;
 
 namespace SO2RAccess
 {
@@ -57,7 +58,7 @@ namespace SO2RAccess
                 _beaconRetryAfter = Time.time + BeaconRetrySeconds;
                 return false;
             }
-            if (_isWorldmap)
+            if (_ctx.IsWorldmap)
             {
                 // World map (2026-09-06): towns and dungeons each have their own
                 // cue; landmarks share the location shimmer; fishing spots sound
@@ -108,28 +109,28 @@ namespace SO2RAccess
                 DebugLogger.LogState($"NAV WM beacon refresh: map read failed ({ex.Message})");
                 return false;
             }
-            if (current != _listBuiltMapID || _categories[CAT_LOCATION].Count == 0) return false;
+            if (current != _ctx.ListBuiltMapID || _ctx.Categories[CAT_LOCATION].Count == 0) return false;
 
             // The flag is cleared by CancelAutoWalk; the chest scan needs it.
-            _isWorldmap = true;
+            _ctx.IsWorldmap = true;
 
             if (!userIdle || Time.time - _wmChestRefreshTime < WorldmapChestRefreshSeconds) return true;
             _wmChestRefreshTime = Time.time;
 
-            if (!TryGetPlayerPosition(out Vector3 playerPos)) return true;
+            if (!SpokenGuidance.TryGetPlayerPosition(out Vector3 playerPos)) return true;
             var sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 bool hadSelection = TryGetSelection(out NavItem selected);
-                BuildChests(playerPos);
-                if (_currentCategoryIndex == CAT_CHEST) RestoreSelection(hadSelection, selected);
+                _ctx.Builder.BuildChests(playerPos);
+                if (_ctx.CategoryIndex == CAT_CHEST) RestoreSelection(hadSelection, selected);
             }
             catch (Exception ex)
             {
                 DebugLogger.LogState($"NAV WM beacon refresh: chest scan failed ({ex.Message})");
             }
             DebugLogger.LogState(
-                $"NAV WM beacon refresh: chests={_categories[CAT_CHEST].Count} in {sw.ElapsedMilliseconds} ms " +
+                $"NAV WM beacon refresh: chests={_ctx.Categories[CAT_CHEST].Count} in {sw.ElapsedMilliseconds} ms " +
                 "(rest of the list kept)");
             return true;
         }
@@ -144,7 +145,7 @@ namespace SO2RAccess
         /// </summary>
         private void AddCategory(List<BeaconTarget> into, int category, Func<NavItem, NavCueKind?> kindOf)
         {
-            var items = _categories[category];
+            var items = _ctx.Categories[category];
             for (int i = 0; i < items.Count; i++)
             {
                 var item = items[i];
@@ -169,11 +170,11 @@ namespace SO2RAccess
         /// </summary>
         private void AddJumpLedges(List<BeaconTarget> into)
         {
-            if (_traversal == null || !_traversal.HasData) return;
+            if (_ctx.Traversal == null || !_ctx.Traversal.HasData) return;
 
-            var nodes = _traversal.Nodes;
+            var nodes = _ctx.Traversal.Nodes;
             var placed = new List<Vector3>();
-            foreach (var (high, _) in _traversal.OneWayDrops)
+            foreach (var (high, _) in _ctx.Traversal.OneWayDrops)
             {
                 Vector3 p = nodes[high];
                 bool dup = false;

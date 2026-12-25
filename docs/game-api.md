@@ -526,7 +526,7 @@ first: people stand 1.5 m apart. In an NPC's own conversation the message ID nam
 
 **Ways between maps that are no `FieldMapjumpCollision`:** L'Aqua dock (MF_0046_21A) → Phynal Pier
 (MF_0047_01A) = talk to `NPC_0046_21a_587_NARLb` (Nall); back = walk onto the `FieldEventCollision`
-`ev_sub_900000` (main scenario 4800000..5000000, `isDisableIcon`). See `NavigationHandler.Crossings.cs`.
+`ev_sub_900000` (main scenario 4800000..5000000, `isDisableIcon`). See `NavigationListBuilder.Crossings.cs`.
 
 ### NPC Parameter System — ConstNpcParameter
 **File:** `ConstNpcParameter.cs`
@@ -664,7 +664,7 @@ table[i].ColSize;      // List<Vector3>
 table[i].Position;     // List<Vector3> — climb end points (pairing with ColPosition NOT yet verified — read the NAV:CLIMB log)
 ```
 The mod lists these in the **Stairs** category as "Climb up / Climb down / Climb point"
-(`NavigationHandler.Build.Climb.cs`, fed by the one gimmick scan of `Build.Gimmicks.cs`). Every other
+(`NavigationListBuilder.Climb.cs`, fed by the one gimmick scan of `NavigationListBuilder.Gimmicks.cs`). Every other
 gimmick class is in the inventory below.
 Dialogue hint that a climb point is nearby: "We could probably climb up here if we tried."
 
@@ -695,7 +695,7 @@ The mod classifies each object ONCE per list build (`InteractableRegistry.Classi
 - **08** depth-damage hazard (controller only, no object) — n/a
 - **09** warp panel (`destination`, `panelColor`) — Warp Points "Warp panel N"
   - `FieldGimmick09PanelColor { Invalid, Color_01, Color_02 }` — two colours: Color_01 = YELLOW, Color_02 = RED (material _EmissionColor, proven 2026-09-28); `GetGimmickStartupType` is fixed per colour (red Auto, yellow Invalid), NOT activity. Active colour = the one that is NOT `Gimmick09PrevPanelColor` (proven on ~40 logged warps). Trigger fires up to ~2.2 m from the centre = a whole 4 m tile. No partner reference: `Destination` is the landing point. `FieldGimmick09Controller.OnGimmickEvent(UpdateFieldGimmick09)` changes the active colour; saved in `VariableIntValueType.Gimmick09PrevPanelColor` (213). Static placement: `ParameterManager.GetGimmick09ParameterList(FieldmapID)` → `ConstGimmick09Parameter` (panelColor, position list, panelName list). Warp itself = `FieldGimmick09WarpTask` (fade out → move → fade in; player not free meanwhile).
-  - Field of Wisdom labyrinth (MF_0036_02A): 82 panels in 8 m pairs; 6 switches = check NPCs `Switch_01..06` (contactDistance 1.0, so the mod treats them as counter NPCs — reach test `IsCounterInReach`), flags `FLAG_WISDOM_CRYSTAL0..5` (Switch_0N = CRYSTAL(N-1), proven); mod: active panels are carved out of the NavMesh + route crossing check (`NavigationHandler.WarpRouting.cs`), breadcrumbs off on two-colour warp maps; stones `Stone_wisdom`, `_left`, `_right` = hint tablets. Goal: all 6 switches; each warp flips the active colour.
+  - Field of Wisdom labyrinth (MF_0036_02A): 82 panels in 8 m pairs; 6 switches = check NPCs `Switch_01..06` (contactDistance 1.0, so the mod treats them as counter NPCs — reach test `IsCounterInReach`), flags `FLAG_WISDOM_CRYSTAL0..5` (Switch_0N = CRYSTAL(N-1), proven); mod: active panels are carved out of the NavMesh + route crossing check (`WarpMaze.Routing.cs`), breadcrumbs off on two-colour warp maps; stones `Stone_wisdom`, `_left`, `_right` = hint tablets. Goal: all 6 switches; each warp flips the active colour.
   - Labyrinth layout (2026-12-13): floor islands separated by 4 m gaps; the two panels of a pair face each other 8 m apart across a gap (two pairs lead back to the same island). Three exits to MF_0036_01A at (24,-18), (24,18), (-4,0). Mod: island letters from `WarpIslandMap.cs`.
 - **10** contact trap (spawns enemies) — not listed
 - **11** colour panel (`colorTypeList`) — Mechanism; **11Switch** — Interactables "Switch N"; **11Door** — Doors
@@ -1347,7 +1347,7 @@ records a debug-only session trail (1.5 m spacing, links ≤ 4 m, same travel mo
 the world map runs `RunWorldmapWallProbeAudit` (`[WMWALLAUDIT]`, steep edges judged too)
 before the pathfinding diagnostics.
 
-**Spoken directions.** `NavigationHandler.Guidance.Worldmap.cs`. Route = `PlanWorldmapRoute`
+**Spoken directions.** `SpokenGuidance.Worldmap.cs`. Route = `PlanWorldmapRoute`
 (shared with auto-walk: entrance ring via `ComputeEnterTriggerTarget`; fishing items already
 carry their baked stand, §23) then a private copy of `_wmPathWaypoints`. Simplify with
 Douglas–Peucker (1.5 m) + a per-chord `WorldmapPathfinder.IsWalkableWorld` check, then the
@@ -1416,7 +1416,7 @@ flavour-chat de-dup by GameObject instance ID — not a water place disable.
 **Fishing skill gate (readable).** `ParameterManager.Instance.UserParameter.PartyParameter.LeaderID`
 → `UserParameter.GetCharacterParameter(PlayerID)` → `CharacterParameter.IsLearnedSpecialSkill(
 SpecialSkillID.FISHING)` (FISHING = 18). `PartyManager` has NO static Instance. Used by
-`NavigationHandler.LeaderHasFishingSkill` (fail open: unreadable = has the skill).
+`WorldmapWalker.LeaderHasFishingSkill` (fail open: unreadable = has the skill).
 
 **Water height helpers (unused so far).** `FieldFishShadow.CheckWaterSurface(pos, out hit,
 isMinHeight, radius, checkDistance)` [10 callers], `GameRenderManager.LayerMaskFishingAndHeight`,
@@ -1446,7 +1446,7 @@ each kept stand from its nearest ENTRANCE ANCHORS — the map jumps with a groun
 ring (`WorldmapMapjumps.CollectAll`, the scan shared with the reachability cache and the
 safe-exit picker; label = destination fieldmap ID) in the same foot region (region 0 never
 skips) — loads every 64 m tile the route crosses (`WorldmapChunkLoader.LoadTile` accumulates
-until `UnloadTile`) and sweeps the body capsule along it with `NavigationHandler.
+until `UnloadTile`) and sweeps the body capsule along it with `BodySweep.
 SweepSegmentBlocked` and the live `ResolveBodySweepMask`. Exemptions: 16 m at the anchor
 (`WmSweepEndpointExemptDist`, gate pinches are sweep-conservative) but only 2 m at the stand —
 the last metres ARE the cliff question. Wedges are stamped and re-planned (3 rounds, comfort
@@ -1505,7 +1505,7 @@ player check true; by hand the bubble came at (1018.4,−360.9), also walking so
 ~2 m wide strip 7 m BESIDE the creep line, so position decides, not facing. Hence (a)
 `WorldmapBubbleMemory`: every real world map bubble is saved (`stands\bubbles_*.json`, embedded seed +
 UserData) and the creep aims at the nearest remembered point within 25 m of the stand; (b) the shore
-search (`NavigationHandler.Worldmap.FishingSearch.cs`): lanes 3 m apart beside the creep line, both
+search (`WorldmapWalker.FishingSearch.cs`): lanes 3 m apart beside the creep line, both
 sides, player check polled every frame. (6) **Gate pinch = the town's own collider, not just "near the ring".** The 5 m rule
 forgave an Arlia riverbank `Col_Obstacle` L23 4.6 m from ring MF_0003_01A and the walk stuck
 on `Mesh_Col` exactly there. `WorldmapMapjumps.IsGateCollider`: the blocker has a
@@ -1523,7 +1523,7 @@ and L23 `CharaWall_ArliaSalba`): a strip of shore on the far side of the town wa
 not carry that wall, the bake proof exempted the entire 4.5 m route (16 m start + 2 m goal exemptions)
 and the walk's sweep exempts 16 m at both ends, so nothing refused it; the player stalled 1.2 m short
 every time and from there the same ray hits the wall (gameCheck false for every facing). Fix: phase 2
-now runs `NavigationHandler.BodyWallClearance` after the bubble check — the SAME capsule, ground probe
+now runs `BodySweep.BodyWallClearance` after the bubble check — the SAME capsule, ground probe
 and mask as `SweepSegmentBlocked`; `Physics.OverlapCapsule` standing still → dropped; otherwise 8
 compass `CapsuleCast`s up to 2 m give `FishingStandEntry.WallClearance` (evidence in the file, the
 "Phase 2: place N" histogram and the F7 `wallClear=` label). Runtime: a stand creep ending more than
@@ -1823,9 +1823,10 @@ A postfix on `UITitleMenuSelector.OnInput` also fired while the camp enemy list 
 - `FieldGimmick11ColorType`: INVALID, RED, BLUE, YELLOW, GREEN.
 - MF_0048_12A (Phynal 2F): one live door at (-23,0,0), startup Invalid; the NavMesh ignores it. The second closed doorway at about (-7.5,54) is the scene object `ev_shortcutdoor_01` (`EventObjectMarker` + Animator, wall boxes on layer 22), not a gimmick; `FLAG_FEENAL_SHORTCUT_01/_02` probably belong to these.
 - Phynal's ordinary doors are `FieldDoor` objects (`ma_2451_601a`) that are solid until the player comes near: a wall probe along a route reports them as walls.
-- MF_0048_18A (Phynal 8F) also has an `ev_shortcutdoor_01`; the middle of all its wall boxes is (0,0,30), which is NOT a doorway. Judge each box by itself (`NavigationHandler.ShortcutDoors.cs`). Its switch (code name `shortcut_switch`, event `OpenShortcut`) is at (5.1,30).
+- MF_0048_18A (Phynal 8F) also has an `ev_shortcutdoor_01`; the middle of all its wall boxes is (0,0,30), which is NOT a doorway. Judge each box by itself (`DoorNetwork.Shortcut.cs`). Its switch (code name `shortcut_switch`, event `OpenShortcut`) is at (5.1,30).
 - MF_0051_01A (Maze of Tribulations B1): `ev_leverdoor_01` (scene path Map/BG/Gimmick, leaves `LeftDoor`/`RightDoor`, wall boxes on layer 22) at about (0,52.5); the NavMesh ignores it. Opened by the CHECK object with code name `lever` (event `CheckLever`) at (2.9,53.2), which disappears after use. `NPC_0051_01a_STONEBOARD_01` at (-5.7,-29.7) is another CHECK object, by its name a tablet.
-- Mod: `NavigationHandler.ColourDoors.cs`, `NavigationHandler.ShortcutDoors.cs`.
+- One-way doors (measured with the test robot 2026-12-24): a `FieldDoor` with `isOneWay` opens only for a player on the side its `transform.forward` points to and stays solid from behind; the NavMesh ignores it. MF_0051_05A (Maze B5): `onewaydoor` at (-104,0,-8), forward (0,-1), leaves x -106.3..-101.7, `openDistance` 5, `seType` StoneDoor. While open its colliders are disabled.
+- Mod: `DoorNetwork.Colour.cs`, `DoorNetwork.Shortcut.cs`, `DoorNetwork.OneWay.cs`.
 
 ## 30. "Every Room Once" Puzzle: FieldGimmick13 (2026-12-23, Maze of Tribulations B3, MF_0051_03A)
 

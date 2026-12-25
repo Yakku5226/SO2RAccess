@@ -3,6 +3,7 @@ using MelonLoader;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static SO2RAccess.FlatGeometry;
 
 namespace SO2RAccess
 {
@@ -323,7 +324,7 @@ namespace SO2RAccess
                 if (!_known.TryGetValue(id, out var old))
                 {
                     _inEvents++;
-                    float d = DistXZ(playerPos, rec.Center);
+                    float d = HorizontalDistance(playerPos, rec.Center);
                     if (d < _minInDist) _minInDist = d;
                     if (d > _maxInDist) _maxInDist = d;
                     _streamedParents.Add(rec.Parent);
@@ -339,7 +340,7 @@ namespace SO2RAccess
                 {
                     bool nowOn = rec.ActiveInHierarchy && rec.Enabled;
                     if (nowOn) _activateEvents++; else _deactivateEvents++;
-                    float d = DistXZ(playerPos, rec.Center);
+                    float d = HorizontalDistance(playerPos, rec.Center);
                     _streamedParents.Add(rec.Parent);
                     LogEvent(ref eventLines, ref suppressed,
                         $"[WMStream] {(nowOn ? "ACT  " : "DEACT")} L{layer} '{rec.Name}' " +
@@ -357,7 +358,7 @@ namespace SO2RAccess
                     if (current.ContainsKey(kv.Key)) continue;
                     var old = kv.Value;
                     _outEvents++;
-                    float d = DistXZ(playerPos, old.Center);
+                    float d = HorizontalDistance(playerPos, old.Center);
                     if (d < _minOutDist) _minOutDist = d;
                     if (d > _maxOutDist) _maxOutDist = d;
                     _streamedParents.Add(old.Parent);
@@ -395,12 +396,6 @@ namespace SO2RAccess
             if (lines >= MaxEventLinesPerSweep) { suppressed++; return; }
             lines++;
             MelonLogger.Msg(msg);
-        }
-
-        private static float DistXZ(Vector3 a, Vector3 b)
-        {
-            float dx = a.x - b.x, dz = a.z - b.z;
-            return (float)Math.Sqrt(dx * dx + dz * dz);
         }
 
         // --------------------------------------------------------------------

@@ -1,0 +1,15 @@
+# A hill closed in by rocks between Arlia and fishing spot 7: the walk must say at once that there is no way.
+load 6
+goto EXPEL -144.9 6 -425
+sleep 4
+find CategoryNext "Locations" 12
+find ItemNext "Arlia" 20
+nav Walk
+wait-walk 20
+# From open ground below the walk must still work.
+goto EXPEL -110 3 -400
+sleep 4
+find CategoryNext "Locations" 12
+find ItemNext "Arlia" 20
+nav Walk
+wait-walk 60

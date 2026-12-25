@@ -1,0 +1,19 @@
+# One-way door of B5 (MF_0051_05A): its back must stop a walk, its front must not. The exits stay walkable.
+load 6
+goto MF_0051_05A -105.2 0.1 -1.5
+sleep 2
+route -176.5 0.1 -11.7
+route -105.2 0.1 -11
+find CategoryNext "Doors" 12
+nav Walk
+wait-walk 30
+place -105.2 0.1 -14
+sleep 1
+route -105.2 0.1 -5
+route -176.5 0.1 -11.7
+goto MF_0051_05A -114.3 0.1 22.3
+sleep 2
+find CategoryNext "Exits" 12
+find ItemNext "B4" 5
+nav Walk
+wait-walk 60

@@ -27,9 +27,9 @@ namespace SO2RAccess
             WorldmapGridFormat.CachedGrid grid, Dictionary<int, List<Candidate>> byPlace,
             float frontDist, Vector3 playerPos)
         {
-            int bodyMask = NavigationHandler.ResolveBodySweepMask(player, out string maskNote);
+            int bodyMask = BodySweep.ResolveBodySweepMask(player, out string maskNote);
             Log($"Phase 2: stand test = game bubble check, then body fit ({maskNote}, " +
-                $"clearance cap {NavigationHandler.BodyClearanceCap:F0} m).");
+                $"clearance cap {BodySweep.BodyClearanceCap:F0} m).");
             var fit = new Dictionary<int, BodyFitStats>();
             var flicker = new FlickerStats();
             int cellsPerTile = (int)(TileSizeMeters / grid.CellSize);
@@ -239,7 +239,7 @@ namespace SO2RAccess
             Collider blocker;
             try
             {
-                clearance = NavigationHandler.BodyWallClearance(c.Pos, bodyMask, out blocker);
+                clearance = BodySweep.BodyWallClearance(c.Pos, bodyMask, out blocker);
             }
             catch (Exception ex)
             {
@@ -254,7 +254,7 @@ namespace SO2RAccess
 
             c.Verified = false;
             string why = $"body overlaps '{blocker?.name}' L{blocker?.gameObject.layer} " +
-                $"({NavigationHandler.ColliderChain(blocker)})";
+                $"({BodySweep.ColliderChain(blocker)})";
             _ruleDrops.Add((c.Pos, c.PlaceId, why));
             if (stats.Dropped <= 3)
                 Log($"Phase 2: place {c.PlaceId} cell ({c.Pos.x:F1},{c.Pos.z:F1}) dropped — {why}.");
@@ -303,7 +303,7 @@ namespace SO2RAccess
             {
                 if (clearance <= 0f) Dropped++;
                 else if (clearance < 1f) Within1++;
-                else if (clearance < NavigationHandler.BodyClearanceCap) Within2++;
+                else if (clearance < BodySweep.BodyClearanceCap) Within2++;
                 else Clear++;
             }
 

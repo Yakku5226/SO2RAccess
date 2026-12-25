@@ -211,10 +211,10 @@ map location symbols and objects are physically larger than field NPCs/chests.
 
 ## 8. Files
 
-- `NavigationHandler.Worldmap.cs` — CalcHeight reachability, pathfinder cache, stuck detection
-- `NavigationHandler.cs` — World map constants, ScanAndOpenList branching, per-frame auto-walk
-- `NavigationHandler.Build.cs` — BuildWorldmapLocations, distance caps in BuildChests/BuildEnemies
-- `NavigationHandler.AutoWalk.cs` — IsExitCategory includes CAT_LOCATION, IsReachable delegates to CalcHeight
+- `WorldmapWalker.*.cs` — CalcHeight reachability, pathfinder cache, stuck detection
+- `NavigationHandler.cs` — ScanAndOpenList branching, start of the per-frame auto-walk
+- `NavigationListBuilder.*.cs` — BuildWorldmapLocations, distance caps in BuildChests/BuildEnemies
+- `NavCategory.cs` — IsExitCategory includes CAT_LOCATION; `FieldRoutePlanner.cs` — IsReachable delegates to CalcHeight
 - `Loc.cs` — `nav_location_dungeon` string
 
 ## 9. Game API Paths (verified in decompiled code)
@@ -281,3 +281,36 @@ viable route from Salva northward to Krosse. The route exists (sighted players u
 but the pathfinder cannot find it with current grid data. The CharaWall_ArliaSalba
 region blocks the eastern approach, and corridor threshold tuning cannot resolve this
 without breaking other passages.
+
+---
+
+## UPDATE 2026-12-24: missing ground and closed-in spots
+
+### Layers of streamed map pieces
+
+`CullingData.CullingUnit.layer`: when it differs from the layer of the piece's prefab, the game puts the WHOLE piece on
+the recorded layer; otherwise the parts keep their own. The bake's loader changed only the root until 2026-12-24, so
+ground whose prefab sits on layer 0 was invisible to the ground test. Expel lacked 119365 cells (143 tiles), Nede 19391
+(29 tiles), among them a whole island at about (-228,-538). `WorldmapChunkLoader` now follows the game's rule.
+
+The shipped grids were not baked again. `grids/worldmap_*.ground.gz` holds only the cells that had no ground and
+`WorldmapGridGround` adds them in memory, also for players who keep an older unpacked grid. Existing cells never change.
+To make the files again: robot steps `goto` and `bake-missing`, then `tools/worldmap/add_missing_ground.py`. A future full
+bake makes them unnecessary.
+
+### Spots that cannot be left on foot
+
+The psynard lands on hills closed in by rocks, for example (-145,-425) above fishing spot 7 (24 x 20 m) and
+(4,-398) east of Arlia (64 x 42 m). The grid shows gaps there that no body fits through.
+`WorldmapWalker.IsEnclosedOnFoot` moves a 0.3 m body (the player's is 0.5 m) through the live walls. It has to get
+90 m away (farther out the game has not loaded all walls) or within 5 m of the goal; otherwise the area is closed.
+- No entrance within 8 m of the area: the walk is refused at once.
+- With an entrance: the walk is tried, and ends after the player got stuck twice and the search still finds no way
+  out. Reason: the search also called 16 entrances closed in, Salva among them (robot tour `probe-entrances`,
+  2026-12-24). Whether the test spots lay behind the town walls or the search is wrong there is not known.
+- `Physics.CapsuleCastAll` is not in the game's build ("Method unstripping failed").
+
+### Unity call that lies
+
+`Physics.CapsuleCast(..., out hit, ...)` answers true on empty layers too (IL2CPP). Only `hit.collider != null` is a hit;
+never use the overload without `hit`.
