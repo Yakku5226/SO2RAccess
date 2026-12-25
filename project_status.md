@@ -40,14 +40,14 @@
 > 🧪 **REFACTOR USER TEST 3, 2026-12-24 20:52 to 21:15 (log `logs/2026-12-24_user_test3.log`): no errors.**
 > - WORKED: Maze walks B1 to B5 and back, many walks resumed after battles, Puffy, boss, Orb of Fire on the switch, stone door listed and reached.
 > - FOUND: the exit from Maze B5 (MF_0051_05A) to B6 was missing from the list. The orb opens the sealed door at the switch (-152,16); the stairs behind it have no NavMesh, and exits were judged by NavMesh and breadcrumbs only. FIXED: an exit also counts as reachable when auto-walk would follow the floor scan to it and no wall closes the way there (`FieldRoutePlanner.HasScannedWay`). Robot `probe-b6`: hidden while sealed, listed when open, walked into B6.
-> - NOT RUN after this last change: the 11 robot tours (they passed just before it). Run them before merging into master.
+> - NOT RUN after this last change: the 11 robot tours (they passed just before it). The user chose on 2026-12-25 to merge without them; problems get fixed as they show up.
 > - NOT TESTABLE by the user: Maze room puzzle and statues, Phynal doors, Field of Wisdom warps (solved in all saves).
 > - USER TEST: walk from B5 to B6 with the own save.
 
 > 🧪 **REFACTOR USER TEST 2, 2026-12-24 10:00 to 10:17 (log `logs/2026-12-24_user_test2.log`): no errors.**
 > - WORKED: spoken directions to Krosse Cave resumed after a battle; closed-in hill refused at once; psynard flights, landing beside the raid enemy and starting the battle; game over and retry; bunny call, ride and chest; Oracle; learning IC and combat skills; saving.
 > - FOUND: the psynard landed among rocks east of Arlia (4,-398), a closed area of 64 x 42 m. Walks to the raid enemy and chest 1 pushed for 22 seconds. FIXED, robot tested: such a walk ends after getting stuck twice (about 8 seconds). The refusal text no longer repeats "no path (below)".
-> - STILL OPEN: B5 stone door from both sides, equipment list once, island chest south-west of Arlia on foot and on the bunny.
+> - Equipment list: the user believes it is tested (2026-12-25). NOT TRIED by the user, robot results accepted: B5 stone door from both sides, island chest south-west of Arlia on foot and on the bunny.
 
 > 🧪 **REFACTOR USER TEST 1, 2026-12-24 (log `logs/2026-12-24_refactor_user_test.log`): no errors, no difference traced to the refactor.**
 > - WORKED: field and world map walks resuming after battles, Maze of Tribulations B5 up to the exit, chests, Compounding x10, combat skill list and learning a battle skill level (Mirror Blade), fishing spot walk + catches, Psynard flight, walk to the parked Psynard, bunny call and ride.
@@ -55,7 +55,7 @@
 > - USER TESTS for the fixes: equipment list speaks once; B5 stone door from both sides; psynard to the raid enemy south-west of Arlia, get off, walk to the chest, walk back to the psynard, also on the bunny.
 > - When the new recordings `traversals/MF_0051_*` are committed, the offline test "breadcrumbs" needs new golden lines for these maps (it passes with the committed recordings).
 
-> 🏗️ **REFACTOR DONE 2026-12-23** (branch `refactor-1.0`, all commits local, NOT pushed, NOT merged, NOT released). Runbook blocks 1 to 4: review leftovers, shared helpers, `NavigationHandler` split into 14 parts around `NavigationContext`, item creation split off the camp menu. Map of the new structure: `docs/navigation-structure.md`; per commit: `docs/refactor-progress.md`. Nothing was undone. The game folder holds the released v0.7.2; a normal build installs the refactored one.
+> 🏗️ **REFACTOR DONE 2026-12-23** (branch `refactor-1.0`, MERGED into master 2026-12-25, NOT released). Runbook blocks 1 to 4: review leftovers, shared helpers, `NavigationHandler` split into 14 parts around `NavigationContext`, item creation split off the camp menu. Map of the new structure: `docs/navigation-structure.md`; per commit: `docs/refactor-progress.md`. Nothing was undone. The game folder holds the released v0.7.2; a normal build installs the refactored one.
 > ⏳ **USER TEST before merging** (no tour covers these; use auto-walk): resume of a walk and of directions after a battle; Phynal colour, lever and shortcut doors; Field of Wisdom warp panels and islands; Maze of Tribulations rooms and statues; Psynard flight and parked Psynard; bunny; world map fishing stand; an item creation result and skill learning.
 
 > 🤖 **TEST SYSTEM FOR THE REFACTOR READY 2026-12-23** (branch `refactor-1.0`, not pushed). A robot in Debug builds plays 11 tours in the real game (`tests/tours`, about 12 minutes together), offline tests run in 7 seconds, `tools/robot/compare_runs.py` compares with a baseline of three runs. Proven: three deliberate mistakes, a freeze and a crash were all noticed; saves unchanged after every run; no robot code in a Release build. The refactor used it, see above.
