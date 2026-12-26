@@ -106,6 +106,7 @@ namespace SO2RAccess
                 _ctx.Warps.TrackTeleport(fm, playerPos);
                 _ctx.Flowers.TrackFlowerPuzzle(fm);
                 _ctx.Rooms.TrackRoomPuzzle(fm);
+                _ctx.Panels.Track(fm);
 
                 _traversalSaveTimer += Time.deltaTime;
                 if (_traversalSaveTimer >= 10f)

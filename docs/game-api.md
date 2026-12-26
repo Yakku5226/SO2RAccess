@@ -1859,3 +1859,7 @@ From `logs/2026-12-26_maze_b10_remake.log`, class members and two walkthroughs. 
 - Treasure door: `TreasureDoorName` / `TreasureGimmickID` list the rooms that must be lit (which ones is unproven).
 - Tables: `ParameterManager.GetGimmick14Parameter(map)`, `GetGimmick14ColParameterList` (`GimmickID`, `RoomType`, `ColPosition`, `PanelColPosition`, `PanelColSize`), `GetGimmick14DoorParameterList` (`GimmickID` = the two rooms, `DoorName`). Live state: `FieldGimmickManager.fieldGimmick14Controller.passingFlag`.
 - The stand of the auto-walk to the tablet (4.0,-10.1) lies on the edge of panel 14 and lights it.
+- A panel shows its colour when it is stepped on (walkthrough), so the mod speaks a colour only after that panel was lit.
+- Contact is close to the player's middle: standing 0.2 m beside panel 15 did not light it.
+- Doors take seconds to swing open, so their speech comes later than the panel (likely reason for the late doors in the log).
+- Mod: `PanelPathPuzzle.cs` (state, list), `PanelPathPuzzle.Route.cs` (ways off the panels), `CostGrid.cs` (offline tested). Log lines `NAV:PANEL`.

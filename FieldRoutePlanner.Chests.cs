@@ -39,6 +39,9 @@ namespace SO2RAccess
         /// <summary>True when the current route was bent around chests.</summary>
         internal bool PathBentAroundChests;
 
+        /// <summary>True when the current route was led around floor panels (PanelPathPuzzle.Route.cs).</summary>
+        internal bool PathAvoidsPanels;
+
         private struct ChestBox
         {
             public Vector3     Chest;

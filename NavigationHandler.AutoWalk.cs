@@ -142,6 +142,8 @@ namespace SO2RAccess
             _walkStartMessage = Loc.Get(
                 _ctx.Planner.UnverifiedSpoken ? "nav_autowalk_start_unverified" : "nav_autowalk_start", item.Label);
             ScreenReader.Say(_walkStartMessage);
+            if (!_ctx.IsWorldmap && _ctx.Panels.HasPuzzle && _ctx.Panels.LastRouteTouches > 0)
+                ScreenReader.Say(Loc.Get("panel_route_touches", _ctx.Panels.LastRouteTouches), interrupt: false);
             if (item.IsFishing) WorldmapWalker.WarnIfNoFishingSkill();
             DebugLogger.LogState(
                 $"NAV auto-walk started. target={item.Label} " +

@@ -55,6 +55,7 @@ namespace SO2RAccess
                 // Closed flower-puzzle barriers likewise (FlowerPuzzle.Objects.cs).
                 _ctx.Flowers.RefreshFlowerPuzzle(fm, announce: false);
                 _ctx.Rooms.RefreshRoomPuzzle(fm); // RoomPuzzle.cs
+                _ctx.Panels.Refresh(fm); // PanelPathPuzzle.cs
 
                 BuildPhases.Clear();
                 _buildPhaseEnd = 0;
@@ -128,6 +129,7 @@ namespace SO2RAccess
                     _ctx.Flowers.BuildFlowerPuzzle(playerPos);
                     _ctx.Doors.BuildColourDoors(playerPos);
                     _ctx.Rooms.BuildPuzzleRooms(playerPos);
+                    _ctx.Panels.BuildPanels(playerPos);
                     MarkBuildPhase(sw, "puzzle doors");
                 }
 

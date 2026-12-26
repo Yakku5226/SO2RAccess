@@ -37,13 +37,16 @@
 
 **Phase:** Phase 3 — Feature Implementation
 
-> 🧪 **USER REPORT 2026-12-26 (log `logs/2026-12-26_maze_b10_remake.log`).**
-> - CONFIRMED by the user in general terms: raid enemies, Psynard and the other fixes of 2026-12-25 "work fine". Not committed yet, ask.
-> - REMAKING said "Success rate: -1 percent": the game has no rate before the material screen. Now nothing is said there; the real rate still follows on the material screen. Built, USER TEST.
-> - MAZE B10: floor panel puzzle explained in `docs/game-api.md` (last section). PROPOSED, waiting for the user's word: panel rows with place, colour and lit state; speech for each panel stepped on and panels left; doors named by rooms; walks that avoid other panels; a tablet stand off the panels. The solution stays unspoken.
-> - OPEN: doors 9 and 7 were announced about 2 s after the player stood still at (0.2,-11.2). Late speech or somebody else on the panels (Bodyguard was on)? Log `passingFlag` with positions when building the above.
+> 🚀 **v1.0.1 RELEASED 2026-12-26** (tag v1.0.1, 13-file zip, Release build), at the user's word: the fixes after 1.0.0, the remake success rate and the maze B10 floor map. Offline tests passed (20309 checks). NOT RUN IN THE GAME before the release, said so in the release notes: the B10 floor map and the remake success rate. The user test below is still owed. The game folder holds this Release build; rebuild Debug for the robot, F9 and Insert bakes.
 
-> ▶️ **START HERE (handover 2026-12-26).** The user tests the fixes of the next entry in a new session. The Debug build with all of them is installed in the game's Mods folder (built 2026-12-25). Nothing is committed; the uncommitted files also hold the item creation fix, `Unlock-Saves.ps1` and new breadcrumb recordings.
+> 🧪 **USER REPORT 2026-12-26 (log `logs/2026-12-26_maze_b10_remake.log`).**
+> - The fixes of 2026-12-25 are confirmed by the user and COMMITTED together with the remake fix ("Success rate: -1 percent" is no longer said).
+> - MAZE B10 FLOOR MAP written the same day, builds without warnings, all offline tests pass, NOT RUN IN THE GAME, released in 1.0.1: `PanelPathPuzzle.cs`, `PanelPathPuzzle.Route.cs`, `CostGrid.cs`. Panel rows with row, column, lit state and colour once lit; "Panel 14 lit, yellow. 1 of 5 used."; doors "Door 13 to 14", listed once; walks end on the panel's middle, keep off other panels or say how many are on the way; tablet stand off the panels. Puzzle facts: `docs/game-api.md`, last section.
+> - USER TEST: leave B10 and come back; walk to the stone tablet (nothing may light up, can it be read?); walk to panel 9, then panel by panel; colours against the HP and MP loss; remake one weapon.
+> - THEN READ in the log: `NAV:PANEL table` (types, flags), `flags` lines (bit base, "disagree" must be 0), `live` materials (do they fit the spoken colours?), `stand off the panels`, `route led around`.
+> - Offline tests run in parts side by side: build once, then `SO2RAccess.Tests.exe --only=NAME,NAME`; Release only.
+
+> ✅ **DONE: handover of 2026-12-26, confirmed by the user, committed (513382a), released in 1.0.1.** The user tests the fixes of the next entry in a new session. The Debug build with all of them is installed in the game's Mods folder (built 2026-12-25). Nothing is committed; the uncommitted files also hold the item creation fix, `Unlock-Saves.ps1` and new breadcrumb recordings.
 > 1. Ask for the results of these tests: God of Food list on B8; auto-walk to the Psynard; Enemies and Chests while flying, and a flight to the raid enemy on the maze island; auto-walk to the B7 stone tablet; Doors category on B7 and B8; Compounding, Cooking and Machinist rows.
 > 2. Copy `MelonLoader/Latest.log` to `logs/` BEFORE the game starts again, then read:
 >    - `NAV:RAID`: flag and live per row. Two defeated raid enemies are expected on the user's save. "flag is not 'defeated'" means the assumption was wrong.

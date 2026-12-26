@@ -25,11 +25,13 @@ namespace SO2RAccess.Tests
         {
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
             _update = args.Contains("--update");
+            string only = args.FirstOrDefault(a => a.StartsWith("--only="))?.Substring("--only=".Length);
+            _only = only?.Split(',');
             _repo = AppContext.BaseDirectory;
             while (!File.Exists(Path.Combine(_repo, "SO2RAccess.csproj"))) _repo = Path.GetDirectoryName(_repo);
 
             // The mod keeps its data below the working folder: use a private one.
-            string work = Path.Combine(AppContext.BaseDirectory, "work");
+            string work = Path.Combine(AppContext.BaseDirectory, only == null ? "work" : "work-" + only.Replace(' ', '-').Replace(',', '_'));
             Directory.CreateDirectory(work);
             Directory.SetCurrentDirectory(work);
 
@@ -37,6 +39,7 @@ namespace SO2RAccess.Tests
             Run("text cleaning", TextCleaning);
             Run("language files", LanguageFiles);
             Run("chest detours", ChestDetours);
+            Run("floor map ways", FloorMapWays);
             Run("breadcrumbs", () => Golden("breadcrumbs", Breadcrumbs()));
             Run("additional ground", AdditionalGround);
             Run("routes expel", () => Golden("routes-expel", Routes(WorldmapID.EXPEL)));
@@ -45,8 +48,12 @@ namespace SO2RAccess.Tests
             return _failures == 0 ? 0 : 1;
         }
 
+        /// <summary>Names of the tests to run; null = all.</summary>
+        private static string[] _only;
+
         private static void Run(string name, Action test)
         {
+            if (_only != null && !_only.Contains(name)) return;
             var timer = Stopwatch.StartNew();
             int before = _failures;
             try { test(); }
@@ -151,6 +158,46 @@ namespace SO2RAccess.Tests
                 Check(!ObstacleDetour.Blocked(way, boxes, grow), $"case {n}: the detour still touches a box");
             }
             Check(bent > 200, $"only {bent} detours were tested");
+        }
+
+        // ── Floor map of the Maze of Tribulations B10 ───────────────────────
+
+        private static void FloorMapWays()
+        {
+            // 4 x 4 panels of 8 x 8 cells with a border of 10 cells, start panel at the bottom left lit.
+            const int border = 10, size = 8, all = border * 2 + size * 4;
+            for (int lit = 0; lit < 16; lit++)
+            for (int goal = 0; goal < 16; goal++)
+            {
+                int Panel(int x, int y) => x < border || y < border || x >= all - border || y >= all - border
+                    ? -1 : (y - border) / size * 4 + (x - border) / size;
+                bool Free(int p) => p == -1 || p == 0 || p == lit || p == goal;
+                var grid = new CostGrid(all, all);
+                for (int x = 0; x < all; x++)
+                for (int y = 0; y < all; y++) grid[x, y] = Free(Panel(x, y)) ? 1f : 200f;
+                (int, int) Middle(int p) => (border + p % 4 * size + size / 2, border + p / 4 * size + size / 2);
+                var way = grid.Find((2, 2), Middle(goal));
+                Check(way != null && way[0] == (2, 2) && way[^1] == Middle(goal), $"lit {lit}, goal {goal}: wrong ends");
+                if (way == null) continue;
+
+                // Panels at the edge, and those beside a reachable lit one, must be reached without another.
+                bool Edge(int p) => p % 4 == 0 || p % 4 == 3 || p / 4 == 0 || p / 4 == 3;
+                bool Beside(int a, int b) => Math.Abs(a % 4 - b % 4) + Math.Abs(a / 4 - b / 4) == 1;
+                bool clean = Edge(goal) || (Edge(lit) && Beside(lit, goal));
+                var touched = new HashSet<int>();
+                for (int i = 1; i < way.Count; i++)
+                    for (int s = 0; s <= 200; s++)
+                    {
+                        int p = Panel((int)MathF.Round(way[i - 1].X + (way[i].X - way[i - 1].X) * s / 200f),
+                                      (int)MathF.Round(way[i - 1].Y + (way[i].Y - way[i - 1].Y) * s / 200f));
+                        if (!Free(p)) touched.Add(p);
+                    }
+                Check(!clean || touched.Count == 0, $"lit {lit}, goal {goal}: touches [{string.Join(",", touched)}]");
+                Check(touched.Count <= 1, $"lit {lit}, goal {goal}: {touched.Count} wrong panels, one is enough");
+            }
+            var wall = new CostGrid(5, 5);
+            for (int y = 0; y < 5; y++) { wall[0, y] = 1f; wall[4, y] = 1f; }
+            Check(wall.Find((0, 0), (4, 0)) == null, "there is no way through a wall");
         }
 
         // ── Recorded breadcrumbs ────────────────────────────────────────────

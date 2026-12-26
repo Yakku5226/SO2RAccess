@@ -288,7 +288,8 @@ namespace SO2RAccess
 
             // Use a tighter arrival radius for interactable objects (chests, save points)
             // that require the player to be very close to trigger interaction.
-            float arrivalRadius = NavigationHandler.ApproachRadius(_ctx.AutoWalkCategoryIndex, _ctx.AutoWalkCrossing);
+            float arrivalRadius = _ctx.Panels.IsPanelTarget(_ctx.AutoWalkTarget) ? PanelPathPuzzle.PanelArrivalRadius
+                : NavigationHandler.ApproachRadius(_ctx.AutoWalkCategoryIndex, _ctx.AutoWalkCrossing);
             // Announce arrival ONLY when genuinely at the real target — never
             // while standing on a different floor than the target.
             bool atTarget = targetDist <= arrivalRadius
@@ -737,7 +738,9 @@ namespace SO2RAccess
 
             // Advance to the next waypoint if close enough to the current one.
             // Between chests each corner is really walked to, not cut (FieldRoutePlanner.Chests.cs).
-            bool exactCorner = _ctx.Planner.PathBentAroundChests && _ctx.PathCornerIndex < _ctx.PathCorners.Length - 1;
+            // Beside and on the floor panels of the maze's B10 every corner counts, the last one too.
+            bool exactCorner = _ctx.Planner.PathAvoidsPanels || _ctx.Panels.IsPanelTarget(_ctx.AutoWalkTarget)
+                || (_ctx.Planner.PathBentAroundChests && _ctx.PathCornerIndex < _ctx.PathCorners.Length - 1);
             if (wpDist <= (exactCorner ? FieldRoutePlanner.ChestWaypointThreshold : WaypointArrivalThreshold))
             {
                 _ctx.PathCornerIndex++;

@@ -375,9 +375,9 @@ namespace SO2RAccess
             {
                 Identity = door.Key,
                 Position = door.Position,
-                Label    = door.ColourKeys.Count == 0
+                Label    = _ctx.Panels.DoorName(door.Key) ?? (door.ColourKeys.Count == 0
                     ? Loc.Get(door.Lever ? "nav_lever_door" : "nav_gimmick_door")
-                    : string.Join(", ", Loc.Get("nav_gimmick_door"), ColourNames(door)),
+                    : string.Join(", ", Loc.Get("nav_gimmick_door"), ColourNames(door))),
             });
             NavigationListBuilder.NameSameItemsBySide(items, "nav_name_n");
             var names = new Dictionary<string, string>();

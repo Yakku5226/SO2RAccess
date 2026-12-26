@@ -158,7 +158,7 @@ namespace SO2RAccess
         /// The world directions of the spoken North and East: the camera's, like all
         /// field directions, but turned to the nearest wall of the square rooms.
         /// </summary>
-        private static void RoomAxes(out Vector3 north, out Vector3 east)
+        internal static void RoomAxes(out Vector3 north, out Vector3 east)
         {
             var cam = Camera.main;
             float yaw = cam == null ? 0f : Mathf.Round(cam.transform.eulerAngles.y / 90f) * 90f;

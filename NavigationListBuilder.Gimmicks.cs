@@ -91,6 +91,13 @@ namespace SO2RAccess
                         listable = false;
                         puzzleNote = " puzzle room: listed by BuildPuzzleRooms";
                     }
+                    // Panels and doors of the floor map puzzle: BuildPanels
+                    // (PanelPathPuzzle.cs) and BuildColourDoors list them.
+                    if (_ctx.Panels.HasPuzzle && (typeName is "FieldGimmick14Panel" or "FieldGimmick14Door"))
+                    {
+                        listable = false;
+                        puzzleNote = " floor map puzzle: listed by BuildPanels or BuildColourDoors";
+                    }
                     string identity   = null;
                     string noteKey    = null;
                     string group      = null;

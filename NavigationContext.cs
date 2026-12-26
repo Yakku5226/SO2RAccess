@@ -201,6 +201,9 @@ namespace SO2RAccess
         /// <summary>The colour rooms of the Maze of Tribulations</summary>
         public RoomPuzzle Rooms { get; set; }
 
+        /// <summary>The floor map of the Maze of Tribulations B10</summary>
+        public PanelPathPuzzle Panels { get; set; }
+
         /// <summary>The walls a puzzle can open</summary>
         public PuzzleWalls Walls { get; set; }
 

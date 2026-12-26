@@ -165,6 +165,7 @@ namespace SO2RAccess
             _ctx.Builder = new NavigationListBuilder(_ctx);
             _ctx.Warps = new WarpMaze(_ctx);
             _ctx.Rooms = new RoomPuzzle(_ctx);
+            _ctx.Panels = new PanelPathPuzzle(_ctx);
             _ctx.Walls = new PuzzleWalls(_ctx);
             _ctx.Doors = new DoorNetwork(_ctx);
             _ctx.Flowers = new FlowerPuzzle(_ctx);

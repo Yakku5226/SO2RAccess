@@ -235,6 +235,7 @@ namespace SO2RAccess
             _ctx.LastPathBlockedByWarp = false;
             _ctx.LastPathBlockedByBarrier = false;
             PathBentAroundChests = false;
+            PathAvoidsPanels = false;
             _ctx.LastPathWasPartial = false;
             _ctx.LastPathFromTraversal = false;
 
@@ -347,6 +348,13 @@ namespace SO2RAccess
             // were walked with the chests in place.
             if (!fromTraversal && !_ctx.LastPathUnverified)
                 corners = AroundChests(corners, targetPos);
+
+            // The floor map of the maze's B10: touch no panel but the chosen one.
+            if (_ctx.Panels.TryRouteAroundPanels(corners, playerPos, targetPos, isCounter, out var offPanels))
+            {
+                corners = offPanels;
+                PathAvoidsPanels = true;
+            }
 
             // Hard map-exit barrier. NavMesh paths are tested whole; recorded
             // routes only on their unwalked final leg to the target.
