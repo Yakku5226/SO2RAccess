@@ -80,6 +80,7 @@ namespace SO2RAccess
         private FishCollectorHandler _fishCollectorHandler;
         private EndingCollectionHandler _endingCollectionHandler;
         private FishingBaitHandler _fishingBaitHandler;
+        private GodOfFoodHandler _godOfFoodHandler;
         private BunnyRaceHandler _bunnyRaceHandler;
         private ColiseumHandler _coliseumHandler;
         private CookingMasterHandler _cookingMasterHandler;
@@ -175,6 +176,7 @@ namespace SO2RAccess
             _fishCollectorHandler = new FishCollectorHandler();
             _endingCollectionHandler = new EndingCollectionHandler();
             _fishingBaitHandler = new FishingBaitHandler();
+            _godOfFoodHandler = new GodOfFoodHandler();
             _bunnyRaceHandler = new BunnyRaceHandler();
             _coliseumHandler = new ColiseumHandler();
             _cookingMasterHandler = new CookingMasterHandler();
@@ -277,6 +279,7 @@ namespace SO2RAccess
             _fishCollectorHandler?.OnSceneChanged();
             _endingCollectionHandler?.OnSceneChanged();
             _fishingBaitHandler?.OnSceneChanged();
+            _godOfFoodHandler?.OnSceneChanged();
             _bunnyRaceHandler?.OnSceneChanged();
             _coliseumHandler?.OnSceneChanged();
             _cookingMasterHandler?.OnSceneChanged();
@@ -775,6 +778,7 @@ namespace SO2RAccess
             _fishCollectorHandler.Update();
             _endingCollectionHandler.Update();
             _fishingBaitHandler.Update();
+            _godOfFoodHandler.Update();
             _bunnyRaceHandler.Update();
             _coliseumHandler.Update();
             _cookingMasterHandler.Update();

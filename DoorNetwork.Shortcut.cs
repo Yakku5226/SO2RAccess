@@ -100,6 +100,7 @@ namespace SO2RAccess
                         || found[i].name.StartsWith(ShortcutDoorPrefix, StringComparison.Ordinal)))
                         _shortcutMarkers.Add(found[i].transform);
                 AddUnmarkedLeverDoors(map);
+                AddEventDoors(map);
             }
 
             foreach (var marker in _shortcutMarkers)
@@ -133,7 +134,8 @@ namespace SO2RAccess
 
         /// <summary>A door whose leaves swing out, so all of them must stand in the doorway to close it.</summary>
         private static bool IsLeafDoor(string name) =>
-            IsLeverDoor(name) || name.StartsWith(MazeDoorPrefix, StringComparison.Ordinal);
+            IsLeverDoor(name) || name.StartsWith(MazeDoorPrefix, StringComparison.Ordinal)
+            || name.StartsWith(EventDoorPrefix, StringComparison.Ordinal);
 
         /// <summary>
         /// Looks for the maze's lever doors by name when none carries an
@@ -150,6 +152,35 @@ namespace SO2RAccess
                 _shortcutMarkers.Add(door.transform);
                 DebugLogger.LogState($"NAV:DOOR11 '{door.name}' found by name, it has no event marker.");
             }
+        }
+
+        /// <summary>
+        /// Adds the maze's doors that belong to a side event. They are ordinary scene objects below
+        /// "Obstacle/Event", so they are recognised by their door leaves. While such a door is shut
+        /// the NavMesh runs through it, and walks to what lies behind pushed against it.
+        /// </summary>
+        private void AddEventDoors(FieldmapID map)
+        {
+            if (!map.ToString().StartsWith(LeverDoorMaps, StringComparison.Ordinal)) return;
+            var parent = GameObject.Find("Obstacle/Event");
+            if (parent == null)
+            {
+                DebugLogger.LogState("NAV:DOOR11 no 'Obstacle/Event' on this map, no event doors.");
+                return;
+            }
+            var seen = new List<string>();
+            for (int i = 0; i < parent.transform.childCount; i++)
+            {
+                var child = parent.transform.GetChild(i);
+                bool isDoor = false;
+                if (child.name.StartsWith(EventDoorPrefix, StringComparison.Ordinal))
+                    foreach (var box in ShortcutWallBoxes(child))
+                        if (LeafOf(box) != null) { isDoor = true; break; }
+                seen.Add(child.name + (isDoor ? " (door)" : ""));
+                if (isDoor && !_shortcutMarkers.Exists(m => m.GetInstanceID() == child.GetInstanceID()))
+                    _shortcutMarkers.Add(child);
+            }
+            DebugLogger.LogState($"NAV:DOOR11 event objects: [{string.Join(", ", seen)}].");
         }
 
         /// <summary>The leaf a box belongs to ("LeftDoor"), null for other parts of the door.</summary>

@@ -169,6 +169,9 @@ namespace SO2RAccess
         /// </summary>
         public bool AutoWalkIsFishing { get; set; }
 
+        /// <summary>True when the walk leads to the parked psynard: it ends at the game's "Get on" prompt.</summary>
+        public bool AutoWalkIsPsynard { get; set; }
+
         /// <summary>How the target of the current auto-walk is used, when it is a crossing.</summary>
         public CrossingKind AutoWalkCrossing { get; set; }
 

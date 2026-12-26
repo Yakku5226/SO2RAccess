@@ -16,11 +16,18 @@ namespace SO2RAccess
         //
         // It is a wall only for someone who would have to pass it from behind. That is the case when the
         // way to its back is shorter than the way to its front: then the shortest way to the front leads
-        // through the door itself. The comparison gives the same answer with and without the door carved
-        // out of the NavMesh, so carving it cannot make the state flicker.
+        // through the door itself.
+        //
+        // The NavMesh ways are not exactly the shortest and change by several metres when a door is carved
+        // out. On B7 (log 2026-12-25 11:09) the ways to both sides were 166-173 m and 170 m, and the door
+        // flipped between wall and way several times a second. So a door that is a wall opens only when
+        // its front is clearly nearer: with both sides about equally far nobody needs to pass it.
 
-        /// <summary>Two ways closer in length than this do not change the state (m).</summary>
+        /// <summary>The way to the front must be this much longer than to the back for a wall (m).</summary>
         private const float OneWayLengthSlack = 1f;
+
+        /// <summary>A door that is a wall opens only when its front is this much nearer than its back (m).</summary>
+        private const float OneWayOpenMargin = 10f;
 
         /// <summary>Door key → size of its closed leaves; a door that stands open has no usable colliders.</summary>
         private readonly Dictionary<string, Vector3> _oneWaySizes = new Dictionary<string, Vector3>();
@@ -83,7 +90,8 @@ namespace SO2RAccess
                 toFront = OneWayPathLength(at, sides.A);
                 toBack  = OneWayPathLength(at, sides.B);
                 if (toBack >= 0f && (toFront < 0f || toFront > toBack + OneWayLengthSlack)) blocked = true;
-                else if (toFront >= 0f && (toBack < 0f || toBack > toFront + OneWayLengthSlack)) blocked = false;
+                else if (toFront >= 0f && (toBack < 0f
+                    || toBack > toFront + (known && blocked ? OneWayOpenMargin : OneWayLengthSlack))) blocked = false;
                 if (!known || _oneWayBlocked[key] != blocked)
                 {
                     _oneWayBlocked[key] = blocked;

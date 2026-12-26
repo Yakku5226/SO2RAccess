@@ -57,6 +57,12 @@ namespace SO2RAccess
         /// </summary>
         private const string MazeDoorPrefix = "ev_door";
 
+        /// <summary>
+        /// Name prefix of the maze's doors that a side event opens (B8 behind the God of Food:
+        /// 'ev_sub_308000_0c', log 2026-12-25). Same leaves as the lever doors.
+        /// </summary>
+        private const string EventDoorPrefix = "ev_sub_";
+
         /// <summary>Maps with lever doors: the Maze of Tribulations.</summary>
         private const string LeverDoorMaps = "MF_0051";
 

@@ -23,6 +23,7 @@ $backups = 'E:\Mod projects\StarOcean-backups'
 $tourFile = Join-Path $repo "tests\tours\$Tour.txt"
 if (-not (Test-Path -LiteralPath $tourFile)) { $tourFile = Join-Path $repo "tests\selftest\$Tour.txt" }
 $outDir = Join-Path $repo 'logs\robot'
+$lockNote = Join-Path $outDir 'saves_locked_by.txt'
 
 function Get-SaveState {
     $state = @{}
@@ -70,7 +71,16 @@ $code = 3; $text = 'timed out'
 $locked = @()
 $started = Get-Date
 try {
-    $locked = @(Get-ChildItem -LiteralPath $saves -Recurse -File -Filter *.sav | Where-Object { -not $_.IsReadOnly })
+    # A run that was cut off leaves its note behind: then its locked files are ours to unlock as well.
+    $cutOff = Test-Path -LiteralPath $lockNote
+    $locked = @(Get-ChildItem -LiteralPath $saves -Recurse -File -Filter *.sav | Where-Object { $cutOff -or -not $_.IsReadOnly })
+    # If this script is killed, 'finally' never runs. The helper then unlocks the saves once the game is closed.
+    # Started through Windows itself, so that it survives when this process is stopped with its children.
+    [IO.File]::WriteAllLines($lockNote, @("$PID") + @($locked | ForEach-Object FullName))
+    $helper = 'powershell -NoProfile -ExecutionPolicy Bypass -File "{0}" -RunnerId {1} -Note "{2}"' -f (Join-Path $PSScriptRoot 'Unlock-Saves.ps1'), $PID, $lockNote
+    $hidden = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }
+    $made = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $helper; ProcessStartupInformation = $hidden }
+    if ($made.ReturnValue -ne 0) { throw "the helper that unlocks the saves did not start ($($made.ReturnValue))" }
     $locked | ForEach-Object { $_.IsReadOnly = $true }
     Copy-Item -LiteralPath $tourFile -Destination $request
     # MelonLoader overwrites this log and often keeps no copy: save the user's own sessions.
@@ -114,11 +124,14 @@ finally {
     if ($process -and -not $process.HasExited) { $process.Kill(); [void]$process.WaitForExit(10000) }
     if (Test-Path -LiteralPath $request) { Remove-Item -LiteralPath $request }
     foreach ($file in $locked) { $file.Refresh(); if ($file.Exists) { $file.IsReadOnly = $false } }
+    if (Test-Path -LiteralPath $lockNote) { Remove-Item -LiteralPath $lockNote }
 }
 
 $logText = Read-Log
 $logFile = Join-Path $outDir "$Tour.$Label.log"
 [IO.File]::WriteAllText($logFile, $logText, (New-Object Text.UTF8Encoding($false)))
+$stillLocked = @(Get-ChildItem -LiteralPath $saves -Recurse -File -Filter *.sav | Where-Object IsReadOnly)
+if ($stillLocked.Count) { Stop-Run 5 "$($stillLocked.Count) SAVE FILES ARE STILL READ-ONLY: the game would freeze when the user saves. Remove the attribute" }
 $changed = @(Compare-State $savesBefore (Get-SaveState))
 $changedMod = @(Compare-State $modBefore (Get-ModState))
 if ($changed.Count -or $changedMod.Count) {

@@ -18,13 +18,11 @@ namespace SO2RAccess
             _ctx.Categories[CAT_ENEMY].Clear();
 
             var found = UnityEngine.Object.FindObjectsOfType<FieldEnemy>();
-            if (found == null || found.Length == 0) return;
-
             var pm = ParameterManager.Instance;
-            var tm = TextManager.Instance;
             var items = new List<NavItem>();
+            var liveRaids = new List<(int party, Vector3 pos)>();
 
-            for (int i = 0; i < found.Length; i++)
+            for (int i = 0; found != null && i < found.Length; i++)
             {
                 var enemy = found[i];
                 if (enemy == null) continue;
@@ -44,45 +42,18 @@ namespace SO2RAccess
                 }
                 catch { }
 
-                // Resolve enemy name via encounter chain:
-                // FieldEnemy.EncountID → encounter params → partyID → enemy params → name
+                // Resolve enemy name via encounter chain: FieldEnemy.EncountID → encounter
+                // params → partyID → enemy params → name. A raid enemy has no encounter,
+                // it carries its party itself.
                 string enemyName = "";
                 try
                 {
-                    if (pm != null && tm != null)
-                    {
-                        int encountID = enemy.encountID;
-
-                        if (encountID != 0)
-                        {
-                            // Step 1: encounter ID → encounter params (has enemy party ID)
-                            var encParams = pm.GetFieldmapEncountParameter(encountID);
-
-                            if (encParams != null && encParams.Count > 0)
-                            {
-                                int partyID = encParams[0].enemyPartyID;
-
-                                if (partyID != 0)
-                                {
-                                    // Step 2: party ID → enemy parameters (has name key)
-                                    var partyMembers =
-                                        pm.GetEnemyParameterListByPartyID(partyID);
-
-                                    if (partyMembers != null && partyMembers.Count > 0)
-                                    {
-                                        string nameKey = partyMembers[0].charaNameID;
-
-                                        if (!string.IsNullOrEmpty(nameKey))
-                                            enemyName = TextUtil.ResolveCharaNameKey(
-                                                nameKey,
-                                                TextManager.MessageType.System,
-                                                TextManager.MessageType.Skill,
-                                                TextManager.MessageType.Item);
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    int encountID = enemy.encountID;
+                    var encParams = encountID != 0 ? pm?.GetFieldmapEncountParameter(encountID) : null;
+                    int partyID = encParams != null && encParams.Count > 0
+                        ? encParams[0].enemyPartyID : enemy.EnemyPartyID;
+                    enemyName = EnemyPartyName(partyID);
+                    if (enemy.EnemySymbolType == FieldEnemySymbolType.Raid) liveRaids.Add((enemy.EnemyPartyID, pos));
                 }
                 catch (Exception ex)
                 {
@@ -115,8 +86,10 @@ namespace SO2RAccess
 
                 DebugLogger.LogGameValue("NAV:ENEMY",
                     $"label='{label}' type={typeName} " +
-                    $"partyID={enemy.EnemyPartyID} dist={dist:F1}");
+                    $"partyID={enemy.EnemyPartyID} symbolID={enemy.SymbolID} pos=({pos.x:F0},{pos.z:F0}) dist={dist:F1}");
             }
+            AddFarRaidEnemies(items, liveRaids, playerPos); // NavigationListBuilder.FarTargets.cs
+            if (items.Count == 0) return;
 
             SortAndFilterUnreachable(items, playerPos);
 
@@ -145,6 +118,7 @@ namespace SO2RAccess
                 }
             }
 
+            NamePlacesNearby(items);
             _ctx.Categories[CAT_ENEMY].AddRange(items);
         }
 
@@ -167,5 +141,6 @@ namespace SO2RAccess
                 default:
                     return "";
             }
-        }    }
+        }
+    }
 }

@@ -135,6 +135,9 @@ namespace SO2RAccess
         /// </summary>
         private bool _wmResumeIsFishing;
 
+        /// <summary>The walk led to the parked psynard, carried across a battle resume.</summary>
+        private bool _wmResumeIsPsynard;
+
         /// <summary>Face position (water) carried across a battle resume.</summary>
         private Vector3? _wmResumeFacePosition;
 
@@ -195,6 +198,9 @@ namespace SO2RAccess
             float targetDx = _ctx.AutoWalkTarget.x - playerPos.x;
             float targetDz = _ctx.AutoWalkTarget.z - playerPos.z;
             float targetDist = Mathf.Sqrt(targetDx * targetDx + targetDz * targetDz);
+
+            // The parked psynard: from beside it to its prompt (WorldmapWalker.Boarding.cs).
+            if (UpdateBoarding(playerPos, targetDist)) return;
 
             // --- Arrival check at final target ---
             if (_ctx.AutoWalkCategoryIndex == CAT_LOCATION)
@@ -770,6 +776,7 @@ namespace SO2RAccess
             WmTightTerrain      = false;
             _wmTightProbeCounter = 0;
             WmFishCreepActive   = false;
+            WmBoardingActive    = false;
         }
     }
 }

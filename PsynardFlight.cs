@@ -63,6 +63,9 @@ namespace SO2RAccess
         private const float FlyLandingSpotMaxOffset = 120f;
         /// <summary>On foot, the walk target sits this far in front of the parked mount.</summary>
         private const float PsynardApproachOffset = 3f;
+        /// <summary>A side of the parked mount this close to a map entrance is only used when no other is walkable.</summary>
+        private const float PsynardEntranceMargin = 1.5f;
+        private const float PsynardEntrancePenalty = 10000f;
 
         internal bool    FlyActive;
         private Vector3 _flyTarget;
@@ -111,7 +114,7 @@ namespace SO2RAccess
 
             FlyActive      = true;
             _flyTarget      = target;
-            _flyLabel       = item.Label;
+            _flyLabel       = item.ArrivalLabel ?? item.Label;
             _flyDiagTimer   = 0f;
             _flyFieldFreeFailCount = 0;
             _flyTurnSign    = 0;
@@ -129,7 +132,7 @@ namespace SO2RAccess
             MelonLoader.MelonLogger.Msg(
                 $"[Psynard] FLY start to '{item.Label}' target=({target.x:F1},{target.y:F1},{target.z:F1}) " +
                 $"[{targetNote}] from ({mountPos.x:F1},{mountPos.y:F1},{mountPos.z:F1}) dist={dist:F0} m.");
-            ScreenReader.Say(Loc.Get("nav_fly_start", item.Label));
+            ScreenReader.Say(Loc.Get("nav_fly_start", _flyLabel));
         }
 
         /// <summary>Closes the overlay the way a walk start does, without touching walk state.</summary>
@@ -467,7 +470,7 @@ namespace SO2RAccess
                 forward.y = 0f;
                 if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
                 forward.Normalize();
-                Vector3 approach = ChoosePsynardApproach(mountPos, forward, out string side);
+                Vector3 approach = ChoosePsynardApproach(playerPos, mountPos, forward, out string side);
                 float dist = HorizontalDistance(playerPos, mountPos);
 
                 _ctx.Categories[CAT_INTERACTABLE].Add(new NavItem
@@ -491,13 +494,14 @@ namespace SO2RAccess
         }
 
         /// <summary>
-        /// The walk target beside the parked mount: the first of front / right /
-        /// left / back (PsynardApproachOffset out) that the current travel
-        /// mode's grid can stand on. A mount parked at a plateau edge had its
-        /// front point off the grid (2026-09-27 15:10, ten re-path rounds). Front
-        /// when no grid answers.
+        /// The walk target beside the parked mount: of front / right / left / back
+        /// (PsynardApproachOffset out) the one nearest to the player that the
+        /// current travel mode's grid can stand on. A mount parked at a plateau
+        /// edge had its front point off the grid (2026-09-27 15:10, ten re-path
+        /// rounds). A side at a map entrance comes last: beside the maze the same
+        /// button led back into it (2026-12-25). Front when no grid answers.
         /// </summary>
-        private static Vector3 ChoosePsynardApproach(Vector3 mountPos, Vector3 forward, out string side)
+        private Vector3 ChoosePsynardApproach(Vector3 playerPos, Vector3 mountPos, Vector3 forward, out string side)
         {
             var mode = WorldmapTravel.CurrentMode();
             Vector3 right = Vector3.Cross(Vector3.up, forward);
@@ -505,17 +509,22 @@ namespace SO2RAccess
             {
                 ("front", forward), ("right", right), ("left", -right), ("back", -forward),
             };
+            side = "front, no walkable side";
+            Vector3 best = mountPos + forward * PsynardApproachOffset;
+            float bestScore = float.MaxValue;
             foreach (var c in candidates)
             {
                 Vector3 p = mountPos + c.dir * PsynardApproachOffset;
-                if (WorldmapPathfinder.IsWalkableWorld(p, mode))
-                {
-                    side = c.name;
-                    return p;
-                }
+                if (!WorldmapPathfinder.IsWalkableWorld(p, mode)) continue;
+                float score = HorizontalDistance(playerPos, p);
+                float? entrance = WorldmapMapjumps.NearestRingDistance(_ctx.Worldmap.WmMapjumpCache, p, out _);
+                if (entrance < PsynardEntranceMargin) score += PsynardEntrancePenalty;
+                if (score >= bestScore) continue;
+                bestScore = score;
+                best = p;
+                side = c.name;
             }
-            side = "front, no walkable side";
-            return mountPos + forward * PsynardApproachOffset;
+            return best;
         }
 
         /// <summary>

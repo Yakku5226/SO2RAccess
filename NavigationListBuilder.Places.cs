@@ -22,11 +22,10 @@ namespace SO2RAccess
             _ctx.Categories[CAT_CHEST].Clear();
 
             var found = UnityEngine.Object.FindObjectsOfType<FieldTreasureBox>();
-            if (found == null) return;
-
             var items = new List<NavItem>();
-            foreach (var chest in found)
+            for (int i = 0; found != null && i < found.Length; i++)
             {
+                var chest = found[i];
                 if (chest == null) continue;
 
                 Vector3 pos   = chest.transform.position;
@@ -56,6 +55,7 @@ namespace SO2RAccess
                     Identity      = flag > 0 ? "chest:" + flag : null,
                 });
             }
+            AddFarChests(items, playerPos); // NavigationListBuilder.FarTargets.cs
 
             // Number first, then mark the ones without a path: the "no path" and
             // floor suffixes wrap the numbered name.
@@ -72,6 +72,7 @@ namespace SO2RAccess
             }
 
             SortAndFilterUnreachable(items, playerPos, keepUnreachable: true);
+            NamePlacesNearby(items);
 
             for (int i = 0; i < items.Count; i++)
             {

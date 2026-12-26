@@ -277,13 +277,17 @@ namespace SO2RAccess
                 }
             }
 
+            // Whoever comments on an object is not its name: a maze switch became
+            // "Switch (Claude)" once Claude had looked at it (log 2026-12-25).
+            bool isObject = IsInteractableNpcType(npc.npcType);
+
             // Resolve the NPC's functional category up front — used to qualify dialogue names.
             // e.g. NpcType.SHOP_EQUIPMENT → "Equipment shop", NpcType.NPC → "NPC"
             string category = GetNpcCategory(npc.npcType);
 
             // Prefer the real dialogue name if we've already talked to this NPC.
             int instanceID = npc.GetInstanceID();
-            if (DialogueHandler.NpcDisplayNames.TryGetValue(instanceID, out string knownName))
+            if (!isObject && DialogueHandler.NpcDisplayNames.TryGetValue(instanceID, out string knownName))
             {
                 string qualified = QualifyNpcName(knownName, category);
                 DebugLogger.LogState(
@@ -294,7 +298,7 @@ namespace SO2RAccess
             if (!string.IsNullOrEmpty(resolvedCodeName))
             {
                 // Prefer a real name learned from dialogue (persists across sessions).
-                if (DialogueHandler.PersistentNpcNames.TryGetValue(
+                if (!isObject && DialogueHandler.PersistentNpcNames.TryGetValue(
                         resolvedCodeName, out string persistedName))
                 {
                     string qualified = QualifyNpcName(persistedName, category);
@@ -376,6 +380,7 @@ namespace SO2RAccess
         /// and the Maze of Tribulations (MF_0051_01A):
         ///   NPC_0051_01a_STONEBOARD_01     → "Stone tablet"
         ///   lever                          → "Lever"
+        ///   NPC_0051_01a_758_ENEMY03_2a    → "Statue 1" (its base carries a name to read)
         /// The numbers only tell identical switches apart; they come from the
         /// code name so they never change as the player moves.
         /// Returns null for any other code name (the caller falls back as usual).
@@ -399,6 +404,15 @@ namespace SO2RAccess
 
             if (Array.Exists(parts, p => p.Equals("STONEBOARD", StringComparison.OrdinalIgnoreCase)))
                 return Loc.Get("nav_stone_tablet");
+
+            // Statues of monsters, told apart by the letter at the end.
+            if (parts.Length > 1 && parts[parts.Length - 2].StartsWith("ENEMY", StringComparison.OrdinalIgnoreCase))
+            {
+                string mark = parts[parts.Length - 1];
+                char letter = mark.Length > 0 ? char.ToLowerInvariant(mark[mark.Length - 1]) : ' ';
+                return letter >= 'a' && letter <= 'z'
+                    ? Loc.Get("nav_statue_n", letter - 'a' + 1) : Loc.Get("nav_statue");
+            }
 
             if (parts[0].Equals("Stone", StringComparison.OrdinalIgnoreCase))
             {

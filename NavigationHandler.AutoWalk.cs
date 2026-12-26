@@ -120,6 +120,7 @@ namespace SO2RAccess
             _ctx.AutoWalkIsCounter      = item.IsCounterNpc;
             _ctx.AutoWalkFacePosition   = item.FacePosition;
             _ctx.AutoWalkIsFishing      = item.IsFishing;
+            _ctx.AutoWalkIsPsynard      = item.Kind == InteractableKind.Psynard;
             _ctx.AutoWalkCrossing       = item.Crossing;
             _ctx.AutoWalkDifferentFloor = !_ctx.Planner.IsOnTargetLevel(playerPos.y, item.Position);
             _ctx.AutoWalkCategoryIndex = _ctx.CategoryIndex;
@@ -179,6 +180,7 @@ namespace SO2RAccess
             _ctx.IsAutoWalking         = false;
             _ctx.AutoWalkIsCounter      = false;
             _ctx.AutoWalkIsFishing      = false;
+            _ctx.AutoWalkIsPsynard      = false;
             _ctx.AutoWalkCrossing       = CrossingKind.None;
             _ctx.AutoWalkDifferentFloor = false;
             _ctx.AutoWalkCategoryIndex = 0;
@@ -187,6 +189,7 @@ namespace SO2RAccess
             InjectedInput.Stick = Vector2.zero;
             InjectedInput.CameraX     = 0f;
             _ctx.Worldmap.WmFishCreepActive      = false;
+            _ctx.Worldmap.WmBoardingActive       = false;
             _ctx.PathCorners                = null;
             _ctx.PathCornerIndex            = 0;
             _ctx.PathRecalcTimer            = 0f;
@@ -292,6 +295,7 @@ namespace SO2RAccess
             InjectedInput.Stick = Vector2.zero;
             InjectedInput.CameraX  = 0f;
             _ctx.Worldmap.WmFishCreepActive   = false;
+            _ctx.Worldmap.WmBoardingActive    = false;
             _ctx.PathCorners         = null;
             _ctx.Planner.BreadcrumbsAfterExitRefusal = false;
             _ctx.Walker.EndWalk();

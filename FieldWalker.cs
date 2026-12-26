@@ -222,13 +222,16 @@ namespace SO2RAccess
                 }
             }
 
+            // A door may turn into a wall on the way (FieldWalker.OtherSide.cs).
+            if (RouteAroundNewWalls(playerPos)) return;
+
             // Periodic carve-aware recalc: re-bend the path around the crowd the
             // player is NOW near (the one-shot recalc above only saw the start crowd,
             // and the moving-NPC recalc below never fires for a stationary target).
             // Keeps the route around oncoming spectators BEFORE the player wedges.
             if (CarverPool.ActiveCount > 0 && ModSettings.NpcAwarePathfindingEnabled
                 && !_isAvoidingObstacle && _carveForceRecalcAt == 0f
-                && !_carveSuppressedForBlock)
+                && !_carveSuppressedForBlock && !_goingRoundTarget)
             {
                 _carvePeriodicTimer += Time.deltaTime;
                 if (_carvePeriodicTimer >= CarvePeriodicInterval)
@@ -447,6 +450,9 @@ namespace SO2RAccess
             // and the carve recalc paths below are frozen via _carveSuppressedForBlock.)
             if (HandleCarveLivelock(playerPos)) return;
 
+            // Wedged beside an object: its own body may be in the way, another side may be free.
+            if (ModSettings.WalkAssistEnabled && _spatialSensor.IsHardWedged && TryOtherSide(playerPos)) return;
+
             // --- Sensor-driven fast escalation ---
             // If the adaptive walk-assist sidestep has provably failed (a body is
             // wedged ahead and the widened cap still made no progress), skip the
@@ -506,6 +512,8 @@ namespace SO2RAccess
                         GiveUpUnverifiedWalk(playerPos);
                         return;
                     }
+                    if (TryOtherSide(playerPos)) return;
+                    _goingRoundTarget = false;
                     if (!_fieldStuckRecalcAttempted)
                     {
                         // First stuck detection: try recalculating from current position.
@@ -887,6 +895,7 @@ namespace SO2RAccess
             _carveRefreshTimer         = 0f;
             _carvePeriodicTimer        = 0f;
             _carveWedgeRecalcs         = 0;
+            ResetOtherSide();
             // Clear livelock state + lift carve suppression so the next walk carves again.
             ResetLivelockState();
         }
@@ -907,6 +916,7 @@ namespace SO2RAccess
             _fieldStuckRecalcAttempted  = false;
             _isAvoidingObstacle         = false;
             _avoidanceAttempt           = 0;
+            ResetOtherSide();
             // The sensor's stuck clock runs on through a battle: without this a resumed
             // walk counted as wedged at once and began with a detour (log 2026-12-23).
             _spatialSensor.Reset();

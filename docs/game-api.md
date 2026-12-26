@@ -1834,3 +1834,28 @@ A postfix on `UITitleMenuSelector.OnInput` also fired while the camp enemy list 
 - `ParameterManager.GetGimmick13ColParameterList(FieldmapID)`: one row per room (`GimmickID`, `PanelName`, `ColPosition`, `ColSize`, `ColDirection`). `GetGimmick13Parameter(map)`: `ScenarioFlag`, `doorName`.
 - `FieldGimmickManager.fieldGimmick13Controller`: `passingFlag` (`BitFlag`, `GetBit(uint)`, `flagCount`), `prevGimmickID`. Live objects `FieldGimmick13` (`GimmickID`, `PanelObject`).
 - NOT YET CONFIRMED IN GAME: that a set bit means red, which ID is bit 0, that the boxes cover whole rooms. The mod logs all of it as `NAV:ROOM`.
+
+## 31. God of Food, World Map Placement Tables, Psynard Contact, Event Doors (2026-12-25)
+
+From class members and `logs/2026-12-25_maze_b8_psynard.log`; points marked (unproven) were not seen in the game.
+
+- God of Food (Maze B8): `UIConversationWindow.godOfFoodSelector` lists the dishes, with the same rows as the battle item menu. Poll it.
+- Raid enemies: `ParameterManager.GetRaidEnemySymbolParameter()` rows have `WorldmapID`, `position`, `EnemyPartyID`, `Level`, `StartScenarioProgress`, `EndScenarioProgress`. `UserParameter.GetRaidEnemySymbolFlag(row number)` = defeated (unproven, both index and meaning).
+- Chests: `ParameterManager.GetTreasureBoxParameter(FieldmapID)` rows have `Flag`, `Position`, `ScenarioFlag`; opened = `UserParameter.GetTreasureBoxFlag((uint)Flag)`. Live world map chests carry the same numbers (452 to 455, 458).
+- The game creates raid enemies and chests on the world map only near the party.
+- Psynard: "Get on" shows only while the player touches the mount; 3.4 to 4.2 m from its middle is too far. The mount can stand beside a map entrance, whose prompt uses the same button.
+- Event doors of the maze: B8 `Map/Obstacle/Event/ev_sub_308000_0c` (`RightDoor`, wall box on layer 22) at (-33.2,-46.6), opens during the God of Food quest. B7 has a door that opens after the Orb is placed on the switch `ev_sub_307000`; same build (unproven). The NavMesh ignores them.
+- B6 `NPC_0051_01a_758_ENEMY03_2a` to `_2j`: statues with a name carved on the base.
+
+## Floor Panel Path Puzzle: FieldGimmick14 (2026-12-26, Maze of Tribulations B10, MF_0051_10A)
+
+From `logs/2026-12-26_maze_b10_remake.log`, class members and two walkthroughs. Points marked (unproven) were not seen in the game.
+
+- 16 rooms, 4 x 4, about 32 m apart. A small copy of the map lies on the floor by the entrance: 16 panels of 2 m, x 1 to 7, z -17 to -11. IDs run 1 to 4 along falling x in the row z -17 / -104, then 5 to 8, and so on. North on the map = falling z (unproven for B10, camera yaw 180 measured on B2).
+- Start room 13 (south west, tablet and panels), goal room 4 (north east, side event battle). Door objects `ev_door_AA_BB` name the two rooms they join.
+- Stepping on a panel lights its room; a door is open when both of its rooms are lit. The log fits: panels 14, 15, 16, 12, 11 opened exactly the doors between those rooms. At most 5 panels can be lit (walkthroughs; no more doors opened in the log after 5). Start and goal are lit from the beginning (walkthrough).
+- Reset by leaving the floor (`ConstGimmick14Parameter.ResetFromFieldmapID`; which floor is unproven).
+- `FieldGimmick14RoomType` START, GOAL, NORMAL, HP_DAMAGE, HPMP_DAMAGE. Walkthrough: panels green = safe, yellow = drains HP, red = drains HP and MP. Only rooms 1, 5, 7, 8, 11, 12, 14, 15, 16 have a live `FieldGimmick14` box, so these are probably the damage rooms.
+- Treasure door: `TreasureDoorName` / `TreasureGimmickID` list the rooms that must be lit (which ones is unproven).
+- Tables: `ParameterManager.GetGimmick14Parameter(map)`, `GetGimmick14ColParameterList` (`GimmickID`, `RoomType`, `ColPosition`, `PanelColPosition`, `PanelColSize`), `GetGimmick14DoorParameterList` (`GimmickID` = the two rooms, `DoorName`). Live state: `FieldGimmickManager.fieldGimmick14Controller.passingFlag`.
+- The stand of the auto-walk to the tablet (4.0,-10.1) lies on the edge of panel 14 and lights it.

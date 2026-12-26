@@ -37,6 +37,37 @@
 
 **Phase:** Phase 3 — Feature Implementation
 
+> 🧪 **USER REPORT 2026-12-26 (log `logs/2026-12-26_maze_b10_remake.log`).**
+> - CONFIRMED by the user in general terms: raid enemies, Psynard and the other fixes of 2026-12-25 "work fine". Not committed yet, ask.
+> - REMAKING said "Success rate: -1 percent": the game has no rate before the material screen. Now nothing is said there; the real rate still follows on the material screen. Built, USER TEST.
+> - MAZE B10: floor panel puzzle explained in `docs/game-api.md` (last section). PROPOSED, waiting for the user's word: panel rows with place, colour and lit state; speech for each panel stepped on and panels left; doors named by rooms; walks that avoid other panels; a tablet stand off the panels. The solution stays unspoken.
+> - OPEN: doors 9 and 7 were announced about 2 s after the player stood still at (0.2,-11.2). Late speech or somebody else on the panels (Bodyguard was on)? Log `passingFlag` with positions when building the above.
+
+> ▶️ **START HERE (handover 2026-12-26).** The user tests the fixes of the next entry in a new session. The Debug build with all of them is installed in the game's Mods folder (built 2026-12-25). Nothing is committed; the uncommitted files also hold the item creation fix, `Unlock-Saves.ps1` and new breadcrumb recordings.
+> 1. Ask for the results of these tests: God of Food list on B8; auto-walk to the Psynard; Enemies and Chests while flying, and a flight to the raid enemy on the maze island; auto-walk to the B7 stone tablet; Doors category on B7 and B8; Compounding, Cooking and Machinist rows.
+> 2. Copy `MelonLoader/Latest.log` to `logs/` BEFORE the game starts again, then read:
+>    - `NAV:RAID`: flag and live per row. Two defeated raid enemies are expected on the user's save. "flag is not 'defeated'" means the assumption was wrong.
+>    - `NAV:FARCHEST`: chests in the table, live, opened, added.
+>    - `NAV BOARD`: pushes needed, distance, or "no prompt after".
+>    - `NAV:DOOR11 event objects`: which `ev_sub_` objects count as doors. The B7 door is only assumed to be built like the B8 one.
+>    - `NAV other side` (tablet) and `closed on the route` (new plan when a door shuts).
+> 3. The test robot was offered for the B7/B8 doors and the tablet, but the user chose to test themselves. Ask before starting it.
+> 4. When confirmed: ask whether to commit. Version number and release are the user's decision.
+
+> 🧪 **USER REPORT 2026-12-25 10:28 to 12:26, Maze B5-B8 and psynard (log `logs/2026-12-25_maze_b8_psynard.log`). All written after the release, builds without warnings, offline tests pass, NOTHING OF IT RUN IN THE GAME YET, not committed.**
+> - GOD OF FOOD (B8): dish list was silent, the battle handler owned those rows and never sees this screen. New `GodOfFoodHandler.cs`: heading, dish, count, description.
+> - PSYNARD BOARDING: the prompt needs contact with the mount, walks ended 3.4 to 4.2 m from its middle. New `WorldmapWalker.Boarding.cs`: pushes against it, goes around it, "arrived" only with the prompt up. The prompt is spoken again after it was gone 3 s.
+> - RAID ENEMIES AND CHESTS of the whole world map while flying (`NavigationListBuilder.FarTargets.cs`), each with its nearest place. UNPROVEN: that `GetRaidEnemySymbolFlag(row number)` means "defeated". Check `NAV:RAID` lines: the user's save should show 2 set flags.
+> - EVENT DOORS (B7, B8): walks pushed against shut `ev_sub_...` doors the NavMesh ignores. Now walls and listed in Doors. Check `NAV:DOOR11 event objects`.
+> - ONE-WAY DOOR B7 flickered between wall and way: opens in the plan only when its front is 10 m nearer. A walk is planned again when a door on its route closes.
+> - STONE TABLET B7 (-35,-92): stuck on its own stand; stuck walks within 3.5 m of an object now go around it (`FieldWalker.OtherSide.cs`).
+> - NAMES: B6 "2a" to "2j" are statues, now "Statue 1" to "Statue 10"; "Switch (Claude)" is "Switch".
+> - USER TESTS: God of Food list; auto-walk to the Psynard; Enemies and Chests while flying; B7 tablet; B7/B8 doors.
+
+> 🧪 **USER REPORT 2026-12-25 10:13 to 10:22, first play with 1.0.0 (log `logs/2026-12-25_freeze_after_save.log`). Both fixed after the release, NOT in 1.0.0, not committed yet.**
+> - FREEZE AFTER SAVING: not the mod. All .sav files were still read-only from the robot run that was cut off on 2026-12-24; the game got "access denied" for slot 9 and never came back. Saves unlocked, contents unchanged. `tools/robot/Unlock-Saves.ps1` now unlocks them even when the runner is killed (tested with dummy files, not yet in a real robot run), and a run ends with code 5 if a save is still read-only.
+> - ITEM CREATION: the row said "Have N" for the first possible PRODUCT (so since the readout was written, not from the refactor). Now: "Fruit. Have 1. Creates: Orange Soda, 4 owned." USER TEST: Compounding and Cooking rows, Machinist rows ("Needs X. Have N").
+
 > 🚀 **v1.0.0 RELEASED 2026-12-25** (tag v1.0.0, 13-file zip, Release build), at the user's word: refactor, Maze B5/B6 fixes, closed-in places, missing world map ground, equipment list once. Offline tests passed (19267 checks); the 11 robot tours were not repeated after the B6 fix. Not replayed after the refactor: Phynal doors, Field of Wisdom warps, Maze statue and room puzzles (said so in the release notes). The game folder holds this Release build; rebuild Debug for the robot, F9 and Insert bakes.
 
 > 🧪 **REFACTOR USER TEST 3, 2026-12-24 20:52 to 21:15 (log `logs/2026-12-24_user_test3.log`): no errors.**

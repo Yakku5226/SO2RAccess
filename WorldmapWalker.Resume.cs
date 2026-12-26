@@ -61,6 +61,7 @@ namespace SO2RAccess
             // them the resumed walk skips the bubble-confirmed arrival
             // (false "Arrived").
             _wmResumeIsFishing = _ctx.AutoWalkIsFishing;
+            _wmResumeIsPsynard = _ctx.AutoWalkIsPsynard;
             _wmResumeFacePosition = _ctx.AutoWalkFacePosition;
             // Blocked positions are kept across battles on purpose.
             DebugLogger.LogState(
@@ -158,6 +159,7 @@ namespace SO2RAccess
             _ctx.AutoWalkCategoryIndex = _wmResumeCategoryIndex;
             _ctx.AutoWalkTransform = _wmResumeTransform;
             _ctx.AutoWalkIsFishing = _wmResumeIsFishing;
+            _ctx.AutoWalkIsPsynard = _wmResumeIsPsynard;
             _ctx.AutoWalkFacePosition = _wmResumeFacePosition;
             _ctx.IsWorldmap = true;
             ClearWorldmapResume();

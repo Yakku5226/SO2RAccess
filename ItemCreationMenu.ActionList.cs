@@ -691,7 +691,7 @@ namespace SO2RAccess
 
         /// <summary>
         /// Reads the success rate text from the action presenter.
-        /// Returns the rate string (e.g. "90") or null if unreadable.
+        /// Returns the rate string (e.g. "90"), or null if unreadable or not known yet.
         /// </summary>
         private static string ReadSuccessRate()
         {
@@ -707,6 +707,9 @@ namespace SO2RAccess
                 text = text.Trim();
                 if (text.EndsWith("%"))
                     text = text.Substring(0, text.Length - 1).Trim();
+
+                // Remaking fills in -1 until the material screen, which has the real rate.
+                if (int.TryParse(text, out int rate) && rate < 0) return null;
 
                 return text;
             }

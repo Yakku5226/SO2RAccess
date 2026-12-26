@@ -674,6 +674,32 @@ namespace SO2RAccess
                 sb.Append(Loc.Get("ic_skill_level", data.level));
             }
 
+            // The row's material. When the row IS the material (Cooking's "Fruit",
+            // Compounding's "Mandrake") its count follows the name directly; a separate
+            // material ("Needs Iron") comes later, with its own count.
+            string need = null;
+            int materialCount = -1;
+            try
+            {
+                var rows = _icActionListBase?.currentDataList;
+                int row = _icActionListBase?.currentIndex ?? -1;
+                if (rows != null && row >= 0 && row < rows.Count)
+                {
+                    var actionItem = rows[row]?.TryCast<UISpecialSkillConsumeListItemData>();
+                    need = ReadConsumeRequirement(actionItem, out materialCount);
+                    if (need == Loc.Get("ic_consumes", catName)) need = null;
+                }
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.LogState($"CampIC: material read error: {ex.Message}");
+            }
+            if (need == null && materialCount >= 0)
+            {
+                if (sb.Length > 0) sb.Append(". ");
+                sb.Append(Loc.Get("ic_have_count", materialCount));
+            }
+
             // Possible creation results.
             try
             {
@@ -687,16 +713,17 @@ namespace SO2RAccess
                         if (!string.IsNullOrEmpty(itemName))
                         {
                             if (sb.Length > 0) sb.Append(". ");
-                            sb.Append(Loc.Get("ic_creates", itemName));
+                            // The product's own count sits in the same phrase, so it is
+                            // never mistaken for the material's.
+                            int owned = first.haveCount;
+                            sb.Append(owned > 0
+                                ? Loc.Get("ic_creates_owned", itemName, owned)
+                                : Loc.Get("ic_creates", itemName));
                         }
 
                         string rate = first.creationRate;
                         if (!string.IsNullOrEmpty(rate))
                             sb.Append(", ").Append(rate);
-
-                        int have = first.haveCount;
-                        if (have > 0)
-                            sb.Append(". ").Append(Loc.Get("ic_have_count", have));
 
                         if (first.isGrayout)
                             sb.Append(". ").Append(Loc.Get("ic_unavailable"));
@@ -725,26 +752,13 @@ namespace SO2RAccess
             }
 
             // Consumable-material requirement (Machinist-style fixed recipes).
-            // Read from the highlighted action item, which carries consumeItemID.
-            try
+            if (!string.IsNullOrEmpty(need))
             {
-                if (_icActionListBase != null)
-                {
-                    int aidx = _icActionListBase.currentIndex;
-                    var alist = _icActionListBase.currentDataList;
-                    if (alist != null && aidx >= 0 && aidx < alist.Count)
-                    {
-                        var actionItem = alist[aidx]?.TryCast<UISpecialSkillConsumeListItemData>();
-                        string need = ReadConsumeRequirement(actionItem);
-                        if (!string.IsNullOrEmpty(need) && need != Loc.Get("ic_consumes", catName))
-                        {
-                            if (sb.Length > 0) sb.Append(". ");
-                            sb.Append(need);
-                        }
-                    }
-                }
+                if (sb.Length > 0) sb.Append(". ");
+                sb.Append(need);
+                if (materialCount >= 0)
+                    sb.Append(". ").Append(Loc.Get("ic_have_count", materialCount));
             }
-            catch { /* ignore */ }
 
             // Position from action list.
             try
@@ -820,7 +834,12 @@ namespace SO2RAccess
         /// crafts (Cooking, Alchemy, ...) leave consumeItemID at 0, so they stay silent.
         /// </summary>
         private static string ReadConsumeRequirement(UISpecialSkillConsumeListItemData item)
+            => ReadConsumeRequirement(item, out _);
+
+        /// <summary>Same, and how many of the material the party holds (-1 when not known).</summary>
+        private static string ReadConsumeRequirement(UISpecialSkillConsumeListItemData item, out int haveCount)
         {
+            haveCount = -1;
             if (item == null) return null;
             try
             {
@@ -828,7 +847,7 @@ namespace SO2RAccess
                 if (consumeID <= 0) return null;
 
                 int qty = item.consumeValue;
-                string matName = ResolveConsumeItemName(consumeID, qty);
+                string matName = ResolveConsumeItemName(consumeID, qty, out haveCount);
                 if (string.IsNullOrEmpty(matName)) return null;
 
                 return qty > 1
@@ -848,8 +867,9 @@ namespace SO2RAccess
         /// game's own CreateConsumeItemData, which builds the exact data shown on screen.
         /// Falls back to the parameter-based resolver if that is unavailable.
         /// </summary>
-        private static string ResolveConsumeItemName(int consumeItemID, int consumeValue)
+        private static string ResolveConsumeItemName(int consumeItemID, int consumeValue, out int haveCount)
         {
+            haveCount = -1;
             try
             {
                 var selBase = _icActionSelectorBase;
@@ -860,6 +880,7 @@ namespace SO2RAccess
                 {
                     var data = selBase.CreateConsumeItemData(consumeItemID, consumeValue);
                     string raw = data?.itemName;
+                    if (data != null) haveCount = data.haveCount;
                     DebugLogger.LogState($"CampIC: consume resolve id={consumeItemID} -> '{raw}' (have={data?.haveCount})");
                     string n = SanitizeItemName(raw);
                     if (!string.IsNullOrEmpty(n) && !IsNumericName(n))

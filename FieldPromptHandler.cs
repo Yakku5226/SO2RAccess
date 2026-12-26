@@ -47,6 +47,10 @@ namespace SO2RAccess
         /// <summary>Metres the player must move before a re-shown prompt is spoken again.</summary>
         private const float ReannounceDistance = 2f;
 
+        /// <summary>A prompt gone at least this long (s) and found again a step away (m) is spoken again.</summary>
+        private const float ReturnSeconds = 3f;
+        private const float ReturnDistance = 0.5f;
+
         /// <summary>System text key of the game's jump prompt (FieldGimmick01.GetOperationMessageID, confirmed 2026-09-23).</summary>
         private const string JumpMessageID = "SYS_3700";
 
@@ -84,6 +88,13 @@ namespace SO2RAccess
             /// <summary>True once something was spoken; <see cref="AnnouncedAt"/> is then valid.</summary>
             public bool    Announced;
             public Vector3 AnnouncedAt;
+            public float   AnnouncedTime = -100f;
+            /// <summary>When the prompt was last seen going away.</summary>
+            public float   HiddenAt;
+            /// <summary>The object the prompt hangs on.</summary>
+            public Transform Anchor;
+            /// <summary>The spoken form of the current show.</summary>
+            public string  Speech = "";
         }
 
         /// <summary>Prompt state per presenter instance ID. Cleared on scene change.</summary>
@@ -164,6 +175,7 @@ namespace SO2RAccess
                 {
                     // An empty Set is the game clearing the prompt.
                     state.Showing = false;
+                    state.HiddenAt = Time.unscaledTime;
                     state.Text    = "";
                     return;
                 }
@@ -173,13 +185,16 @@ namespace SO2RAccess
                 state.Text    = raw;
                 state.Showing = true;
 
+                state.Anchor  = followTransform;
+                if (changed) state.Speech = BuildSpeech(operationList);
+
                 var mode = TrackTravelMode();
 
                 if (changed)
                 {
                     AnnouncePrompt(state, operationList, "changed");
                 }
-                else if (reshown && MovedSinceAnnounce(state))
+                else if (reshown && (MovedSinceAnnounce(state) || CameBack(state)))
                 {
                     // While mounted the mount's own prompt ("Press Circle to
                     // Dismount") blinks continuously and the rider is always
@@ -257,6 +272,46 @@ namespace SO2RAccess
             return mode;
         }
 
+        /// <summary>
+        /// True when the prompt was gone for a while and the player took a step: found again,
+        /// not blinking. The psynard's "Get on" came back 14 s later within 2 m of the first
+        /// place and stayed silent (log 2026-12-25 12:25:24).
+        /// </summary>
+        private static bool CameBack(PromptState state) =>
+            Time.unscaledTime - state.HiddenAt >= ReturnSeconds
+            && TryGetPlayerPos(out Vector3 pos)
+            && (pos - state.AnnouncedAt).sqrMagnitude >= ReturnDistance * ReturnDistance;
+
+        /// <summary>
+        /// True while the game offers to board the parked psynard. Gives the prompt's
+        /// spoken form and when it was last spoken (<see cref="Time.time"/>).
+        /// </summary>
+        internal static bool TryGetPsynardPrompt(out string speech, out float spokenAt)
+        {
+            speech = null;
+            spokenAt = -100f;
+            try
+            {
+                var mount = FieldManager.Instance?.FieldPsynard;
+                if (mount == null) return false;
+                foreach (var state in _prompts.Values)
+                {
+                    if (!state.Showing || state.Anchor == null || !IsStillShowing(state.Presenter)) continue;
+                    // The prompt hangs on the mount's model, a child of the mount itself.
+                    if (!state.Anchor.IsChildOf(mount.transform)
+                        && (state.Anchor.position - mount.transform.position).sqrMagnitude > 1f) continue;
+                    speech = state.Speech;
+                    spokenAt = state.AnnouncedTime;
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.LogState($"FieldPrompt: psynard prompt check failed: {ex.Message}");
+            }
+            return false;
+        }
+
         /// <summary>True when nothing was spoken for this presenter yet, or the player has since moved away.</summary>
         private static bool MovedSinceAnnounce(PromptState state)
         {
@@ -290,6 +345,7 @@ namespace SO2RAccess
             NoteSpokenPrompt(state.Text);
 
             state.Announced = true;
+            state.AnnouncedTime = Time.time;
             if (!TryGetPlayerPos(out state.AnnouncedAt))
                 state.AnnouncedAt = Vector3.zero;
 
@@ -378,6 +434,7 @@ namespace SO2RAccess
                 var state = pair.Value;
                 if (!state.Showing || IsStillShowing(state.Presenter)) continue;
                 state.Showing = false;
+                state.HiddenAt = Time.unscaledTime;
                 DebugLogger.LogState($"FieldPrompt: prompt hidden [{state.Text}]");
             }
 
